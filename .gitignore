@@ -1,0 +1,35 @@
+# Build products and local inputs
+build/
+out/
+toolchains/
+analysis-work/
+.vs/
+*.iso
+*.gzf
+*.exe
+*.dll
+*.lib
+*.obj
+*.exp
+*.pdb
+*.sbr
+*.ilk
+*.map
+*.log
+*.bak
+*.tmp
+*.zip
+*.wav
+*.pcm
+*.hmi
+*.HMI
+*.tar.xz
+.env
+.env.*
+*.key
+*.pem
+
+/steam/work/
+# Track the source archive and split score only.
+!archives/DVD-US-source.zip
+!archives/HQMUSIC.zip.00[1-3]

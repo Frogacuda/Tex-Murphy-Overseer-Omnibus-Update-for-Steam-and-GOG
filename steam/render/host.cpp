@@ -1,0 +1,75 @@
+// Initialize the modern C++ runtime before entering the recovered game's CRT.
+#define WIN32_LEAN_AND_MEAN
+#include "startup.h"
+#include "../diagnostics.h"
+#include <dbghelp.h>
+#include <string>
+
+namespace
+{
+wchar_t dumpFile[MAX_PATH]{};
+decltype(&MiniDumpWriteDump) writeDump = nullptr;
+LONG WINAPI onCrash(EXCEPTION_POINTERS *error)
+{
+    HANDLE file = CreateFileW(dumpFile,GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if (file != INVALID_HANDLE_VALUE)
+    {
+        MINIDUMP_EXCEPTION_INFORMATION info{GetCurrentThreadId(),error,FALSE};
+        writeDump(GetCurrentProcess(),GetCurrentProcessId(),file,MiniDumpNormal,&info,nullptr,nullptr);
+        CloseHandle(file);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+void beginDiagnostics()
+{
+    wchar_t folder[MAX_PATH]{};
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA",folder,MAX_PATH);
+    if (!n || n >= MAX_PATH-40) return;
+    wcscat_s(folder,L"\\Overseer");
+    if (!CreateDirectoryW(folder,nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS) return;
+    swprintf_s(diagnostics::file,L"%ls\\Omnibus.log",folder);
+    swprintf_s(diagnostics::previous,L"%ls\\Omnibus.previous.log",folder);
+    diagnostics::log("Overseer Omnibus 1.0.0");
+    // Dumps may contain private process memory. Require an explicit opt-in.
+    wchar_t flag[2]{}, library[MAX_PATH]{};
+    if (GetEnvironmentVariableW(L"OVERSEER_CRASH_DUMP",flag,2)!=1 || flag[0]!=L'1') return;
+    n = GetSystemDirectoryW(library,MAX_PATH);
+    if (!n || n>=MAX_PATH-13) return;
+    wcscat_s(library,L"\\dbghelp.dll");
+    auto module = LoadLibraryW(library);
+    if (!module) return;
+    writeDump = reinterpret_cast<decltype(writeDump)>(GetProcAddress(module,"MiniDumpWriteDump"));
+    swprintf_s(dumpFile,L"%ls\\Omnibus.dmp",folder);
+    if (writeDump) SetUnhandledExceptionFilter(onCrash);
+}
+bool checkSaves()
+{
+    wchar_t path[MAX_PATH]{};
+    DWORD n = GetModuleFileNameW(nullptr,path,MAX_PATH);
+    if (!n || n>=MAX_PATH) return MessageBoxW(nullptr,L"Cannot check the save folder for this installation path. Continue anyway?",
+            L"Overseer",MB_YESNO|MB_ICONWARNING)==IDYES;
+    auto slash = wcsrchr(path,L'\\');
+    if (!slash) return false;
+    slash[1] = 0;
+    if (startup::writableSaves(path)) return true;
+    diagnostics::log("Save directory unavailable");
+    return MessageBoxW(nullptr,L"Overseer cannot write to the games folder. Progress may be lost. "
+        L"Move the installation to a writable folder or allow your account to write saves.\n\nContinue anyway?",
+        L"Overseer - Save folder",MB_ICONWARNING|MB_YESNO|MB_DEFBUTTON2)==IDYES;
+}
+}
+int WINAPI WinMain(_In_ HINSTANCE module, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
+{
+    try
+    {
+        beginDiagnostics();
+        if (!startup::checkCompatibility() || !checkSaves()) return 0;
+    }
+    catch (...)
+    {
+        MessageBoxW(nullptr,L"Unable to initialize startup settings.",L"Overseer",MB_ICONERROR);
+        return 1;
+    }
+    auto entry=reinterpret_cast<int (__cdecl *)()>(reinterpret_cast<unsigned char *>(module)+0x11b2d0);
+    return entry();
+}
