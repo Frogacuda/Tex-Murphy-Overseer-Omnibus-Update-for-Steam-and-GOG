@@ -1,8 +1,18 @@
-# Tex Murphy: Overseer Omnibus
+# Tex Murphy: Overseer Omnibus Update and Bugfix
 
 **1.0.1 for Windows**
 
-Omnibus runs Overseer with the installed game data, original story scripts, artwork, fonts and save format. It replaces the display, video and sound services that required obsolete drivers and compatibility settings. The Windows build targets the Steam edition. GOG compatibility still needs testing.
+This repo builds a replacement executable for the digital (Steam, GOG) versions of Tex Murphy Overseer in order to address a wide number of compatibility issues and bugs, and to rehabilitate the game's technical foundation so that it can be enjoyed on modern PCs. It was created by first rebuilding the original retail code from the DVD-Rom edition of the game, as well as the Steam distro through byte-matched decompilation. Once verified source code was recovered, select systems like rendering, sound, and video playback were rebuilt from scratch to leverage modern Windows configurations and performance targets. Foundational timing, interaction, animation and gameplay systems were audited and a large number of errors corrected. Safeguards against unthrottled gameplay loops help to reduce the presentation of any yet-unidentified bugs related to the increased performance of modern PCs. Community playtesting has helped to identify a number of additional bugs that have been addressed and ensure compatibility on a variety of configurations. 
+
+These replacement systems also offer some meaningful quality and feature upgrades: Modern 16:9 and widescreen displays are supported, rendering includes image quality enhancements, video playback preserves full frame rate and resolution, sound is mixed at a higher quality with a more natural distance fall off, and pre-recorded music is supported with a sample arrangement included.
+
+Care has been taken not to reverse engineer third-party dependencies; the new audio system is a clean room replacement based on the game's source and public documentation. It is not an exact replica of RSX, but it offers the same core feature set with some modest improvements.
+
+This repo contains no AI-generated assets, using only the pre-existing game assets from the original title, and should not require any disclosure per Steam's policy. It was developed using AI coding assistance and review. 
+
+This source tree builds a side-by-side update executable for the Windows Steam edition of Overseer (app 302370, build 478885). The original installation supplies the game data, artwork, fonts, movies and music. The update replaces obsolete PC services while retaining the original scripts, puzzles, dialogue and save format.
+
+NOTE: While this is designed as a potential replacement for OVERSEER.EXE, both Steam and GOG currently launch the title with Windows 95 compatibility mode, which creates problems. Either disable this behavior before renaming the file, or leave the distinctly named file in the game directory and launch it directly to bypass this.
 
 ## Playing
 
