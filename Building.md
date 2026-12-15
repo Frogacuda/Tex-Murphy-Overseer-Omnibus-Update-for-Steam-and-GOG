@@ -27,7 +27,7 @@ Use the directory printed by the completed build when packaging.
 ## Package
 
 ```powershell
-./Package.ps1 -BuildDir './build/native-<guid>' -Destination 'D:/Releases/1.0.0'
+./Package.ps1 -BuildDir './build/native-<guid>' -Destination 'D:/Releases/1.0.1'
 ```
 
 The packager checks the executable imports and compares the release labels in the player guide and decoder notices. It verifies the file list and SHA-256 hashes before and after ZIP extraction. It refuses to overwrite an existing package. The executable has an embedded manifest. Ship the readme and decoder notices with it.

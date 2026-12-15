@@ -29,7 +29,7 @@ void beginDiagnostics()
     if (!CreateDirectoryW(folder,nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS) return;
     swprintf_s(diagnostics::file,L"%ls\\Omnibus.log",folder);
     swprintf_s(diagnostics::previous,L"%ls\\Omnibus.previous.log",folder);
-    diagnostics::log("Overseer Omnibus 1.0.0");
+    diagnostics::log("Overseer Omnibus 1.0.1");
     // Dumps may contain private process memory. Require an explicit opt-in.
     wchar_t flag[2]{}, library[MAX_PATH]{};
     if (GetEnvironmentVariableW(L"OVERSEER_CRASH_DUMP",flag,2)!=1 || flag[0]!=L'1') return;
@@ -42,7 +42,7 @@ void beginDiagnostics()
     swprintf_s(dumpFile,L"%ls\\Omnibus.dmp",folder);
     if (writeDump) SetUnhandledExceptionFilter(onCrash);
 }
-bool checkSaves()
+bool prepareInstallation()
 {
     wchar_t path[MAX_PATH]{};
     DWORD n = GetModuleFileNameW(nullptr,path,MAX_PATH);
@@ -51,6 +51,23 @@ bool checkSaves()
     auto slash = wcsrchr(path,L'\\');
     if (!slash) return false;
     slash[1] = 0;
+    // Scripts and archive paths use .\DATA even when a launcher supplies
+    // a different working directory. Set the root before entering the game.
+    if (!SetCurrentDirectoryW(path))
+    {
+        diagnostics::log("Cannot select install directory (%lu)", GetLastError());
+        MessageBoxW(nullptr, L"Unable to open the folder containing Overseer.", L"Overseer", MB_ICONERROR);
+        return false;
+    }
+    DWORD attrs = GetFileAttributesW(L"DATA");
+    if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY))
+    {
+        diagnostics::log("Missing local DATA directory");
+        MessageBoxW(nullptr, L"Overseer could not find its DATA folder. Place the Omnibus executable "
+                              L"beside the DATA folder in the installed game directory.",
+                    L"Overseer - Missing game data", MB_ICONERROR);
+        return false;
+    }
     if (startup::writableSaves(path)) return true;
     diagnostics::log("Save directory unavailable");
     return MessageBoxW(nullptr,L"Overseer cannot write to the games folder. Progress may be lost. "
@@ -63,7 +80,7 @@ int WINAPI WinMain(_In_ HINSTANCE module, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ i
     try
     {
         beginDiagnostics();
-        if (!startup::checkCompatibility() || !checkSaves()) return 0;
+        if (!startup::checkCompatibility() || !prepareInstallation()) return 0;
     }
     catch (...)
     {

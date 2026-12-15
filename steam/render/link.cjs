@@ -138,6 +138,9 @@ function redirect(from,to,label){
  erase(from,to,label)
  branch(from,to)
 }
+// All local installations share the same five logical media volumes.
+erase(0x45ae63,0x45b040,'optical volume scan')
+branch(0x45ae63,address('LocalVolumes'))
 // Archive teardown must accept the same game paths as the resource loader.
 for (const [first,end,name] of [[0x49ef6d,0x49f06d,'CloseArchive'],[0x49f06d,0x49f162,'DeleteArchive']]){
  assert.equal(exe.toString('hex',raw(first-base),raw(first-base)+6),'558bec83ec60')

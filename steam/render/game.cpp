@@ -986,6 +986,22 @@ try
     return game<int(__thiscall *)(P, char *, char *)>(0x491a9a)(state, name, description);
 }
 OV_FAILURE(-1)
+// The installed edition stores all five logical discs under one DATA
+// directory. Scene scripts still select a disc by bit number and expect
+// a 30-byte path slot for each one. Publish the same local root for all
+// of them, independent of old CD_MAP preferences and optical hardware.
+extern "C" void __cdecl LocalVolumes() noexcept
+{
+    constexpr unsigned discs = 5;
+    constexpr unsigned char mask = (1u << discs) - 1;
+    auto roots = game<char *>(0x564ce0);
+    for (unsigned i = 0; i < discs; ++i)
+        memcpy(roots + i * 30, ".\\", 3);
+    *game<P>(0x564cd8) = mask;
+    *game<P>(0x53daa8) = mask;
+    diagnostics::log("Using local DATA for all five media slots");
+}
+
 // The original client builds ANSI filenames in fixed buffers. Redirect only
 // its writable profiles at the API boundary, leaving Default.ini untouched.
 static bool userProfile(LPCSTR file)

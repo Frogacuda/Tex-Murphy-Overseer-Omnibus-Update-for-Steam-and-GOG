@@ -1,6 +1,6 @@
 # Tex Murphy: Overseer Omnibus
 
-**1.0.0 for Windows**
+**1.0.1 for Windows**
 
 Omnibus runs Overseer with the installed game data, original story scripts, artwork, fonts and save format. It replaces the display, video and sound services that required obsolete drivers and compatibility settings. The Windows build targets the Steam edition. GOG compatibility still needs testing.
 
