@@ -1468,6 +1468,35 @@ try
     report("title 640 x 480, independent backdrop");
 }
 OV_FAILURE_VOID
+// Indexed puzzle art can expand the same magenta to FF00FF or FC00FC.
+// Skip the key when composing the piece into its backing canvas. Waiting
+// until the screen copy loses the artwork beneath it and leaves stale pixels.
+extern "C" void __fastcall PieceBlit(P dst, void *, int x, int y, P src)
+try
+{
+    int w = at<int>(src, 8), h = at<int>(src, 12);
+    int depth = at<int>(src, 16);
+    Pixel *palette = depth == 8 ? at<Pixel *>(src, 0x94) : nullptr;
+    if ((!palette && depth != 32) || at<int>(dst, 16) != 32 ||
+        (at<unsigned short>(dst, 0x5e) & 0xf8) != 8 ||
+        x < 0 || y < 0 || w > at<int>(dst, 8) - x || h > at<int>(dst, 12) - y)
+        return game<void(__thiscall *)(P, int, int, P)>(0x4a7d7c)(dst, x, y, src);
+
+    Pixel key = at<Pixel>(dst, 0xd4);
+    for (int j = 0; j < h; ++j)
+    {
+        DragOverlay::SpriteRow row{canvasRow(src, j), palette, 0};
+        Pixel *out = canvasRow(dst, y + j) + x;
+        for (int i = 0; i < w; ++i)
+        {
+            Pixel color = row[i];
+            if (!matchesPaletteKey(color, key))
+                out[i] = color & 0xffffffu;
+        }
+    }
+}
+OV_FAILURE_VOID
+
 // Run the module with the dimensions used by its native layout. Keep
 // the backing allocation and row pitch intact. Score, captions and
 // pointer limits then share the same coordinates as the puzzle art.

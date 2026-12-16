@@ -562,6 +562,12 @@ for(const [site,iat,name] of [[0x42a93b,0x5996bc,'PanelIdle'],[0x435c63,0x5996c4
  branch(site+1,address('ResetPump'),0xe8)
  exe.set([0xeb,0xe4,0x90,0x90],p+6) // resume at 00462eb0
 }
+// Compose full-size jigsaw pieces on their backing canvas before presentation.
+{
+ const p=raw(0x4313df-base)
+ assert.equal(exe.toString('hex',p,p+5),'e898690700')
+ branch(0x4313df,address('PieceBlit'),0xe8)
+}
 // Keep the 32-entry bounds check and script continuation on either
 // side of the module call. PuzzleModule pops the three arguments.
 {

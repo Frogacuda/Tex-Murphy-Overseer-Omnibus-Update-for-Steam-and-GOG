@@ -1,5 +1,5 @@
 TEX MURPHY - OVERSEER
-Omnibus Fix 1.0.1 for Windows
+Omnibus Fix 1.0.2 for Windows
 
 This update uses your installed game data. The program is based on the
 Steam edition. It includes the video decoder and requires no codec pack,
