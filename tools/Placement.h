@@ -170,6 +170,10 @@ void assemble(){
 #define SURFACE(bits, vt, blank, buffer, rows, wrap, create, createRows) host.insert({blank,buffer,rows,wrap,create,createRows});
 #include "../steam/ui/surfaces.inc"
 #undef SURFACE
+    // Compiler versions can produce different instruction lengths. Keep
+    // the ABI entry fixed and use the former software raster region for
+    // bodies that need more room. No absolute pointers target this region.
+    U nextBody=methodBank;
     Coff obj("methods.obj");
     map<string,int> symbols;
     obj.symbols([&](string name,auto s){
@@ -191,13 +195,25 @@ void assemble(){
         }
         require(symbols.count(name)!=0,"Missing "+name);
         auto section=obj.section(symbols.at(name));
-        require(section.SizeOfRawData && section.SizeOfRawData<=capacity,"Invalid game method "+name);
+        require(section.SizeOfRawData!=0,"Empty game method "+name);
+        U location=va;
+        if(section.SizeOfRawData>capacity){
+            require(capacity>=5 && section.SizeOfRawData<=methodBankEnd-nextBody,
+                    "No space for "+name+" ("+to_string(section.SizeOfRawData)+" bytes)");
+            location=nextBody;
+            reserve(location,section.SizeOfRawData);
+            nextBody=alignUp(location+section.SizeOfRawData,16);
+            code.at(va-start)=0xe9;
+            code.set(va-start+1,location-(va+5));
+            callTargets.insert(location);
+            cout<<"Extended method "<<name<<" to "<<section.SizeOfRawData<<" bytes."<<endl;
+        }
         auto body=obj.bytes.slice(section.PointerToRawData,section.SizeOfRawData);
         for(auto& [site,operand]:obj.operands(section)){
             const auto& symbol=operand.name;
             if(operand.absolute){
                 U target=bindData(va,symbol,body.read(site));
-                CHECK(newSites.insert(va+site).second);
+                CHECK(newSites.insert(location+site).second);
                 body.set(site,target);
             }else{
                 const auto& calls=bindings[va];
@@ -205,10 +221,10 @@ void assemble(){
                 U target=calls.count(symbol)?calls.at(symbol):functions.at(symbol);
                 CHECK(target>=start && target-start<code.size());
                 callTargets.insert(target);
-                body.set(site,target-(va+site+4));
+                body.set(site,target-(location+site+4));
             }
         }
-        code.copyAt(va-start,body);
+        code.copyAt(location-start,body);
     }
     CHECK(host.empty());
     ostringstream sites;

@@ -23,6 +23,7 @@ namespace fs = std::filesystem;
 using namespace std;
 using namespace winrt::Windows::Data::Json;
 using U = uint32_t;
+constexpr U methodBank=0x4fa710, methodBankEnd=0x500b30;
 using H = uint16_t;
 using Byte = unsigned char;
 void require(bool ok, string msg) { if (!ok) throw runtime_error(msg); }

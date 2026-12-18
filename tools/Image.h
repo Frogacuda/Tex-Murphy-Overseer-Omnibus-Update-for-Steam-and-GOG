@@ -320,6 +320,8 @@ void compose(fs::path root){
     string hash;
     CHECK(bool(changes>>hash));
     CHECK(hash==digest(l.game.data()+sections.front().va,0x128fc2));
+    // Erase obsolete raster relocations before inserting current COFF fixups.
+    l.relocs.erase(l.relocs.lower_bound(methodBank-base),l.relocs.lower_bound(methodBankEnd-base));
     while(changes>>ws && !changes.eof()){
         U site;
         string kind;

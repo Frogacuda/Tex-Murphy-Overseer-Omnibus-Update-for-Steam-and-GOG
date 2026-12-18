@@ -114,7 +114,8 @@ retire(0x49f06d, 0x49f162); // DeleteArchive
 retire(0x51384d, 0x5138f1); // legacy key retiming
 retire(0x513d74, 0x513d9b); // scene duration
 retire(0x513e33, 0x514213); // scene play and update
-retire(0x4fa701, 0x500b30); // software raster
+retire(0x4fa701, methodBank);
+removed.emplace_back(methodBank,methodBankEnd); // reject stale raster pointers, retain placed bodies
 retire(0x500cd0, 0x500dc0); // software helpers
 retire(0x500dc0, 0x5066c1); // D3D2 raster
 retire(0x50678e, 0x506f30); // D3D2 texture conversion
