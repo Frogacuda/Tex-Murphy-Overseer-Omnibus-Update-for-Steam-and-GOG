@@ -9,20 +9,13 @@
 
 namespace overseer
 {
-// Query the default multimedia endpoint on the COM audio worker.
-inline unsigned endpointRate(unsigned &mask)
+// Query the same client that will render, even if the default device
+// changes during startup. A failed query falls back to stereo.
+inline unsigned endpointRate(IAudioClient *client, unsigned &mask)
 {
     mask = 0;
-    using Microsoft::WRL::ComPtr;
-    ComPtr<IMMDeviceEnumerator> devices;
-    ComPtr<IMMDevice> device;
-    ComPtr<IAudioClient> client;
     WAVEFORMATEX *fmt = nullptr;
-    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))) ||
-        FAILED(devices->GetDefaultAudioEndpoint(eRender, eMultimedia, &device)) ||
-        FAILED(
-            device->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr, (void **)client.GetAddressOf())) ||
-        FAILED(client->GetMixFormat(&fmt)) || !fmt)
+    if (FAILED(client->GetMixFormat(&fmt)) || !fmt)
         return 0;
     unsigned hz = fmt->nSamplesPerSec;
     if (fmt->wFormatTag == WAVE_FORMAT_EXTENSIBLE && fmt->cbSize >= 22)

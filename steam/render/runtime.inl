@@ -252,19 +252,6 @@ try
     return int(state);
 }
 OV_FAILURE(0)
-METHOD Ready(P)
-try
-{
-    return 1;
-}
-OV_FAILURE(0)
-METHOD PlayerSurface(P, void *, int)
-try
-{
-    return 0;
-}
-OV_FAILURE(0)
-
 METHOD RasterCreate(P r, void *, P video, int)
 try
 {
@@ -309,44 +296,3 @@ try
     return 0;
 }
 OV_FAILURE(E_FAIL)
-// WinMan builds its UI blitters in a scratch buffer under its own lock.
-// Publish each finished blitter on an immutable page for the lifetime
-// of the game's scan cache. Data and canvas pixels remain non-executable.
-extern "C" P __cdecl FinishCanvasScan()
-try
-{
-    auto start = *game<P *>(0x55e4ec);
-    auto end = *game<P *>(0x55e4e8);
-    if (start == game<P>(0x55c518))
-        return game<P>(0x529f96);
-    if (start < game<P>(0x55c4e8) || end <= start || end > game<P>(0x55e4e8))
-        return game<P>(0x529f96);
-    auto size = end - start;
-    // The scan cache holds raw function pointers. Reuse identical programs
-    // and commit page-aligned slices without reopening executable pages.
-    struct Scan { P code; ptrdiff_t bytes; };
-    static std::vector<Scan> scans;
-    for (auto &scan : scans)
-        if (scan.bytes == size && !memcmp(scan.code,start,size)) return scan.code;
-    static P arena = nullptr;
-    static size_t available = 0;
-    const size_t bytes = (size + 4095u) & ~4095u;
-    if (available < bytes)
-    {
-        arena = static_cast<P>(VirtualAlloc(nullptr,65536,MEM_RESERVE,PAGE_NOACCESS));
-        if (!arena) return game<P>(0x529f96);
-        available = 65536;
-    }
-    auto code = static_cast<P>(VirtualAlloc(arena, bytes, MEM_COMMIT, PAGE_READWRITE));
-    arena += bytes;
-    available -= bytes;
-    if (!code)
-        return game<P>(0x529f96);
-    memcpy(code, start, size);
-    DWORD old;
-    if (!VirtualProtect(code, size, PAGE_EXECUTE_READ, &old) || !FlushInstructionCache(GetCurrentProcess(), code, size))
-        return game<P>(0x529f96);
-    scans.push_back({code,size});
-    return code;
-}
-OV_FAILURE(game<P>(0x529f96))

@@ -78,10 +78,6 @@ struct Mixer
     std::array<Voice, voiceCount * profiles> voices{};
     bool connected = true;
     explicit Mixer(unsigned hz = outputRate);
-    unsigned rate() const
-    {
-        return hz;
-    }
     void setRoom(float seconds, float intensity);
     // One serialized owner. Completion callbacks only signal consumers.
     // Interleaved L/R or L/R/C/LFE/SL/SR (rear pair on back-speaker devices).

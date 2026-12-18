@@ -33,3 +33,5 @@ analysis-work/
 # Track the source archive and split score only.
 !archives/DVD-US-source.zip
 !archives/HQMUSIC.zip.00[1-3]
+/play/
+*.vcxproj.user

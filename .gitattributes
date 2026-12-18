@@ -1,4 +1,4 @@
-# Preserve the source encodings used by Visual C++ 4.2 on checkout.
+# Preserve source encodings on checkout.
 * -text whitespace=cr-at-eol
 *.bin binary
 *.rsrc binary

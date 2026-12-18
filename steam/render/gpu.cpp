@@ -1,15 +1,17 @@
 #include "gpu.h"
 #include "../diagnostics.h"
-#include "build/world.h"
-#include "build/overlay.h"
-#include "build/surface.h"
-#include "build/opaqueSurface.h"
+#include <shaders/world.h>
+#include <shaders/overlay.h>
+#include <shaders/surface.h>
+#include <shaders/opaqueSurface.h>
 #include <emmintrin.h>
-#include "build/displayGamma.h"
-#include "build/layer.h"
-#include "build/film.h"
-#include "build/filmRange.h"
-#include "build/linearRange.h"
+#include <shaders/displayGamma.h>
+#include <shaders/layer.h>
+#include <shaders/ellipse.h>
+#include <shaders/dots.h>
+#include <shaders/film.h>
+#include <shaders/filmRange.h>
+#include <shaders/linearRange.h>
 namespace native
 {
 constexpr DXGI_FORMAT color = DXGI_FORMAT_R8G8B8A8_UNORM, depth = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -171,6 +173,8 @@ void Gpu::init(HWND window, unsigned w, unsigned h, bool warp)
     check(dev->CreateVertexShader(overlay, sizeof(overlay), nullptr, &vsUI));
     check(dev->CreatePixelShader(displayGamma, sizeof(displayGamma), nullptr, &psGamma));
     check(dev->CreatePixelShader(surface, sizeof(surface), nullptr, &ps));
+    check(dev->CreatePixelShader(dots, sizeof(dots), nullptr, &psDots));
+    check(dev->CreatePixelShader(ellipse, sizeof(ellipse), nullptr, &psEllipse));
     check(dev->CreatePixelShader(layer, sizeof(layer), nullptr, &psUI));
     check(dev->CreatePixelShader(film, sizeof(film), nullptr, &psFilm));
     check(dev->CreatePixelShader(filmRange, sizeof(filmRange), nullptr, &psFilmRange));
@@ -224,6 +228,11 @@ void Gpu::init(HWND window, unsigned w, unsigned h, bool warp)
     blend.AlphaToCoverageEnable = FALSE;
     rt.BlendEnable = TRUE;
     check(dev->CreateBlendState(&blend, &over));
+    // White XOR on the old canvas inverted the destination under each dot.
+    rt.SrcBlend = D3D11_BLEND_INV_DEST_COLOR;
+    rt.DestBlend = D3D11_BLEND_ZERO;
+    rt.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE;
+    check(dev->CreateBlendState(&blend, &invert));
     D3D11_BUFFER_DESC cb = {};
     cb.ByteWidth = 32;
     cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -362,7 +371,7 @@ static D3D11_BOX visibleOverlay(const Pixel *pixels, unsigned w, unsigned h)
 }
 void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, const MovieFit *movie,
                   const Pixel *picture, bool immediate, const Pixel *artwork, bool examine, bool puzzle, bool heldPuzzle,
-                  const Pixel *subtitles, VoicePlane voice, const CanvasDamage *damage)
+                  const Pixel *subtitles, VoicePlane voice, const CanvasDamage *damage, const UiEllipses *plates, const UiOverlays &overlays)
 {
     // The final gamma pass covers the matte and the artwork together.
     // Dominant borders in EXAM GIF/FLC files and OVERSEER.GIF respectively.
@@ -435,12 +444,19 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
         }
         uiRevision = damage ? damage->revision : 0;
         ctx->PSSetConstantBuffers(0, 1, view.GetAddressOf());
-        auto renderLayer = [&](Rect src, Rect r, bool video = false, bool backdrop = false, bool text = false) {
+        auto beginOverlay = [&] {
+            ctx->IASetInputLayout(nullptr);
+            ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            ctx->OMSetRenderTargets(1, &target, nullptr);
+            ctx->OMSetBlendState(over.Get(), nullptr, ~0u);
+            ctx->VSSetShader(vsUI.Get(), nullptr, 0);
+        };
+        auto renderLayer = [&](Rect src, Rect r, bool video = false, bool backdrop = false, bool text = false, ID3D11ShaderResourceView *sprite = nullptr) {
             float data[] = {src.x, src.y, src.w, src.h, 1.f, 0, 0, 0};
             ctx->UpdateSubresource(view.Get(), 0, nullptr, data, 0, 0);
             D3D11_VIEWPORT vp{r.x, r.y, r.w, r.h, 0, 1};
             ctx->RSSetViewports(1, &vp);
-            if (sparse && !video && !backdrop && !text)
+            if (sparse && !sprite && !video && !backdrop && !text)
             {
                 float sx = r.w / w, sy = r.h / h;
                 D3D11_RECT clip{LONG(std::floor(r.x + (box.left - .5f) * sx)),
@@ -452,11 +468,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             }
             else
                 ctx->RSSetState(raster.Get());
-            ctx->IASetInputLayout(nullptr);
-            ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            ctx->OMSetRenderTargets(1, &target, nullptr);
-            ctx->OMSetBlendState(over.Get(), nullptr, ~0u);
-            ctx->VSSetShader(vsUI.Get(), nullptr, 0);
+            beginOverlay();
             auto shader = psUI.Get();
             if (video)
             {
@@ -468,7 +480,8 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             ctx->PSSetShader(shader, nullptr, 0);
             ctx->PSSetSamplers(0, 1, clamp.GetAddressOf());
             ctx->PSSetShaderResources(0, 1,
-                                      text       ? subtitleView.GetAddressOf()
+                                      sprite     ? &sprite
+                                      : text       ? subtitleView.GetAddressOf()
                                       : video    ? dvdView.GetAddressOf()
                                       : backdrop ? titleView.GetAddressOf()
                                                  : uiView.GetAddressOf());
@@ -516,12 +529,86 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             }
             renderLayer({0, 0, 640, 480}, output(640, 480), false, true);
         }
+        // Keep plates below opaque icons and labels, independent of the
+        // software renderer's sparse texture bounds and the UI damage cache.
+        if (showWorld && plates && plates->count)
+        {
+            beginOverlay();
+            ctx->RSSetState(raster.Get());
+            ctx->PSSetShader(psEllipse.Get(), nullptr, 0);
+            const float sx = canvas.w / w, sy = canvas.h / h;
+            for (unsigned i = 0; i < plates->count; ++i)
+            {
+                const Rect &b = plates->bounds[i];
+                float x = canvas.x + b.x * sx, y = canvas.y + b.y * sy;
+                float rx = b.w * sx / 2, ry = b.h * sy / 2;
+                if (rx <= 0 || ry <= 0) continue;
+                float left = std::max(canvas.x, std::floor(x - 1));
+                float top = std::max(canvas.y, std::floor(y - 1));
+                float right = std::min(canvas.x + canvas.w, std::ceil(x + 2 * rx + 1));
+                float bottom = std::min(canvas.y + canvas.h, std::ceil(y + 2 * ry + 1));
+                if (right <= left || bottom <= top) continue;
+                D3D11_VIEWPORT vp{left, top, right - left, bottom - top, 0, 1};
+                ctx->RSSetViewports(1, &vp);
+                float data[] = {x + rx, y + ry, rx, ry, plates->red, plates->green, plates->blue, plates->alpha};
+                ctx->UpdateSubresource(view.Get(), 0, nullptr, data, 0, 0);
+                ctx->Draw(3, 0);
+            }
+        }
         if (puzzle)
             renderLayer({0, 0, 640, 480}, output(640, 480));
         else if (examine && w >= 640 && h >= 480)
             renderLayer({float((w - 640) / 2), float((h - 480) / 2), 640, 480}, output(640, 480));
         else if (hasUI)
             renderLayer({0, 0, float(w), float(h)}, canvas);
+        // Dynamic artwork has independent textures. Its motion never dirties
+        // the backing UI, even on WARP when the canvas has no visible rows.
+        const float scaleX = canvas.w / w, scaleY = canvas.h / h;
+        auto drawSprite = [&](const UiSprite &s, UiTexture &t) {
+            if (!s.pixels) return;
+            Rect src = s.source;
+            float x = std::max(0.f, s.x), y = std::max(0.f, s.y);
+            src.x += x - s.x;
+            src.y += y - s.y;
+            src.w = std::min(float(w), s.x + src.w) - x;
+            src.h = std::min(float(h), s.y + src.h) - y;
+            if (src.w <= 0 || src.h <= 0) return;
+            if (!t.view || t.width != s.width || t.height != s.height) {
+                auto format = desc(s.width, s.height, color, D3D11_BIND_SHADER_RESOURCE);
+                UiTexture fresh;
+                check(dev->CreateTexture2D(&format, nullptr, &fresh.image));
+                check(dev->CreateShaderResourceView(fresh.image.Get(), nullptr, &fresh.view));
+                fresh.width = s.width;
+                fresh.height = s.height;
+                t = std::move(fresh);
+            }
+            ctx->UpdateSubresource(t.image.Get(), 0, nullptr, s.pixels, 4 * s.width, 0);
+            renderLayer(src, {canvas.x + x * scaleX, canvas.y + y * scaleY, src.w * scaleX, src.h * scaleY},
+                        false, false, false, t.view.Get());
+        };
+        drawSprite(overlays.panel, panelTexture);
+        drawSprite(overlays.tip, tipTexture);
+        drawSprite(overlays.tipLabel, tipLabelTexture);
+        drawSprite(overlays.item, itemTexture);
+        drawSprite(overlays.cursor, cursorTexture);
+        const auto &outline = overlays.outline;
+        if (outline.w > 1 && outline.h > 1) {
+            beginOverlay();
+            ctx->RSSetState(raster.Get());
+            ctx->OMSetBlendState(invert.Get(), nullptr, ~0u);
+            ctx->PSSetShader(psDots.Get(), nullptr, 0);
+            auto edge = [&](float x, float y, float dx, float dy) {
+                D3D11_VIEWPORT vp{canvas.x + x * scaleX, canvas.y + y * scaleY, dx * scaleX, dy * scaleY, 0, 1};
+                float data[] = {0, 0, dx, dy, dx > 1 ? 1.f : 0.f, 0, 0, 0};
+                ctx->RSSetViewports(1, &vp);
+                ctx->UpdateSubresource(view.Get(), 0, nullptr, data, 0, 0);
+                ctx->Draw(3, 0);
+            };
+            edge(outline.x, outline.y, outline.w, 1);
+            edge(outline.x, outline.y + outline.h - 1, outline.w, 1);
+            edge(outline.x, outline.y, 1, outline.h);
+            edge(outline.x + outline.w - 1, outline.y, 1, outline.h);
+        }
         if (voice.pixels)
         {
             auto r=strip;

@@ -1,0 +1,112 @@
+namespace panelTicks {
+using views::invoke;
+using views::dispatch;
+static bool finished(int cue) {
+    int state = invoke<int>(0x4f2850,*game<P *>(0x53e9d0),cue);
+    return state == 0 || state == 3;
+}
+
+extern "C" void __fastcall SpeechPanelTick(P self, void *, int timer) {
+    if (timer == 231) invoke(0x4c7f95,puzzle::manager(),self,timer);
+    if (timer == 101 && at<P>(self,0x241) && finished(at<int>(self,0x245))) {
+        at<P>(self,0x241) = nullptr;
+        self[0x249] |= self[0x24a];
+        self[0x24a] = 0;
+    }
+    if (timer != 100) return;
+    P track = self+0x139+8*at<int>(self,0x191);
+    int count = at<int>(track,4);
+    int &frame = at<int>(self,0x18d);
+    if (++frame >= count) frame = 0;
+    P target = invoke<P>(0x4c4845,self,2045), sheet = at<P>(track,0);
+    if (!target || !sheet || count <= 0) return;
+    int w = at<int>(sheet,8), h = at<int>(sheet,12)/count;
+    controlPaint::Paint paint(nullptr);
+    invoke(0x4a820e,paint.canvas,at<int>(target,0x14),at<int>(target,0x18),sheet,
+           w<0?w:0,frame?h:(h<0?h:0),w>0?w:0,frame?4*h-1:(h>0?h:0));
+}
+
+extern "C" void __fastcall PollInspection(P self, void *, int timer) {
+    int &busy = at<int>(self,0x293);
+    if (timer != 10 || busy) return;
+    busy = 1;
+    int &active = at<int>(self,0x105), &cue = at<int>(self,0x252);
+    auto close = [&] { active = 0; dispatch(self,0x10); };
+    if (active) {
+        if (at<int>(self,0x266)>=0 && !at<int>(self,0x24e) && finished(cue)) {
+            at<int>(self,0x24e) = 1;
+            cue = -1;
+            int item = *game<int *>(0x564a50);
+            if (item == 132 || item == 156) close();
+        }
+        if (P animation = at<P>(self,0x189)) {
+            controlPaint::Paint paint(nullptr);
+            if (invoke<int>(0x4735e5,animation,0)) {
+                P frame = at<P>(self,0x18d);
+                invoke(0x49b076,at<P>(*game<P *>(0x53e848),0xc4),0,frame);
+                invoke(0x4a7d7c,paint.canvas,at<int>(self,0x272),at<int>(self,0x276),frame);
+            }
+        } else if (cue == -1) active = 0;
+    }
+    if ((GetAsyncKeyState(VK_ESCAPE)|GetAsyncKeyState(VK_RETURN)|GetAsyncKeyState(VK_SPACE)|
+         GetAsyncKeyState(VK_RBUTTON)|GetAsyncKeyState(VK_LBUTTON)) & 0x8000) close();
+    busy = 0;
+}
+
+extern "C" void __fastcall DragNavigationAxis(P self, void *, int x, int y) {
+    int mode = at<int>(self,0x90);
+    if (mode != 5 && mode != 6) return invoke(0x406452,self,x,y);
+    if (!at<int>(self,0x120)) return;
+    if (!(GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON)?VK_RBUTTON:VK_LBUTTON)&0x8000))
+        return dispatch(self,0x3c,x,y);
+    float speed = controls::pointerSpeed();
+    auto rate = [&](int value,int offset) {
+        int extent = at<int>(self,offset+8);
+        float delta = extent ? float(at<int>(self,offset)-value)/extent : 0.f;
+        return std::clamp(delta,-1.f,1.f)*speed;
+    };
+    P scene = *game<P *>(0x53e9cc);
+    invoke(0x4f8592,scene,rate(x,0x134));
+    invoke(0x4f84e3,scene,rate(y,0x138));
+    at<int>(self,0x144)=x;
+    at<int>(self,0x148)=y;
+}
+
+extern "C" void __fastcall AnimateCodePage(P self, void *) {
+    auto &movie = at<P>(self,0xce5);
+    auto &delay = at<int>(self,0xce9);
+    auto &closed = at<int>(self,0x84);
+    bool missing = false;
+    {
+        controlPaint::Paint paint(nullptr);
+        invoke(0x4547a4,self,paint.canvas);
+        P storage = views::allocate(0xb3);
+        movie = storage ? invoke<P>(0x472930,storage) : nullptr;
+        P file = game<P(__cdecl *)(int,int)>(0x45aa70)(66,99);
+        missing = !file || !movie;
+        if (file) invoke(0x49ef6d,*game<P *>(0x53e838),file);
+        if (!missing) {
+            char name[256]{};
+            game<int(__cdecl *)(int,int,char *,int)>(0x45ab7e)(66,99,name,0);
+            auto &area = *game<raster::Region *>(0x564b38);
+            int x = at<int>(self,0x14)+area.left+(abs(area.right-area.left)-389)/2;
+            if (invoke<int>(0x472ab4,movie,name,0,paint.canvas,x,at<int>(self,0x18)+area.top,256,0)) {
+                invoke(0x472fa6,movie,1);
+                invoke(0x4c801f,puzzle::manager(),self,1,52);
+                self[0xced]=0;
+                while (!closed && !self[0xced]) DialogDispatch(puzzle::manager());
+                invoke(0x4c7f95,puzzle::manager(),self,1);
+            }
+            if (!closed) game<void(__cdecl *)(int,int)>(0x41f39e)(2000,0);
+        }
+    }
+    if (movie) {
+        invoke(0x47298f,movie);
+        game<void(__cdecl *)(P)>(0x424b8a)(movie);
+        movie = nullptr;
+    }
+    if (missing) delay = 100000;
+    if (missing || !closed) invoke(0x45499e,self,1);
+    if (!missing && !closed) delay = 10;
+}
+}

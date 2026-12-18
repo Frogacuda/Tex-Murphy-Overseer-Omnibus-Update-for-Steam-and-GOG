@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration><Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration><Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{A6859DA4-F194-46CB-862D-BAF8A9E449E0}</ProjectGuid>
+    <Keyword>MakeFileProj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)build\$(Configuration)\candidate\</OutDir>
+    <IntDir>$(ProjectDir)build\$(Configuration)\</IntDir>
+    <NMakeOutput>$(OutDir)Overseer-Omnibus-Fix.exe</NMakeOutput>
+    <NMakeBuildCommandLine>call "$(ProjectDir)tools\Build.cmd" $(Configuration) "$(VSInstallDir)."</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>$(NMakeBuildCommandLine)</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>call "$(ProjectDir)tools\Clean.cmd" $(Configuration)</NMakeCleanCommandLine>
+    <NMakeIncludeSearchPath>$(ProjectDir)steam\render;$(IntDir);$(IntDir)ittiam\common;$(IntDir)ittiam\decoder;$(NMakeIncludeSearchPath)</NMakeIncludeSearchPath>
+    <AdditionalOptions>/std:c++20 $(AdditionalOptions)</AdditionalOptions>
+    <LocalDebuggerCommand>$(ProjectDir)play\Omnibus-$(Configuration).exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)play</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="steam\render\*.cpp;steam\render\native\play.cpp;steam\render\native\threads.c;steam\audio\*.cpp;steam\midi\*.cpp;steam\methods.cpp;steam\tests\*.cpp;steam\tests\animation\check.cpp;steam\tests\sound\check.cpp;tools\OmniBuild.cpp" />
+    <ClInclude Include="steam\*.h;steam\render\*.h;steam\render\*.inl;steam\render\native\*.h;steam\audio\*.h;steam\midi\*.h;steam\ui\window-layout.h;steam\ui\*.inl;steam\game\*.inl;steam\game\*.h;tools\*.h" />
+    <None Include="Building.md;Review.md;Design.md;steam\tests\runtime-frame.asm;steam\render\render.hlsl;steam\render\reserve.asm;steam\render\native\*.inc;steam\layout\*.json;tools\*.cmd;tools\*.inc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

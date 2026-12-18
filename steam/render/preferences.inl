@@ -197,6 +197,34 @@ void disable(P c)
     if (c)
         game<void(__thiscall *)(P)>(0x4c1102)(c);
 }
+static void styleCombo(P box)
+{
+    struct Colors { unsigned char values[48]; };
+    auto apply = game<void(__thiscall *)(P, Colors)>(0x4c0e1f);
+    if (!box) return;
+    Colors outer = at<Colors>(box, 0x50);
+    auto set = [](Colors &colors, unsigned index, unsigned rgb) {
+        auto *triple = colors.values + 3 * index;
+        triple[0] = static_cast<unsigned char>(rgb >> 16);
+        triple[1] = static_cast<unsigned char>(rgb >> 8);
+        triple[2] = static_cast<unsigned char>(rgb);
+    };
+    set(outer, 0, 0x556b75);
+    set(outer, 4, 0);
+    set(outer, 7, 0x00ffff);
+    set(outer, 11, 0x556b75);
+    apply(box, outer);
+    if (P list = at<P>(box, 0xac)) {
+        Colors inner = at<Colors>(list, 0x50);
+        set(inner, 0, 0);
+        set(inner, 4, 0xfc9400);
+        set(inner, 7, 0xffffff);
+        set(inner, 11, 0x0000c0);
+        set(inner, 12, 0xffffff);
+        apply(list, inner);
+    }
+}
+
 void fillCombo(P box, const std::vector<std::string> &names, int index)
 {
     if (!box)
@@ -205,8 +233,7 @@ void fillCombo(P box, const std::vector<std::string> &names, int index)
     for (auto &name : names)
         game<int(__thiscall *)(P, const char *, int)>(0x4e07cb)(box, name.c_str(), 0);
     game<int(__thiscall *)(P, int)>(0x4e078d)(box, index);
-    // The original combo styling helper pops its own argument (ret 4).
-    game<void(__stdcall *)(P)>(0x416124)(box);
+    styleCombo(box);
 }
 void basicValues(P dialog)
 {
@@ -448,8 +475,6 @@ void sliderImages()
     {
         if (sliderArt[i])
             continue;
-        // The Steam archive lookup (004A06F9) calls _strupr in place.
-        // Both arguments to the resource constructor must be writable.
         char archive[] = "graphics.ls";
         char name[16];
         sprintf_s(name, "cfga%02d.gif", i + 1);
@@ -605,6 +630,8 @@ try
     return 0;
 }
 OV_FAILURE(0)
+METHOD MenuFinish(P owner, void *, int cancel);
+
 METHOD VideoCommand(P dialog, void *, P sender, int event)
 try
 {
@@ -633,12 +660,21 @@ try
         p.width = p.height = 0;
         videoValues(dialog);
         break;
-    default:
-        game<void(__thiscall *)(P, P, int)>(0x41635b)(dialog, sender, event);
+    case IDOK:
+    case IDCANCEL:
+        MenuFinish(at<P>(dialog, 0x109), nullptr, at<int>(sender, 0x24) == IDCANCEL);
+        game<void(__thiscall *)(P, int)>(0x4c2390)(dialog, 0);
+        break;
+    case 9:
+        at<void(__thiscall *)(P)>(at<P>(dialog, 0), 0x14)(dialog);
+        break;
     }
     return 0;
 }
 OV_FAILURE(0)
+static void showAdvancedPage(P dialog);
+METHOD BasicDefaults(P dialog);
+
 METHOD BasicCommand(P dialog, void *, P sender, int event)
 try
 {
@@ -657,8 +693,21 @@ try
             p.height = sel ? p.panel().modes[sel].second : 0;
         }
     }
-    else
-        game<void(__thiscall *)(P, P, int)>(0x47c9b4)(dialog, sender, event);
+    else if (id == IDOK || id == IDCANCEL) {
+        MenuFinish(at<P>(dialog, 0x109), nullptr, id == IDCANCEL);
+        game<void(__thiscall *)(P, int)>(0x4c2390)(dialog, 0);
+    }
+    else if (id == 9)
+        at<void(__thiscall *)(P)>(at<P>(dialog, 0), 0x14)(dialog);
+    else if (id == 2048)
+        BasicDefaults(dialog);
+    else if (id == 2090 || id == 2091) {
+        if (sender[0x84] <= 1) at<int>(config(), id == 2090 ? 0x169 : 0x16d) = sender[0x84];
+    }
+    else if (id >= 2400 && id <= 2402)
+        at<int>(config(), 0x175) = id - 2400;
+    else if (id == 2776)
+        showAdvancedPage(dialog);
     return 0;
 }
 OV_FAILURE(0)
@@ -847,6 +896,8 @@ try
         "Arrow keys also move unless reassigned. Crouch toggles standing height.");
 }
 OV_FAILURE(0)
+static void runConfigurationPages(P owner);
+
 METHOD MenuSession(P owner)
 try
 {
@@ -854,7 +905,7 @@ try
     menu.midi = outputs::preference();
     refreshMonitors();
     controls::editor.begin(owner);
-    game<void(__thiscall *)(P)>(0x44462f)(owner);
+    runConfigurationPages(owner);
     if (display)
         menu.saved.apply(display->gpu);
     for (auto &image : sliderArt)
@@ -867,6 +918,8 @@ try
     return 0;
 }
 OV_FAILURE(0)
+static void applyGameSettings(P owner, int cancel);
+
 METHOD MenuFinish(P owner, void *, int cancel)
 try
 {
@@ -891,7 +944,7 @@ try
     if (!cancel && at<int>(config(), 0x85))
         at<int>(owner, 0x70) = 0;
     controls::editor.finish(owner,cancel!=0);
-    game<void(__thiscall *)(P, int)>(0x444153)(owner, cancel);
+    applyGameSettings(owner, cancel);
     if (display)
     {
         menu.finish(cancel == 0, display->gpu);

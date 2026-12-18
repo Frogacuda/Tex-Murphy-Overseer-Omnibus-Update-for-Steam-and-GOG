@@ -1,37 +1,55 @@
 # Building Omnibus for Windows
 
-Use PowerShell 7 in an x86 Visual Studio developer prompt. Install the C++17 compiler, x86 MASM, Windows SDK with fxc, Git and Node.js 18 or newer. The runtime targets x86 with SSE2 and Direct3D 11.
+Install Visual Studio 2022 or newer with Desktop development with C++, MSVC x86 tools including MASM, and a recent Windows 10 or 11 SDK with C++/WinRT and fxc. Put Git for Windows and Windows tar.exe on PATH. The build uses the checked-in source, layout maps and resources. It requires no installed game, original executable, disc image, VC++ 4.2, Node.js or PowerShell.
 
-## External inputs
+## Build and run
 
-- InputRoot contains the licensed Visual C++ 4.2 compiler under `toolchains/vc42` and its matching CRT sources and headers under `toolchains/vc42-sources/CRT/SRC` and `toolchains/vc42-sources/INCLUDE`.
-- Check out [Ittiam libmpeg2](https://github.com/ittiam-systems/libmpeg2) at 57a679f1e252b2c1f97e32dcdea968837b68aa73 and [codec-ac3](https://github.com/pschatzmann/codec-ac3) at b0fc07e0acf674f38d3d90accd1089c6b19b5e32. The build exports these commits into a fresh directory. Local codec edits are ignored. The FLAC reader is checked in.
+Open `Overseer.sln`, choose **Win32** and build **Release** or **Debug**. From a Visual Studio developer command prompt you can also run
 
-## Build
-
-```powershell
-./Build.ps1 -InputRoot 'D:/OverseerInputs' -Mpeg2 'D:/Code/libmpeg2' -Ac3 'D:/Code/codec-ac3'
+```bat
+msbuild Overseer.sln /p:Configuration=Release /p:Platform=Win32
+msbuild Overseer.sln /p:Configuration=Debug /p:Platform=Win32
 ```
 
-The build uses the sources, link maps and resource data in this checkout. It requires no original game executable, DVD image, installed game or previously generated objects. Run the executable alongside the installed game data to play.
+The solution runs `tools\Build.cmd` and builds its native C++20 helper in each configuration. Outputs go to `build\Release\candidate` and `build\Debug\candidate`. Each build refreshes its candidate and checksum list. Clean removes that configuration's build directory. Keep tested releases elsewhere.
 
-Use the directory printed by the completed build when packaging.
+For F5, copy your own installed game files into an ignored `play` directory beside the solution, with `play\DATA` and the other installed files at their usual relative paths. Rebuild after creating it. The build copies only `Omnibus-Debug.exe` or `Omnibus-Release.exe` there. The debugger uses that folder as the working directory. The game still uses the current Windows user's settings.
 
-## Source layout
+Debug disables optimization and emits a full PDB for the modern C++ services. Keep `build\Debug\Overseer-Omnibus-Fix.pdb` in place while debugging. The fixed-layout C++ methods and codecs retain their normal optimization settings.
 
-- `legacy/units.json` lists the compiler options for each translation unit. Several routines share a file and use different preprocessor definitions.
-- `legacy/symbols.json` and `steam/results/placements.json` connect compiled symbols to the fixed game layout. Changes that alter a function’s size may require updating the corresponding layout or moving the implementation into the modern runtime.
-- `steam/data/` supplies initialized data, import names, link maps and the Windows resource tree. Keep these files with the sources.
-- The optional archives do not participate in the build.
+## Decoder sources
 
-## Package
+On first build Git retrieves [Ittiam libmpeg2](https://github.com/ittiam-systems/libmpeg2) and [codec-ac3](https://github.com/pschatzmann/codec-ac3) at the exact commits in `tools/Dependencies.cmd`. Subsequent builds export those commits from `build/deps` offline. To prepare an offline machine, copy that entire cache from a completed build of the same revision. The helper checks hashes of seven generated decoder files. The FLAC reader is included in the checkout.
+
+## Source and layout
+
+The target is Win32 with SSE2 and Direct3D 11. The game uses fixed x86 addresses for callbacks, shared records and dispatch tables. The compiler and assembler supply the code. The build does not use an executable, a disc image or a historical assembly listing as a template.
+
+- `steam/methods.cpp` compiles the game and UI methods into individual COFF sections. `steam/layout/methods.json` declares each address, capacity and symbol. It also maps named data and per-caller service targets. When a symbol has more than one address, specify the target in the caller's `calls` map.
+- C++ canvas spans handle pixel conversion, masking, blending and scaling directly. The renderer needs no runtime code generation.
+- `tools/Placement.h` starts with empty code storage, checks section sizes and overlaps, resolves relative calls and emits relocation sites for absolute operands. The hash in `game.fixups` ties the sites to the generated `game.text` for that build.
+- `steam/render/reserve.asm` reserves the address space for game sections. MSVC links the host with the current runtime, codecs and services.
+- `tools/Image.h` combines these outputs with the initialized data, resources and static relocations under `steam/data`. `tools/Bindings.inc` assigns service addresses and handles interior entry points. A redirected routine can still have live code after its first jump. Check those entries before removing a block.
+- `tools/Audit.h` inspects the resulting executable, including imports, memory protections, runtime entries and the embedded manifest.
+
+## Regression tests
+
+Both configurations run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The small frame in `steam/tests/runtime-frame.asm` exercises exception cleanup across the x86 calling boundary. Tests run without installed game files.
+
+Run `build\Release\OmniBuild.exe audit build\Release\Overseer-Omnibus-Fix.exe` from the checkout to repeat the executable audit. For a clean build, keep only the pinned dependency cache under `build/deps` or allow the first build to fetch the dependencies.
+
+## Automated Windows builds and publication
+
+GitHub Actions runs the Release build and its tests on pushes and pull requests to main, on version tags and on manual runs. Download the Overseer-Win32 artifact for the player ZIP and SHA-256 file. A pushed version tag also creates a draft GitHub release. The release job alone can write to the repository.
+
+For each release, update the version in the player guide, decoder notices, manifest, startup log and README. Add matching release notes under distribution using the tag as the filename, such as v1.2.0.md. Tag the tested commit with the same version prefixed by v. A mismatch with the player guide fails packaging.
+
+To reproduce the unsigned package locally after a Release build, run the following in PowerShell from the repository root.
 
 ```powershell
-./Package.ps1 -BuildDir './build/native-<guid>' -Destination 'D:/Releases/1.0.2'
+.\tools\Package.ps1 -Tag v1.2.0
 ```
 
-The packager checks the executable imports and compares the release labels in the player guide and decoder notices. It verifies the file list and SHA-256 hashes before and after ZIP extraction. It refuses to overwrite an existing package. The executable has an embedded manifest. Ship the readme and decoder notices with it.
+The packager requires a new output directory under build/release-assets for each version. It checks the candidate against the tested hashes, audits the executable and verifies all six files after extracting the ZIP.
 
-## Optional music
-
-Run `./Join-Music.ps1` to reconstruct the [HQ music ZIP](archives/README.md). It stays separate from the player package.
+For publisher signing, extract the verified ZIP to a separate staging directory. Sign and timestamp the final executable there with the publisher's certificate. Verify the signature, test the signed program, then package those six files again and regenerate the ZIP checksum. The unsigned checksum only applies to the original ZIP. Keep signing credentials outside the source tree and the public build workflow.

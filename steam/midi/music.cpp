@@ -212,91 +212,16 @@ try
 OV_FAILURE(0)
 // The game's song descriptor supplies a pointer without a size. Restrict
 // reads to the known unpacked lengths identified by the last track offset.
-unsigned extent(const Byte *data)
-{
-    if (!data || memcmp(data, "HMI-MIDISONG061595", 18))
-        return 0;
-    Reader r{data, 228, 370};
-    unsigned n = r.word();
-    r.pos = 232;
-    if (n < 15 || n > 19 || r.dword() != 370)
-        return 0;
-    r.pos = 370 + (n - 1) * 4;
-    r.end = 370 + n * 4;
-    unsigned last = r.dword();
-    struct Record
-    {
-        unsigned tracks, last, length;
-    };
-    constexpr Record catalog[] = {{18, 26462, 28621}, {17, 8625, 9568},   {15, 14800, 15790}, {17, 15729, 17321},
-                                  {16, 27967, 29496}, {17, 24688, 26835}, {19, 21092, 22281}, {19, 20569, 21758}};
-    for (auto row : catalog)
-        if (row.last == last && row.tracks == n)
-            return row.length;
-    return 0;
-}
 } // namespace
 #define API extern "C" unsigned __stdcall
 #define LOCK std::lock_guard<std::mutex> lock(gate)
-API TIMERInitSystem(unsigned)
-try
-{
-    return 0;
-}
-OV_FAILURE(1)
-API TIMERUnInitSystem()
-try
-{
-    return 0;
-}
-OV_FAILURE(1)
 extern "C" const char *__stdcall GetErrorString(unsigned)
 try
 {
     return "Unable to initialize the Overseer music score.";
 }
 OV_FAILURE("Music error")
-API MIDIInitSystem(unsigned, unsigned)
-try
-{
-    return 0;
-}
-OV_FAILURE(1)
-API MIDIDetectInit(unsigned, unsigned)
-try
-{
-    return 0;
-}
-OV_FAILURE(1)
-API MIDIDetectFindFirst(Byte *d)
-try
-{
-    if (!d)
-        return 1;
-    memset(d, 0, 110);
-    d[0] = 1;
-    // The game has a fixed-size discovery table. The options dialog lists all
-    // ports independently and stores the selected name before driver restart.
-    auto list = outputs::enumerate();
-    int selected = outputs::choose(list, outputs::preference().c_str());
-    strcpy_s(reinterpret_cast<char *>(d + 16), 80,
-             selected < 0 ? "No MIDI device available" : list[selected].name.c_str());
-    return 0;
-}
-OV_FAILURE(1)
-API MIDIDetectFindNext(void *)
-try
-{
-    return 1;
-}
-OV_FAILURE(1)
-API MIDIDetectUnInit()
-try
-{
-    return 0;
-}
-OV_FAILURE(1)
-API MIDIInitDriver(void *, unsigned short *handle)
+API OpenScoreOutput(unsigned short *handle)
 try
 {
     LOCK;
@@ -342,26 +267,6 @@ try
     return 0;
 }
 OV_FAILURE(1)
-API MIDIUnInitSystem()
-try
-{
-    return MIDIUnInitDriver(1);
-}
-OV_FAILURE(1)
-API MIDIResetDriver(unsigned)
-try
-{
-    LOCK;
-    stop();
-    return 0;
-}
-OV_FAILURE(1)
-API MIDISetActiveWindow(unsigned, unsigned)
-try
-{
-    return 0;
-}
-OV_FAILURE(1)
 API MIDISetMasterVolume(unsigned short v)
 try
 {
@@ -372,7 +277,7 @@ try
     return 0;
 }
 OV_FAILURE(1)
-API MIDIInitSong(const Byte **desc, unsigned short *handle)
+API LoadScoreData(const Byte *data, unsigned n, unsigned short *handle, Trigger callback)
 try
 {
     LOCK;
@@ -380,12 +285,12 @@ try
     trigger = nullptr;
     try
     {
-        unsigned n = desc ? extent(*desc) : 0;
         log("song bytes", n);
-        if (!n || !handle)
+        if (!data || !n || !handle)
             throw "unknown";
-        song.parse(*desc, n);
+        song.parse(data, n);
         if (preferRecording && !song.events.empty()) stream.prepare(song.events.back().tick);
+        trigger = callback;
         *handle = 1;
         return 0;
     }
@@ -403,14 +308,6 @@ try
     stop();
     trigger = nullptr;
     song = Song{};
-    return 0;
-}
-OV_FAILURE(1)
-API MIDIRegisterTriggerFunction(unsigned, Trigger f)
-try
-{
-    LOCK;
-    trigger = f;
     return 0;
 }
 OV_FAILURE(1)
@@ -464,12 +361,6 @@ try
 {
     LOCK;
     return !playing;
-}
-OV_FAILURE(1)
-API MIDIResetSong(unsigned, void *)
-try
-{
-    return MIDIStopSong(1);
 }
 OV_FAILURE(1)
 // A script pause and a background window may overlap. Keep the device

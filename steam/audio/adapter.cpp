@@ -1,4 +1,6 @@
 #include "contracts.h"
+#include "sqsh.h"
+#include "cues.h"
 #include "../diagnostics.h"
 #include <atomic>
 #include <new>
@@ -127,6 +129,9 @@ struct Channel final : Object<Channel, Emitter>, Client
     int id = -1;
     Voice *v = nullptr;
     unsigned submitted = 0;
+    // The mixer borrows each packet until it signals the slot. R03.008
+    // expands to 8228 bytes, beyond the old in-record buffers.
+    int16_t packets[2][sqsh::pcmBytes / sizeof(int16_t)];
     Channel() : Object(emitterApi)
     {
     }
@@ -135,7 +140,6 @@ struct Channel final : Object<Channel, Emitter>, Client
         if (!v)
             return;
         Guard g(engine->out.lock);
-        // Overseer closes completion handles before releasing its emitters.
         v->flush(nullptr);
         *v = Voice{};
         engine->out.allocated[id] = false;
@@ -158,7 +162,7 @@ struct Channel final : Object<Channel, Emitter>, Client
                 o.allocated[i] = true;
                 id = i;
                 v = &o.mixer.voices[i];
-                // Client profiles observed at 004F2E28, not general SDK flag values.
+                // The client selects flat, spatial or directional playback.
                 v->source.spatial = info->flags != 15;
                 v->source.directional = info->flags == 1;
                 trace("emitter %d profile %lu", id, info->flags);
@@ -225,7 +229,7 @@ struct Channel final : Object<Channel, Emitter>, Client
     }
     HRESULT STDMETHODCALLTYPE submit(const Clip *b) override
     {
-        if (!v || !b || b->size != sizeof(Clip) || !b->pcm || (b->bytes & 1) || b->bytes > 8192)
+        if (!v || !b || b->size != sizeof(Clip) || !b->pcm || (b->bytes & 1) || b->bytes > sqsh::pcmBytes)
             return E_INVALIDARG;
         Guard g(engine->out.lock);
         if (!b->bytes)
@@ -257,13 +261,6 @@ struct Channel final : Object<Channel, Emitter>, Client
     }
 };
 
-template <class T> HRESULT createLocal(void **out)
-{
-    if (!out)
-        return E_POINTER;
-    *out = new (std::nothrow) T;
-    return *out ? S_OK : E_OUTOFMEMORY;
-}
 } // namespace overseer
 
 // The client owns two decode buffers per voice. Serialize starts, stops and
@@ -283,8 +280,9 @@ template<class T> static T client(unsigned address)
 struct PlaybackLock
 {
     CRITICAL_SECTION *lock;
-    explicit PlaybackLock(Record mixer) :
-        lock(field<int>(mixer, 0x100) ? client<CRITICAL_SECTION *>(0x5952e0) : nullptr)
+    explicit PlaybackLock(Record mixer) : PlaybackLock(!mixer || field<int>(mixer, 0x100)) {}
+    explicit PlaybackLock(bool enabled) :
+        lock(enabled ? client<CRITICAL_SECTION *>(0x5952e0) : nullptr)
     {
         if (lock)
             EnterCriticalSection(lock);
@@ -295,33 +293,245 @@ struct PlaybackLock
             LeaveCriticalSection(lock);
     }
 };
+// Queue entry points are also called directly by the game at cue start.
+// The refill worker can enter recursively using the same playback lock.
+static int readAudio(Record handle, Record out, unsigned amount)
+{
+    using Read = int(__thiscall *)(Record, Record, Record, int);
+    auto manager = *client<Record *>(0x53e838);
+    return client<Read>(0x49f269)(manager, handle, out, int(amount));
+}
+static void queuePacket(Record cue, int slot, bool streaming)
+{
+    if (unsigned(slot) >= 2) return;
+    PlaybackLock guard(true);
+    auto &cursor = field<unsigned>(cue, 0x38);
+    unsigned length = field<unsigned>(cue, 0x34);
+    auto *channel = static_cast<Channel *>(field<Emitter *>(cue, 0x40c8));
+    if (!channel) return;
+    auto &clip = field<Clip>(cue, 0x54 + slot * 0x2028);
+    const unsigned char *input = nullptr;
+    unsigned available = cursor < length ? length - cursor : 0;
+    if (streaming)
+    {
+        auto *window = cue + 0x40e0;
+        auto &fetched = field<unsigned>(cue, 0x60e4);
+        auto read = [&](Record out, unsigned amount) {
+            return readAudio(field<Record>(cue, 0x40dc), out, amount) == int(amount);
+        };
+        if (sqsh::refill(window, field<unsigned>(cue, 0x60e0), fetched, length, read) && fetched >= cursor)
+        {
+            input = window;
+            available = fetched - cursor;
+            if (available > sqsh::compressedBytes) available = sqsh::compressedBytes;
+        }
+    }
+    else
+    {
+        field<unsigned>(cue, 0x3c) = cursor;
+        if (auto base = field<Record>(cue, 0x2c)) input = base + cursor;
+    }
+
+    unsigned consumed;
+    auto *samples = channel->packets[slot];
+    clip.bytes = sqsh::packet(input, available, reinterpret_cast<Record>(samples), consumed);
+    if (consumed)
+    {
+        cursor += consumed;
+        if (streaming) field<unsigned>(cue, 0x60e0) = consumed;
+    }
+    else
+    {
+        // Complete the empty slot so a short read cannot strand the worker.
+        trace("Invalid SQSH packet at %u of %u", cursor, length);
+        // A malformed loop must also stop requesting fresh packets.
+        field<unsigned>(cue, 0x34) = cursor = 0;
+    }
+    Clip submitted = clip;
+    submitted.pcm = samples;
+    channel->submit(&submitted);
+}
+extern "C" void __fastcall QueueScene(Record cue, void *, int slot)
+try
+{
+    queuePacket(cue, slot, false);
+}
+OV_FAILURE_VOID
+extern "C" void __fastcall QueueSpeech(Record cue, void *, int slot)
+try
+{
+    queuePacket(cue, slot, true);
+}
+OV_FAILURE_VOID
 using Control = void(__thiscall *)(Record, int);
+struct CueOps
+{
+    Record mixer;
+    void stop(unsigned index) const { client<Control>(0x4f258e)(mixer, index); }
+    void stream(cues::Slot *slot) const
+    {
+        using Start = void(__thiscall *)(Record, cues::Slot *);
+        client<Start>(0x4f2450)(mixer, slot);
+    }
+    void scene(cues::Slot *slot) const
+    {
+        using Start = void(__thiscall *)(Record, cues::Slot *, int);
+        client<Start>(0x4f23bd)(mixer, slot, 0);
+    }
+};
+static void applyGain(void *profile, float gain)
+{
+    auto voice = static_cast<Emitter *>(profile);
+    Level level{sizeof(Level)};
+    if (voice && SUCCEEDED(voice->getLevel(&level)))
+    {
+        level.model.gain = gain;
+        voice->setLevel(&level);
+    }
+}
+struct RoomSound
+{
+    unsigned flags;
+    Record data;
+    Vec position, direction;
+    float gain, nearBack, farBack, nearFront, farFront;
+};
+static_assert(sizeof(RoomSound) == 0x34);
+
+static bool prepare(cues::Slot &slot, Record data, unsigned available, int loops, int next, bool spatial)
+{
+    using Parse = unsigned(__cdecl *)(Record, Record);
+    if (!data || available < sizeof(slot.wave)) return false;
+    unsigned offset = client<Parse>(0x4f3588)(data, slot.wave);
+    return offset <= available && slot.prepare(offset, field<unsigned>(slot.wave, 4), loops, next, spatial);
+}
+extern "C" int __fastcall PrepareRoom(Record mixer, void *, RoomSound *sound, int loops, int next)
+try
+{
+    PlaybackLock guard(mixer);
+    auto &bank = *reinterpret_cast<cues::Bank *>(mixer);
+    if (!bank.enabled || !sound) return -1;
+    using Find = int(__thiscall *)(Record);
+    int index = client<Find>(0x4f1eeb)(mixer);
+    if (unsigned(index) >= cues::speech) return -1;
+    auto &slot = *bank.slots[index];
+    bool spatial = (sound->flags & 2) != 0;
+    // The room bank supplies a pointer with no independent byte count.
+    if (!prepare(slot, sound->data, 256, loops, next, spatial)) return -1;
+    slot.source = slot.location = sound;
+    slot.payload = sound->data + (field<unsigned>(slot.wave, 4) - slot.length + 8);
+    auto voice = static_cast<Emitter *>(slot.active);
+    voice->mute(FALSE);
+    if (spatial)
+    {
+        Level level{sizeof(Level), {sound->nearBack, sound->nearFront, sound->farBack,
+                                    sound->farFront, sound->gain * bank.master}};
+        voice->setLevel(&level);
+        Vec position = sound->position;
+        position.z = -position.z;
+        voice->move(&position);
+        voice->face(&sound->direction);
+    }
+    else applyGain(voice, bank.master);
+    return index;
+}
+OV_FAILURE(-1)
+
+extern "C" int __fastcall PrepareSpeech(Record mixer, void *, Record file)
+try
+{
+    PlaybackLock guard(mixer);
+    auto &bank = *reinterpret_cast<cues::Bank *>(mixer);
+    auto *slot = bank.lookup(cues::speech);
+    if (!slot) return cues::speech;
+    if (slot->state != cues::closed) bank.reset(cues::speech, CueOps{mixer});
+    auto record = reinterpret_cast<Record>(slot);
+    constexpr unsigned prefix = 256;
+    Record header = record + 0x5fe0;
+    std::memset(header, 0, prefix);
+    int bytes = readAudio(file, header, prefix);
+    if (bytes <= 0 || bytes > int(prefix) || !prepare(*slot, header, bytes, 1, -1, false))
+    {
+        if (file) client<Control>(0x49ef6d)(*client<Record *>(0x53e838), int(file));
+        return -1;
+    }
+    field<Record>(record, 0x40dc) = file;
+    unsigned offset = field<unsigned>(slot->wave, 4) - slot->length + 8;
+    unsigned keep = bytes - offset;
+    if (keep > slot->length) keep = slot->length;
+    // Right-align the retained bytes just like a normal window refill.
+    std::memmove(header + prefix - keep, header + offset, keep);
+    field<unsigned>(record, 0x60e0) = sqsh::compressedBytes - keep;
+    field<unsigned>(record, 0x60e4) = keep;
+    static_cast<Emitter *>(slot->active)->mute(FALSE);
+    applyGain(slot->active, bank.master);
+    return cues::speech;
+}
+OV_FAILURE(-1)
+
+bool puzzleCueActive(Record mixer, int index)
+try
+{
+    PlaybackLock guard(mixer);
+    auto slot = reinterpret_cast<cues::Bank *>(mixer)->lookup(index);
+    return slot && (slot->state == cues::playing || slot->state == cues::paused);
+}
+OV_FAILURE(false)
+
 extern "C" void __fastcall StartCue(Record mixer, void *, int index)
 try
 {
     PlaybackLock guard(mixer);
-    client<Control>(0x4f24af)(mixer, index);
+    reinterpret_cast<cues::Bank *>(mixer)->start(index, CueOps{mixer});
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall StopCue(Record mixer, void *, int index)
 try
 {
     PlaybackLock guard(mixer);
-    client<Control>(0x4f258e)(mixer, index);
+    CueOps{mixer}.stop(index);
 }
 OV_FAILURE_VOID
-extern "C" void __fastcall PauseCue(Record mixer, void *, int index)
+extern "C" void __fastcall ResetCue(Record mixer, void *, int index)
 try
 {
     PlaybackLock guard(mixer);
-    client<Control>(0x4f26ed)(mixer, index);
+    reinterpret_cast<cues::Bank *>(mixer)->reset(index, CueOps{mixer});
 }
 OV_FAILURE_VOID
-extern "C" void __fastcall ResumeCue(Record mixer, void *, int index)
+extern "C" void __fastcall MasterGain(Record mixer, void *, float gain)
 try
 {
     PlaybackLock guard(mixer);
-    client<Control>(0x4f27da)(mixer, index);
+    reinterpret_cast<cues::Bank *>(mixer)->setMaster(gain, applyGain);
+}
+OV_FAILURE_VOID
+extern "C" void __fastcall CueGain(Record mixer, void *, int index, float gain)
+try
+{
+    PlaybackLock guard(mixer);
+    reinterpret_cast<cues::Bank *>(mixer)->setGain(index, gain, applyGain);
+}
+OV_FAILURE_VOID
+extern "C" void __fastcall PauseAllCues(Record mixer, void *)
+try
+{
+    PlaybackLock guard(mixer);
+    cues::all(cues::pause, [&](unsigned i) { client<Control>(0x4f26ed)(mixer, i); });
+}
+OV_FAILURE_VOID
+extern "C" void __fastcall ResumeAllCues(Record mixer, void *)
+try
+{
+    PlaybackLock guard(mixer);
+    cues::all(cues::resume, [&](unsigned i) { client<Control>(0x4f27da)(mixer, i); });
+}
+OV_FAILURE_VOID
+extern "C" void __fastcall StopAllCues(Record mixer, void *)
+try
+{
+    PlaybackLock guard(mixer);
+    cues::all(cues::stop, [&](unsigned i) { client<Control>(0x4f258e)(mixer, i); });
 }
 OV_FAILURE_VOID
 
@@ -364,7 +574,7 @@ try
         }
         if (action != PacketAction::finish)
         {
-            client<Control>(index == 10 ? 0x4f33d6 : 0x4f3214)(cue, slot);
+            queuePacket(cue, slot, index == 10);
             continue;
         }
         client<Control>(0x4f258e)(mixer, index);
@@ -372,38 +582,12 @@ try
         {
             int next = field<int>(cue, 0x48);
             if (next != -1)
-                client<Control>(0x4f24af)(mixer, next);
+                reinterpret_cast<cues::Bank *>(mixer)->start(next, CueOps{mixer});
             if (field<unsigned>(cue, 0x30) & 1)
                 field<int>(cue, 0x40a4) = 3;
         }
     }
 }
 OV_FAILURE(0)
-extern "C" BOOL WINAPI JoinAudioRefill(HANDLE thread)
-try
-{
-    // The client signalled shutdown. Finish before it closes the event array.
-    WaitForSingleObject(thread, INFINITE);
-    return CloseHandle(thread);
-}
-OV_FAILURE(0)
+#include "session.inl"
 } // namespace overseer
-
-extern "C" HRESULT WINAPI CreateMixer(void **out)
-try
-{
-    return overseer::createLocal<overseer::Engine>(out);
-}
-OV_FAILURE(E_FAIL)
-extern "C" HRESULT WINAPI CreateListener(void **out)
-try
-{
-    return overseer::createLocal<overseer::Ear>(out);
-}
-OV_FAILURE(E_FAIL)
-extern "C" HRESULT WINAPI CreateVoice(void **out)
-try
-{
-    return overseer::createLocal<overseer::Channel>(out);
-}
-OV_FAILURE(E_FAIL)

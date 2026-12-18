@@ -1,9 +1,24 @@
-// Initialize the modern C++ runtime before entering the recovered game's CRT.
+// The host owns the process runtime and invokes the game initializers.
+#define _CRT_SECURE_NO_WARNINGS
 #define WIN32_LEAN_AND_MEAN
 #include "startup.h"
 #include "../diagnostics.h"
 #include <dbghelp.h>
 #include <string>
+
+// Keep the compiler helpers available even when optimization removes all
+// native calls. The game enters them through fixed-address tail jumps.
+#define CRT_ENTRY(name, va, symbol) __pragma(comment(linker, "/include:" #symbol))
+#include "../game/runtime-entries.inc"
+#undef CRT_ENTRY
+
+#include "../game/runtime-services.h"
+#include <float.h>
+#define STATIC_SERVICE(va, symbol) __pragma(comment(linker, "/include:" #symbol))
+#define GAME_SERVICE(va, name)
+#include "../game/runtime-services.inc"
+#undef GAME_SERVICE
+#undef STATIC_SERVICE
 
 namespace
 {
@@ -29,7 +44,7 @@ void beginDiagnostics()
     if (!CreateDirectoryW(folder,nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS) return;
     swprintf_s(diagnostics::file,L"%ls\\Omnibus.log",folder);
     swprintf_s(diagnostics::previous,L"%ls\\Omnibus.previous.log",folder);
-    diagnostics::log("Overseer Omnibus 1.0.2");
+    diagnostics::log("Overseer Omnibus 1.2.0");
     // Dumps may contain private process memory. Require an explicit opt-in.
     wchar_t flag[2]{}, library[MAX_PATH]{};
     if (GetEnvironmentVariableW(L"OVERSEER_CRASH_DUMP",flag,2)!=1 || flag[0]!=L'1') return;
@@ -75,7 +90,9 @@ bool prepareInstallation()
         L"Overseer - Save folder",MB_ICONWARNING|MB_YESNO|MB_DEFBUTTON2)==IDYES;
 }
 }
-int WINAPI WinMain(_In_ HINSTANCE module, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
+extern "C" int StartGame(HINSTANCE, const char *, int);
+
+int WINAPI WinMain(_In_ HINSTANCE module, _In_opt_ HINSTANCE, _In_ LPSTR arguments, _In_ int show)
 {
     try
     {
@@ -87,6 +104,11 @@ int WINAPI WinMain(_In_ HINSTANCE module, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ i
         MessageBoxW(nullptr,L"Unable to initialize startup settings.",L"Overseer",MB_ICONERROR);
         return 1;
     }
-    auto entry=reinterpret_cast<int (__cdecl *)()>(reinterpret_cast<unsigned char *>(module)+0x11b2d0);
-    return entry();
+    auto* image = reinterpret_cast<unsigned char*>(module);
+    // VC4 selected double precision before running global constructors.
+    _controlfp(_PC_53, _MCW_PC);
+    using Initializer = void (__cdecl *)();
+    auto* first = reinterpret_cast<Initializer*>(image + 0x139008);
+    for (unsigned i = 0; i < 22; ++i) first[i]();
+    return StartGame(module, arguments, show);
 }

@@ -1,11 +1,18 @@
+#include "profile-value.h"
 // Steam build 478885. Adapter for the game's DDVideo and rasterizer methods.
 #include "gpu.h"
+#include "gif-image.h"
+#include "jpeg-color.h"
+#include "jpeg-scan.h"
+#include "jpeg-transform.h"
+#include "animation-blocks.inl"
 #include "movie.h"
 #include "../diagnostics.h"
 
 #include <cmath>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <cstdarg>
 #include <memory>
 #include <windowsx.h>
@@ -103,8 +110,8 @@ Pixel covered(Pixel old, Pixel rgb, unsigned keep)
     unsigned alpha = 255 - ((255 - prior) * keep + 127) / 255;
     return (rgb & 0xffffff) | (alpha == 255 ? 0 : alpha << 24);
 }
-// The raster compiler selects these operations from the canvas flags.
-// Read the same fixed-point weights it uses for RGB. A tint parameter is
+// Canvas spans select these operations from the drawing flags.
+// Read the same fixed-point weights used for RGB. A tint parameter is
 // a palette index, whereas both opacity modes supply a scalar.
 struct CanvasBlend
 {
@@ -262,23 +269,6 @@ struct DragOverlay
     P item = nullptr;
     int x = 0, y = 0;
 
-    // The original inventory and software pointer share a magenta key.
-    // Copy their visible texels only into the frame being presented.
-    template <class Row>
-    static void blit(Pixel *out, int width, int height, int left, int top, int w, int h, Pixel key, Row row)
-    {
-        int first = std::max(0, -left), end = std::min(w, width - left);
-        if (first >= end)
-            return;
-        for (int j = std::max(0, -top); j < std::min(h, height - top); ++j)
-        {
-            auto src = row(j);
-            auto dst = out + (j + top) * width + (left + first);
-            for (int i = first; i < end; i++)
-                if (!matchesPaletteKey(src[i], key))
-                    dst[i - first] = rgba(src[i], false);
-        }
-    }
     struct SpriteRow
     {
         Pixel *pixels;
@@ -289,21 +279,28 @@ struct DragOverlay
             return palette ? palette[reinterpret_cast<P>(pixels)[offset + x]] : pixels[offset + x];
         }
     };
-    static void sprite(Pixel *out, int width, int height, int x, int y, P source, int offset, int w, int h, Pixel key)
+    // Resolve indexed artwork before filtering. Transparent texels have
+    // zero RGB as well as zero alpha, so their key never bleeds into edges.
+    static UiSprite sprite(std::vector<Pixel> &pixels, int x, int y, P source, int offset, int w, int h, Pixel key, bool keyed = true)
     {
         int depth = at<int>(source, 16);
         Pixel *palette = depth == 8 ? at<Pixel *>(source, 0x94) : nullptr;
-        if (depth != 32 && !palette)
-            return;
-        blit(out, width, height, x, y, w, h, key,
-             [&](int j) { return SpriteRow{canvasRow(source, j), palette, offset}; });
+        if ((depth != 32 && !palette) || w <= 0 || h <= 0 || w > 8192 || h > 8192)
+            return {};
+        pixels.resize(size_t(w) * h);
+        for (int j = 0; j < h; ++j) {
+            SpriteRow row{canvasRow(source, j), palette, offset};
+            for (int i = 0; i < w; ++i) {
+                Pixel c = row[i];
+                pixels[j * w + i] = keyed && matchesPaletteKey(c, key) ? 0 : rgba(c, false);
+            }
+        }
+        return {pixels.data(), unsigned(w), unsigned(h), {0, 0, float(w), float(h)}, float(x), float(y)};
     }
-    void draw(Pixel *out, int width, int height) const
+    void prepare(UiOverlays &out, std::vector<Pixel> &icon, std::vector<Pixel> &pointer) const
     {
-        if (!item)
-            return;
         const Pixel key = *game<Pixel *>(0x56721c);
-        sprite(out, width, height, x, y, item, 0, at<int>(item, 8), at<int>(item, 12), key);
+        out.item = sprite(icon, x, y, item, 0, at<int>(item, 8), at<int>(item, 12), key);
 
         // Redraw only the active pointer frame over the item, including its hotspot.
         P manager = *game<P *>(0x53e83c);
@@ -320,7 +317,7 @@ struct DragOverlay
             return;
         int cx = at<int>(cursor, 0x184) - at<int>(cursor, 0x48);
         int cy = at<int>(cursor, 0x188) - at<int>(cursor, 0x4c);
-        sprite(out, width, height, cx, cy, sheet, frame * w, w, h, key);
+        out.cursor = sprite(pointer, cx, cy, sheet, frame * w, w, h, key);
     }
 };
 #include "pacing.inl"
@@ -416,7 +413,15 @@ struct Display
     VoiceLayer narration;
     GameplayPacer pacer;
     DragOverlay drag;
+    std::vector<Pixel> dragIcon, dragPointer, panelPixels;
+    UiSprite slidingPanel{}, tip{}, tipLabel{};
+    std::vector<Pixel> tipPixels, tipInk;
+    P tipOwner{};
+    P outlineOwner{};
+    Rect outline{};
     Gpu gpu;
+    UiEllipses actionPlates{};
+    P plateOwner{};
     ~Display()
     {
         gpu.disconnect();
@@ -663,16 +668,20 @@ struct Display
         bool room = overlay && hasScene && !film && !movie.active;
         roomUI = plane.update(source ? source : layer.data(), w, h, room, film);
         if (!roomUI) wheelDegrees = 0;
-        bool dragging = drag.item && !puzzle && !examine && !film;
-        if (dragging)
-        {
-            layer = plane.pixels;
-            drag.draw(layer.data(), w, h);
+        UiOverlays overlays;
+        if (!inactive && outlineOwner) overlays.outline = outline;
+        overlays.panel = slidingPanel;
+        if (tipOwner && !inactive) {
+            overlays.tip = tip;
+            overlays.tipLabel = tipLabel;
         }
-        gpu.compose(dragging ? layer.data() : plane.pixels.data(), w, h, roomUI, film ? &heldFit : nullptr, film ? held.data() : nullptr, immediate,
+        if (drag.item && !puzzle && !examine && !film)
+            drag.prepare(overlays, dragIcon, dragPointer);
+        gpu.compose(plane.pixels.data(), w, h, roomUI, film ? &heldFit : nullptr, film ? held.data() : nullptr, immediate,
                     backdrop.empty() ? nullptr : backdrop.data(), examine, puzzle, heldPuzzle,
                     film && movieDialog && !subtitles.ink.empty() ? subtitles.ink.data() : nullptr,
-                    narration.plane(), dragging ? nullptr : &plane.damage);
+                    narration.plane(), &plane.damage,
+                    roomUI && plateOwner ? &actionPlates : nullptr, overlays);
     }
     P movieDialog = nullptr;
     bool drawingCaptions = false;
@@ -793,7 +802,6 @@ try
     }
     else
     {
-        *game<int *>(0x53b5fc) = 1;
         if (mixer)
             game<int(__fastcall *)(P)>(0x4f29c4)(mixer);
         game<void(__thiscall *)(P)>(0x4c84da)(manager);
@@ -986,20 +994,31 @@ try
     return game<int(__thiscall *)(P, char *, char *)>(0x491a9a)(state, name, description);
 }
 OV_FAILURE(-1)
-// The installed edition stores all five logical discs under one DATA
-// directory. Scene scripts still select a disc by bit number and expect
-// a 30-byte path slot for each one. Publish the same local root for all
-// of them, independent of old CD_MAP preferences and optical hardware.
+// Scripts and travel icons use the five original volume bits. The installed
+// edition serves every one from the same working directory.
+namespace installedMedia
+{
+constexpr unsigned char mask = 0x1f;
+constexpr char data[] = ".\\DATA\\";
+}
+
 extern "C" void __cdecl LocalVolumes() noexcept
 {
-    constexpr unsigned discs = 5;
-    constexpr unsigned char mask = (1u << discs) - 1;
-    auto roots = game<char *>(0x564ce0);
-    for (unsigned i = 0; i < discs; ++i)
-        memcpy(roots + i * 30, ".\\", 3);
-    *game<P>(0x564cd8) = mask;
-    *game<P>(0x53daa8) = mask;
-    diagnostics::log("Using local DATA for all five media slots");
+    *game<P>(0x564cd8) = installedMedia::mask;
+}
+
+extern "C" int __fastcall LocalDataPath(char *path, void *, int) noexcept
+{
+    if (!path) return 0;
+    memcpy(path, installedMedia::data, sizeof installedMedia::data);
+    return 1;
+}
+
+extern "C" int __cdecl LocalExaminationPath(int item, int, char *path) noexcept
+{
+    if (!path) return 0;
+    // Both callers provide at least 32 bytes, including the terminator.
+    return std::snprintf(path, 32, "%sEXAM\\EXAM.%03d", installedMedia::data, item) > 0;
 }
 
 // The original client builds ANSI filenames in fixed buffers. Redirect only
@@ -1038,45 +1057,7 @@ try
 }
 OV_FAILURE(HFILE_ERROR)
 
-extern "C" UINT WINAPI ProfileNumber(LPCSTR section, LPCSTR key, INT fallback, LPCSTR file)
-try
-{
-    if (!userProfile(file) || settings::path().empty())
-        return GetPrivateProfileIntA(section, key, fallback, file);
-    return GetPrivateProfileIntW(profileText(section).c_str(), profileText(key).c_str(), fallback,
-                                 settings::path().c_str());
-}
-OV_FAILURE(fallback)
-
-extern "C" DWORD WINAPI ProfileString(LPCSTR section, LPCSTR key, LPCSTR fallback, LPSTR out, DWORD size, LPCSTR file)
-try
-{
-    if (!userProfile(file) || settings::path().empty())
-        return GetPrivateProfileStringA(section, key, fallback, out, size, file);
-    if (!out || !size)
-        return 0;
-    std::vector<wchar_t> value(size);
-    DWORD n = GetPrivateProfileStringW(profileText(section).c_str(), profileText(key).c_str(),
-                                       profileText(fallback).c_str(), value.data(), size, settings::path().c_str());
-    int bytes = 0;
-    while (n && !(bytes = WideCharToMultiByte(CP_ACP, 0, value.data(), n, out, size - 1, nullptr, nullptr)))
-        --n;
-    out[bytes] = 0;
-    return bytes;
-}
-OV_FAILURE(0)
-
-extern "C" BOOL WINAPI ProfileWrite(LPCSTR section, LPCSTR key, LPCSTR value, LPCSTR file)
-try
-{
-    if (!userProfile(file))
-        return WritePrivateProfileStringA(section, key, value, file);
-    return !settings::path().empty() &&
-           WritePrivateProfileStringW(section ? profileText(section).c_str() : nullptr,
-                                      key ? profileText(key).c_str() : nullptr,
-                                      value ? profileText(value).c_str() : nullptr, settings::path().c_str());
-}
-OV_FAILURE(0)
+#include "profile-io.inl"
 
 #include "preferences.inl"
 #include "controls.inl"
@@ -1102,7 +1083,7 @@ static void awaitInput(DWORD ms)
 }
 // The script reset transition allows two seconds for queued messages.
 // Preserve the original filtered pump and wake immediately for input.
-extern "C" void WINAPI ResetPump(DWORD elapsed)
+static void ResetPump(DWORD elapsed)
 try
 {
     if (elapsed < 2000) awaitInput(std::min(idleInterval(),2000UL-elapsed));
@@ -1142,23 +1123,32 @@ static void moveLockedCursor(const MSG &msg)
     if (display.get() == d)
         d->paintUI(true);
 }
-extern "C" BOOL WINAPI PuzzleRead(MSG *message, int mode)
+extern "C" void __cdecl WaitPuzzleInput(DWORD delay, unsigned mode)
 try
 {
-    BOOL result = GetMessageA(message, nullptr, 0, 0);
-    if (result > 0 && mode == 0)
-        moveLockedCursor(*message);
-    return result;
+    if (mode >= 4) return;
+    const UINT *ignored = game<const UINT **>(0x53ae40)[mode];
+    DWORD deadline = GetTickCount() + delay;
+    for (;;) {
+        LONG left = LONG(deadline - GetTickCount());
+        if (left < 0) break;
+        awaitInput(std::min(idleInterval(), DWORD(left) + 1));
+        MSG message{};
+        if (!PeekMessageA(&message, nullptr, 0, 0, PM_REMOVE)) continue;
+        if (message.message == WM_QUIT) {
+            PostQuitMessage(int(message.wParam));
+            return;
+        }
+        if (mode == 0) moveLockedCursor(message);
+        const UINT *filter = ignored;
+        while (*filter != UINT(-1) && *filter != message.message) ++filter;
+        if (*filter != UINT(-1)) continue;
+        TranslateMessage(&message);
+        DispatchMessageA(&message);
+        if (mode == 3 && message.message == WM_LBUTTONUP) break;
+    }
 }
-OV_FAILURE(0)
-extern "C" BOOL WINAPI PuzzleMessage(MSG *message,DWORD deadline)
-try
-{
-    LONG left=LONG(deadline-GetTickCount());
-    if (left>=0) awaitInput(std::min(idleInterval(),DWORD(left)+1));
-    return PeekMessageA(message,nullptr,0,0,PM_NOREMOVE);
-}
-OV_FAILURE(0)
+OV_FAILURE_VOID
 // The shipped scan converter receives a hidden result pointer, two spans
 // and ECX's pixel count on the stack. Preserve its original pointer result.
 extern "C" Pixel **__fastcall Scan(P canvas, void *, Pixel **out, Pixel *src, Pixel *dst, unsigned count)
@@ -1609,18 +1599,6 @@ OV_FAILURE(0)
 // The recovered Canvas constructors read dimensions, byte stride and depth
 // from their stack-local descriptor. The two surfaces share the same layout.
 using Pixels = std::vector<Pixel>;
-extern "C" void WINAPI DescribeCanvas(Pixels *surface, P desc)
-try
-{
-    if (!display || !surface || !desc) return;
-    auto &d = *display;
-    at<unsigned>(desc, 8) = d.h;
-    at<unsigned>(desc, 12) = d.w;
-    at<unsigned>(desc, 16) = d.w * sizeof(Pixel);
-    at<unsigned>(desc, 84) = 32;
-    at<Pixel *>(desc, 36) = surface->data();
-}
-OV_FAILURE_VOID
 METHOD BeginCanvas(P canvas, void *, P)
 try
 {
@@ -1927,9 +1905,9 @@ RECT Display::clientLimits(RECT rect) const
     {
         auto c = cursorClip;
         auto a = physical({c.left, c.top}), b = physical({c.right, c.bottom});
-        auto last = physical({c.right - 1, c.bottom - 1});
-        b.x = std::max(b.x, last.x + 1);
-        b.y = std::max(b.y, last.y + 1);
+        auto lastPixel = physical({c.right - 1, c.bottom - 1});
+        b.x = std::max(b.x, lastPixel.x + 1);
+        b.y = std::max(b.y, lastPixel.y + 1);
         // A downscaled window can collapse a one-cell lock to zero pixels.
         rect.left = std::clamp(a.x, 0L, rect.right - 1);
         rect.top = std::clamp(a.y, 0L, rect.bottom - 1);
@@ -1981,7 +1959,7 @@ try
     at<unsigned>(r, 12) = 1;
     at<unsigned>(r, 0x1ac) = display->w;
     at<unsigned>(r, 0x1b0) = display->h;
-    // Square-only devices trigger 0050B495, which rescales the world and object UVs.
+    // D3D11 accepts rectangular textures with their original UV coordinates.
     at<unsigned>(r, 0x3078) = 0;
     report("D3D11 raster initialized");
     return 0;
@@ -2504,3 +2482,387 @@ try
 OV_FAILURE_VOID
 
 #include "scene_clock.inl"
+
+#include "../ui/launch-dialog.inl"
+
+#include "../ui/surface-init.inl"
+
+#include "../ui/finish-views.inl"
+
+#include "gif-loader.inl"
+
+static unsigned char nextMarker(JpegReader *image)
+{
+    return jpeg_scan::marker(*image, [&](jpeg_scan::Segment segment) {
+        if (segment == jpeg_scan::Segment::quantization)
+        {
+            jpeg_scan::quantize(*image, game<const int *>(0x52eed0), game<const double *>(0x52efd0));
+            return;
+        }
+        using Parse = void(__thiscall *)(JpegReader *);
+        static constexpr unsigned handlers[] = {0x4ee8e0, 0x4eebc7, 0x4eea2d, 0, 0x4eef78, 0x4ef04c};
+        game<Parse>(handlers[unsigned(segment)])(image);
+    });
+}
+
+static void decodeBlocks(JpegReader *image)
+{
+    using Decode = int(__thiscall *)(JpegReader *, HuffTable *);
+    using Read = int(__thiscall *)(JpegReader *, int);
+    jpeg_scan::decode(*image,
+        [&](HuffTable *table) { return game<Decode>(0x4ef3df)(image, table); },
+        [&](int count) { return game<Read>(0x4ef1f8)(image, count); },
+        game<const int *>(0x52eed0));
+}
+
+extern "C" JpegReader *__fastcall LoadJpegImage(JpegReader *image, void *, char *name, char *archive)
+try
+{
+    *image = {};
+    auto allocate = game<P(__cdecl *)(unsigned)>(0x424b65);
+    auto release = game<void(__cdecl *)(P)>(0x424b8a);
+    P data;
+    int length = readPicture(archive ? archive : name, archive ? name : nullptr, false, data);
+    std::unique_ptr<unsigned char, decltype(release)> source(data, release);
+    if (!data || length < 20) { image->error = 13; return image; }
+    if (std::memcmp(data+6, "JFIF", 4)) { image->error = 1; return image; }
+    std::memcpy(image->gap, data, sizeof(image->gap));
+    image->cursor = data+20;
+    image->untilRestart = 0x100000;
+    while (!image->error)
+    {
+        if (image->cursor > data+length-4) { image->error = 11; break; }
+        unsigned size = image->cursor[2]*256u + image->cursor[3];
+        if (size < 2 || size+2 > unsigned(data+length-image->cursor)) { image->error = 11; break; }
+        if (nextMarker(image) == 0xda) break;
+    }
+    if (image->error) return image;
+    if (!image->haveFrame || !jpeg_scan::layout(*image)) { image->error = 2; return image; }
+
+    using Memory = std::unique_ptr<unsigned char, decltype(release)>;
+    Memory coefficients(allocate(image->blocks * 128), release);
+    if (!coefficients) { image->error = 14; return image; }
+    for (auto &table : image->dc)
+        if (!jpeg_scan::build(table)) { image->error = 8; return image; }
+    for (auto &table : image->ac)
+        if (!jpeg_scan::build(table)) { image->error = 8; return image; }
+    unsigned width = image->across * image->horizontal * 8;
+    unsigned height = image->down * image->vertical * 8;
+    unsigned stride = image->componentCount;
+    if (width > 0x7fffffff / height / stride) { image->error = 15; return image; }
+    Memory pixels(allocate(width * height * stride), release);
+    if (!pixels) { image->error = 15; return image; }
+    image->buffer = coefficients.get();
+    image->workspace = pixels.get();
+    for (int y=0; y<image->down && !image->error; ++y)
+        for (int x=0; x<image->across; ++x)
+        {
+            decodeBlocks(image);
+            if (image->error) break;
+            jpeg_scan::transform(*image);
+            if (image->error) break;
+            jpeg_scan::place(*image, x * image->horizontal * 8, y * image->vertical * 8);
+        }
+    image->buffer = nullptr;
+    image->workspace = nullptr;
+    if (!image->error)
+    {
+        jpeg_color::convert(pixels.get(), width, height, stride);
+        image->workspace = pixels.release();
+    }
+    return image;
+}
+catch (...)
+{
+    image->buffer = image->workspace = nullptr;
+    image->error = 15;
+    diagnostics::log("JPEG decode failed");
+    return image;
+}
+
+#include "pose.inl"
+
+#include "view-actions.inl"
+
+#include "view-construction.inl"
+
+#include "puzzle-resources.inl"
+
+#include "session-actions.inl"
+
+#include "mesh-edges.inl"
+
+#include "game-heap.inl"
+
+#include "dialog-actions.inl"
+
+#include "puzzle-playback.inl"
+
+#include "room-panels.inl"
+
+#include "script-panels.inl"
+
+#include "selection-dialogs.inl"
+
+#include "puzzle-construction.inl"
+
+#include "board-labels.inl"
+
+#include "circuit-panel.inl"
+
+#include "scene-maps.inl"
+#include "archive-reader.inl"
+
+#include "canvas-raster.inl"
+
+#include "canvas-storage.inl"
+
+#include "bitmap-labels.inl"
+
+#include "canvas-lines.inl"
+
+#include "canvas-copy.inl"
+#include "control-paint.inl"
+
+#include "control-events.inl"
+
+#include "button-input.inl"
+
+#include "saved-profiles.inl"
+
+#include "load-profile.inl"
+
+#include "save-list.inl"
+
+#include "magnetic-key.inl"
+
+#include "delete-save.inl"
+
+#include "flic-frames.inl"
+
+#include "flic-storage.inl"
+
+#include "canvas-overlay.inl"
+
+#include "action-icons.inl"
+
+#include "action-grid.inl"
+
+#include "strip-buttons.inl"
+
+#include "scene-progress.inl"
+
+#include "new-player.inl"
+
+#include "puzzle-keypads.inl"
+
+#include "view-motion.inl"
+#include "navigation-panel.inl"
+
+#include "video-chapters.inl"
+
+#include "choice-panel.inl"
+
+#include "choice-notes.inl"
+
+#include "choice-animation.inl"
+
+#include "binding-events.inl"
+
+#include "binding-layout.inl"
+
+#include "dialog-focus.inl"
+
+#include "sound-dialog.inl"
+
+#include "score-startup.inl"
+
+#include "room-score.inl"
+
+#include "sequence-input.inl"
+
+#include "brain-events.inl"
+
+#include "brain-board.inl"
+
+#include "pattern-layout.inl"
+
+#include "pattern-labels.inl"
+
+#include "panel-commands.inl"
+
+#include "panel-movies.inl"
+
+#include "folding-pane.inl"
+
+#include "side-hover.inl"
+
+#include "dock-layout.inl"
+
+#include "clue-display.inl"
+
+#include "slide-open.inl"
+
+#include "dock-paint.inl"
+
+#include "top-panel.inl"
+
+#include "travel-view.inl"
+
+#include "help-resources.inl"
+
+#include "history-view.inl"
+
+#include "canvas-clipping.inl"
+
+#include "script-captions.inl"
+
+#include "media-lookups.inl"
+
+#include "board-selections.inl"
+
+#include "camera-motion.inl"
+
+#include "camera-planes.inl"
+
+#include "project-and-slide.inl"
+
+#include "sweep-motion.inl"
+
+#include "height-path.inl"
+
+#include "visible-faces.inl"
+
+#include "polygon-clipping.inl"
+
+#include "horizontal-scroll.inl"
+
+
+#include "scroll-paint.inl"
+
+#include "message-dialog.inl"
+
+#include "list-control.inl"
+
+#include "list-rows.inl"
+
+#include "list-input.inl"
+
+#include "list-paint.inl"
+
+#include "vertical-scroll.inl"
+
+#include "vertical-art.inl"
+
+#include "picture-files.inl"
+
+#include "font-cache.inl"
+
+#include "radio-input.inl"
+
+#include "checkbox-paint.inl"
+
+#include "canvas-gradient.inl"
+
+#include "dropdown.inl"
+
+#include "label-paint.inl"
+
+#include "pointer-view.inl"
+
+#include "pointer-hide.inl"
+
+#include "dialog-loop.inl"
+
+#include "window-service.inl"
+
+#include "entry-control.inl"
+
+#include "button-artwork.inl"
+#include "aa-text.inl"
+#include "dialog-panel.inl"
+#include "owner-text.inl"
+#include "gear-layout.inl"
+#include "panel-refresh.inl"
+#include "inventory-pane.inl"
+#include "button-paint.inl"
+#include "button-tip.inl"
+
+#include "button-animation.inl"
+
+#include "panel-artwork.inl"
+#include "menu-examination.inl"
+#include "board-pieces.inl"
+#include "scene-events.inl"
+#include "help-events.inl"
+#include "puzzle-artwork.inl"
+#include "selector-events.inl"
+#include "slot-files.inl"
+#include "item-resources.inl"
+#include "puzzle-rules.inl"
+#include "gallery-palette.inl"
+#include "actor-grid.inl"
+#include "board-and-save.inl"
+#include "clip-and-path.inl"
+#include "chapter-setup.inl"
+#include "point-scripts.inl"
+#include "page-setup.inl"
+#include "drag-pages.inl"
+#include "puzzle-inputs.inl"
+#include "travel-actions.inl"
+#include "slot-and-wheel.inl"
+#include "tile-rules.inl"
+#include "chess-moves.inl"
+#include "owner-rows.inl"
+#include "puzzle-meters.inl"
+#include "window-lifecycle.inl"
+
+#include "dialog-resources.inl"
+#include "scene-playback.inl"
+#include "movie-dialog.inl"
+#include "view-services.inl"
+#include "panel-services.inl"
+#include "captured-input.inl"
+#include "scene-files.inl"
+#include "scene-resources.inl"
+#include "face-projection.inl"
+#include "scene-regions.inl"
+#include "region-split.inl"
+#include "voice-captions.inl"
+#include "turn-panel.inl"
+#include "device-ranking.inl"
+#include "control-placement.inl"
+#include "game-state.inl"
+#include "game-messages.inl"
+#include "mark-panel.inl"
+#include "scene-textures.inl"
+#include "room-loading.inl"
+#include "item-examination.inl"
+#include "movie-caption-selection.inl"
+#include "clue-pages.inl"
+#include "domino-board.inl"
+#include "brain-paint.inl"
+#include "puzzle-frames.inl"
+#include "panel-assembly.inl"
+#include "choice-and-drag.inl"
+#include "keypad-entry.inl"
+#include "script-playback.inl"
+#include "panel-ticks.inl"
+#include "page-answer.inl"
+#include "page-paint.inl"
+#include "note-layout.inl"
+#include "room-script.inl"
+#include "camera-step.inl"
+#include "room-frame.inl"
+#include "board-sprites.inl"
+#include "binding-paint.inl"
+#include "view-input-dispatch.inl"
+#include "pane-transitions.inl"
+#include "piece-board-setup.inl"
+#include "travel-panel.inl"
+#include "game-options.inl"
+#include "panel-marks.inl"
+#include "play-scene.inl"
+#include "control-arrow.inl"
+#include "game-services.inl"
+#include "game-startup.inl"

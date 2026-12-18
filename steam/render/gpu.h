@@ -25,6 +25,31 @@ struct Rect
 {
     float x, y, w, h;
 };
+// Bounds in logical UI pixels, evaluated at the final display resolution.
+struct UiEllipses
+{
+    Rect bounds[4]{};
+    unsigned count{};
+    float red{}, green{}, blue{}, alpha{};
+};
+struct UiSprite
+{
+    const Pixel *pixels{};
+    unsigned width{}, height{};
+    Rect source{};
+    float x{}, y{};
+};
+struct UiOverlays
+{
+    Rect outline{};
+    UiSprite panel{}, tip{}, tipLabel{}, item{}, cursor{};
+};
+struct UiTexture
+{
+    ComPtr<ID3D11Texture2D> image;
+    ComPtr<ID3D11ShaderResourceView> view;
+    unsigned width{}, height{};
+};
 struct CanvasDamage
 {
     D3D11_BOX dirty{}, visible{};
@@ -100,7 +125,7 @@ struct Gpu
     ComPtr<ID3D11RenderTargetView> sceneView, finalView;
     ComPtr<ID3D11DepthStencilView> z;
     ComPtr<ID3D11VertexShader> vs, vsUI;
-    ComPtr<ID3D11PixelShader> ps, psOpaque, psUI, psFilm, psFilmRange, psLinearRange, psGamma;
+    ComPtr<ID3D11PixelShader> ps, psOpaque, psUI, psEllipse, psDots, psFilm, psFilmRange, psLinearRange, psGamma;
     ComPtr<ID3D11Texture2D> compositeImage;
     ComPtr<ID3D11RenderTargetView> compositeTarget;
     ComPtr<ID3D11ShaderResourceView> compositeSource;
@@ -112,7 +137,8 @@ struct Gpu
     bool trilinear = true, allowMSAA = true, software = false, cubicMovies = true, expandMovieRange = false;
     ComPtr<ID3D11SamplerState> repeat, clamp, pointRepeat, pointClamp, anisoRepeat, anisoClamp;
     ComPtr<ID3D11RasterizerState> raster, clipped;
-    ComPtr<ID3D11BlendState> cutout, over;
+    ComPtr<ID3D11BlendState> cutout, over, invert;
+    UiTexture panelTexture, tipTexture, tipLabelTexture, itemTexture, cursorTexture;
     ComPtr<ID3D11InputLayout> layout;
     ComPtr<ID3D11Buffer> verts, view;
     ComPtr<ID3D11ShaderResourceView> uiView, dvdView, titleView, subtitleView;
@@ -130,7 +156,8 @@ struct Gpu
     void compose(const Pixel *pixels, unsigned w, unsigned h, bool world, const MovieFit *movie = nullptr,
                  const Pixel *picture = nullptr, bool immediate = false, const Pixel *artwork = nullptr,
                  bool examine = false, bool puzzle = false, bool heldPuzzle = false, const Pixel *subtitles = nullptr,
-                 VoicePlane voice = {}, const CanvasDamage *damage = nullptr);
+                 VoicePlane voice = {}, const CanvasDamage *damage = nullptr,
+                 const UiEllipses *plates = nullptr, const UiOverlays &overlays = {});
     std::vector<Pixel> readback();
 };
 } // namespace native

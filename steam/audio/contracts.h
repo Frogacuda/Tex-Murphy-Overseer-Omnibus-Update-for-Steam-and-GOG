@@ -95,6 +95,3 @@ struct Emitter : IUnknown
 #undef METHOD
 #undef GAP
 } // namespace overseer
-extern "C" HRESULT WINAPI CreateMixer(void **out);
-extern "C" HRESULT WINAPI CreateListener(void **out);
-extern "C" HRESULT WINAPI CreateVoice(void **out);

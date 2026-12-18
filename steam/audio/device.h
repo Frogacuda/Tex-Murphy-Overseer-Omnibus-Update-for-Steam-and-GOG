@@ -78,15 +78,20 @@ struct Endpoint
 #endif
         ComPtr<IMMDevice> device;
         if (!devices || FAILED(devices->GetDefaultAudioEndpoint(eRender,eMultimedia,&device))) return false;
-        unsigned mask = 0;
-        auto hz = overseer::endpointRate(mask);
+        unsigned layout = 0, hz = 0;
         // Shared-mode conversion keeps the game timeline at 48 kHz even
         // when switching between 44.1 kHz headphones and a surround sink.
-        for (unsigned layout : {surround ? mask : 0u,0u})
+        for (bool retryStereo = false;; retryStereo = true)
         {
             ComPtr<IAudioClient> candidate;
             if (FAILED(device->Activate(__uuidof(IAudioClient),CLSCTX_INPROC_SERVER,nullptr,
                                         reinterpret_cast<void **>(candidate.GetAddressOf())))) return false;
+            if (!retryStereo)
+            {
+                hz = overseer::endpointRate(candidate.Get(), layout);
+                if (!surround) layout = 0;
+            }
+            else layout = 0;
             auto fmt = overseer::waveFormat(rate,layout,true);
             DWORD flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
             if (FAILED(candidate->Initialize(AUDCLNT_SHAREMODE_SHARED,flags,600000,0,&fmt.Format,nullptr)))

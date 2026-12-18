@@ -1,6 +1,6 @@
 # Tex Murphy: Overseer Omnibus Update and Bugfix
 
-**1.0.0 for Windows**
+**1.2.0 for Windows**
 
 This repo builds a replacement executable for the digital (Steam, GOG) versions of Tex Murphy Overseer in order to address a wide number of compatibility issues and bugs, and to rehabilitate the game's technical foundation so that it can be enjoyed on modern PCs. It was created by first rebuilding the original retail code from the DVD-Rom edition of the game, as well as the Steam distro through byte-matched decompilation. Once verified source code was recovered, select systems like rendering, sound, and video playback were rebuilt from scratch to leverage modern Windows configurations and performance targets. Foundational timing, interaction, animation and gameplay systems were audited and a large number of errors corrected. Safeguards against unthrottled gameplay loops help to reduce the presentation of any yet-unidentified bugs related to the increased performance of modern PCs. Community playtesting has helped to identify a number of additional bugs that have been addressed and ensure compatibility on a variety of configurations. 
 
@@ -42,8 +42,8 @@ Classic remains the default. Select **Modern** in Config > Keyboard for raw mous
 
 ## Source
 
-[Build instructions](Building.md) · [Runtime design](Design.md) · [Puzzle timing](Puzzle-Timing.md) · [Retail source and music archives](archives/README.md)
+[Build instructions](Building.md) · [Runtime design](Design.md) · [Puzzle timing](Puzzle-Timing.md) · [Optional music archive](archives/README.md)
 
-The build requires the original licensed inputs listed in the build instructions. The new positional sound implementation uses the game's inputs and public documentation. It contains no Intel RSX implementation. The legacy game source includes statically linked runtime routines that require publisher review before redistribution.
+The build uses the included source and layout files. Playing requires a licensed copy of the game. The new positional sound implementation uses the game's inputs and public documentation. It contains no Intel RSX implementation. The legacy game source includes statically linked runtime routines that require publisher review before redistribution.
 
 The interface uses the game's existing artwork and fonts. Asset changes require owner-supplied material. No generated art is included.

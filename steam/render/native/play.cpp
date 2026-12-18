@@ -333,8 +333,9 @@ struct Stream::Impl {
     bool intra = ((v[marker + 5] >> 3) & 7) == 1;
     size_t ext = marker + 4;
     for (; ext + 9 <= size; ++ext) {
-      auto p = v.data() + ext;
-      if (!p[0] && !p[1] && p[2] == 1 && p[3] == 181 && (p[4] >> 4) == 8)
+      auto header = v.data() + ext;
+      if (!header[0] && !header[1] && header[2] == 1 &&
+          header[3] == 181 && (header[4] >> 4) == 8)
         break;
     }
     ensure(ext + 9 <= size, "field flags");
@@ -414,7 +415,7 @@ struct Stream::Impl {
       }
       int n = h.frameSizeBytes;
       ensure(n >= 8, "audio length");
-      if (v.size() < n)
+      if (v.size() < static_cast<size_t>(n))
         return;
       // Preserve AC-3 overlap and dither state during seeks. The resampler
       // discards output before trim.

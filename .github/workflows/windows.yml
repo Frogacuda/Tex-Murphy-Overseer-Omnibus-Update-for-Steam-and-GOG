@@ -1,0 +1,72 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: src
+      - name: Compile and run regression checks
+        working-directory: src
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC x86 tools missing' }
+          & .\tools\Build.cmd Release $vs
+          exit $LASTEXITCODE
+      - name: Package player files and SHA-256
+        id: package
+        working-directory: src
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            .\tools\Package.ps1 -Tag $env:GITHUB_REF_NAME
+          } else {
+            .\tools\Package.ps1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overseer-Win32
+          path: src/build/release-assets/${{ steps.package.outputs.version }}/*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: distribution
+      - uses: actions/download-artifact@v4
+        with:
+          name: Overseer-Win32
+          path: player
+      - name: Verify archive and prepare GitHub release
+        working-directory: player
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check Overseer-Omnibus-Fix.zip.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Overseer Omnibus ${{ needs.build.outputs.version }}" \
+            --notes-file "../distribution/$GITHUB_REF_NAME.md" \
+            Overseer-Omnibus-Fix.zip Overseer-Omnibus-Fix.zip.sha256

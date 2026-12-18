@@ -2,9 +2,9 @@
 
 ## Game integration
 
-The game retains its 32-bit calling conventions, object sizes and script identifiers. The legacy directory contains the original game routines and the build descriptions for VC++ 4.2. The Steam layer supplies the differences, including its local media organization. The two sets of inputs generate the original code section before new services are installed.
+The game retains its 32-bit calling conventions, object sizes and script identifiers. The build places compiled C++ methods and the remaining Steam x86 code at the addresses declared in [the layout files](steam/layout). Host entry points use the same calling conventions. See [Building.md](Building.md) for the source layout and regression tests.
 
-The modern code starts at [host.cpp](steam/render/host.cpp). It initializes the C++ runtime and enters the game. [link.cjs](steam/render/link.cjs) binds the game's service entry points to the new implementations. [image.cjs](steam/render/image.cjs) lays out sections, imports and relocations. The linker reads initialized globals, constants, import names and Windows resources from steam/data. The accompanying layout and relocation maps keep addresses stable for the game code. The compiler and assembler supply all code sections. Keep the compiler target x86. Isolate any change to a game-facing structure at its adapter and check its size and offsets.
+The modern code starts at [host.cpp](steam/render/host.cpp). It initializes the C++ runtime and enters the game. [Bindings.inc](tools/Bindings.inc) binds the game's service entry points to the new implementations. [Image.h](tools/Image.h) lays out sections, imports and relocations. The linker reads initialized globals, constants, import names and Windows resources from steam/data. The accompanying layout and relocation maps keep addresses stable for the game code. The compiler and assembler supply all code sections. Keep the compiler target x86. Isolate any change to a game-facing structure at its adapter and check its size and offsets.
 
 ## Rendering and interaction
 
@@ -18,7 +18,7 @@ Some windows write directly into the canvas. The compositor compares rows with t
 
 The camera can expand horizontally. The interface uses a height-based scale with square pixels. Pointer coordinates must use the inverse of the display transform. Side panels and their hit zones move together. Full-screen menus own the background, and inventory examinations use a centered frame with a matching matte. The drag overlay is composed after the scene so a redraw cannot erase the held object.
 
-[menus.cjs](steam/render/menus.cjs) rearranges existing controls and labels. [preferences.inl](steam/render/preferences.inl) separates pending choices from saved settings. OK applies the selection and Cancel discards edits. Monitor changes reset the resolution choice. The aspect ratio takes effect at startup. All options share `%LOCALAPPDATA%\Overseer\Tex.ini`. Presentation holds display and speaker choices. Audio holds the MIDI output name. MIDI retains its original volume and mute controls.
+[Dialogs.inc](tools/Dialogs.inc) rearranges existing controls and labels. [preferences.inl](steam/render/preferences.inl) separates pending choices from saved settings. OK applies the selection and Cancel discards edits. Monitor changes reset the resolution choice. The aspect ratio takes effect at startup. All options share `%LOCALAPPDATA%\Overseer\Tex.ini`. Presentation holds display and speaker choices. Audio holds the MIDI output name. MIDI retains its original volume and mute controls.
 
 [Settings](steam/settings.h) imports the installation’s Sentry.ini and Tex.ini and the previous per-user Overseer-Presentation.ini when the destination is absent. It publishes a complete UTF-16 profile without replacing an existing one. The client’s startup probe checks for SYSTEM so a presentation-only profile still gets factory defaults. Default.ini and player saves stay in their original locations.
 

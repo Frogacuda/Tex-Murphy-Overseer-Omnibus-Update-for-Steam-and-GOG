@@ -1,6 +1,6 @@
 Texture2D image : register(t0);
 SamplerState filtering : register(s0);
-cbuffer View : register(b0){float2 origin;float2 extent;float gammaPower;};
+cbuffer View : register(b0){float2 origin;float2 extent;float4 parameters;};
 struct Out {float4 p:SV_POSITION;float2 uv:TEXCOORD;float4 tint:COLOR;};
 Out world(float4 projected:POSITION, float4 tint:COLOR,float2 uv:TEXCOORD){
     Out o;
@@ -70,8 +70,23 @@ float4 filmRange(Out input):SV_TARGET {return expandLevels(cubicSample(input));}
 float4 linearRange(Out input):SV_TARGET {return expandLevels(linearSample(input));}
 float4 film(Out input):SV_TARGET {return cubicSample(input);}
 float4 layer(Out input):SV_TARGET {return linearSample(input);}
+// One dash per logical two-pixel period.
+float4 dots(Out input):SV_TARGET {
+    float2 p = floor(input.uv * extent);
+    float along = parameters.x > 0 ? p.x : p.y;
+    clip(fmod(along, 2) - 0.5);
+    return 1;
+}
+// Signed distance near the perimeter in output pixels. One pixel of
+// coverage smoothing works independently of world MSAA and UI scaling.
+float4 ellipse(Out input):SV_TARGET {
+    float2 n = (input.p.xy - origin) / extent;
+    float slope = max(2 * length(n / extent), 1e-6);
+    float coverage = saturate(0.5 + (1 - dot(n,n)) / slope);
+    return float4(parameters.rgb, 1) * (parameters.a * coverage);
+}
 // Apply the transfer function once, after all premultiplied layers have blended.
 float4 displayGamma(Out input):SV_TARGET {
     float4 c=image.Load(int3(int2(input.p.xy),0));
-    return float4(pow(saturate(c.rgb),gammaPower),c.a);
+    return float4(pow(saturate(c.rgb),parameters.x),c.a);
 }

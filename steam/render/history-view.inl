@@ -1,0 +1,67 @@
+extern "C" void __fastcall FillHelpHistory(P self, void *)
+{
+    using views::invoke;
+    P list = invoke<P>(0x4c4845, self, 0x805);
+    at<P>(self, 0x101) = list;
+    P history = *game<P *>(0x53e840);
+    int count = at<int>(history, 0x2f7);
+    for (int i = 0; i < count; ++i) {
+        int id = invoke<int>(0x4218d9, history, i);
+        char label[256] = {};
+        invoke<int>(0x42162f, history, id, label);
+        char *context = nullptr;
+        strtok_s(label, "|", &context);
+        int row = invoke<int>(0x4e4a26, list, label, 0);
+        invoke(0x4e5322, list, row, id);
+    }
+    if (invoke<int>(0x4e54fe, list)) {
+        int row = at<int>(history, 0x2f3);
+        at<int>(self, 0x109) = row;
+        invoke(0x4e48bd, list, row);
+        at<int>(self, 0x105) = invoke<int>(0x4e5370, list, row);
+    }
+}
+
+extern "C" void __fastcall HandleHelpHistory(P self, void *, P sender, int event)
+{
+    using views::invoke;
+    P list = at<P>(self, 0x101);
+    switch (at<int>(sender, 0x24)) {
+    case 2:
+        invoke(0x4c2390, self, -1);
+        break;
+    case 0x805: {
+        int row = invoke<int>(0x4e4882, list);
+        at<int>(self, 0x109) = row;
+        at<int>(self, 0x105) = invoke<int>(0x4e5370, list, row);
+        if (event != 502) return;
+        [[fallthrough]];
+    }
+    case 0x806:
+        invoke(0x4c2390, self, at<int>(self, 0x105));
+        break;
+    case 0x807: {
+        P history = *game<P *>(0x53e840);
+        at<int>(history, 0x2f7) = 0;
+        at<int>(history, 0x2f3) = -1;
+        invoke(0x4e551d, list, 1);
+        break;
+    }
+    }
+}
+
+extern "C" void __fastcall CaptureSceneBackdrop(P self, void *)
+{
+    P manager = puzzle::manager();
+    P canvas = views::invoke<P>(0x4c76b4, manager, P{});
+    P &backdrop = at<P>(self, 0x21e);
+    if (backdrop) {
+        BlitCanvas(backdrop, nullptr, 0, 0, canvas);
+    } else {
+        P screen = at<P>(manager, 0x1c);
+        int w = at<int>(screen, 8), h = at<int>(screen, 12);
+        raster::Region area{w < 0 ? w : 0, h < 0 ? h : 0, w > 0 ? w : 0, h > 0 ? h : 0};
+        backdrop = views::invoke<P>(0x4a7a36, canvas, area);
+    }
+    views::invoke(0x4c7a2b, manager);
+}

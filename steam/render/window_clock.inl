@@ -1,12 +1,11 @@
-// The client owns ten WinMan slots. Keep removal, message clearing and
-// callback identities compatible. Only the two timing words change units.
+// Each window timer goes directly to the owner on the UI thread.
 namespace window_clock
 {
 struct Slot
 {
     P owner;
     DWORD period, deadline;
-    int id, notified;
+    int id, reserved;
     unsigned paused;
     enum : unsigned { manual=1, inactive=2 };
 
@@ -15,7 +14,6 @@ struct Slot
         owner=window;
         id=key;
         period=ms;
-        notified=0;
         paused=active ? 0u : inactive;
         deadline=active ? now+ms : ms;
     }
@@ -35,7 +33,6 @@ struct Slot
         // Keep ordinary delivery jitter out of subsequent deadlines. After
         // missed periods, deliver once and resume without a catch-up burst.
         deadline=(now-deadline>=period ? now : deadline)+period;
-        notified=1;
         return true;
     }
 };
@@ -89,6 +86,37 @@ try
     return 0;
 }
 OV_FAILURE(0)
+extern "C" void __fastcall CancelWindowClock(P manager, void *, P owner, int id)
+try
+{
+    using namespace window_clock;
+    int &count = at<int>(manager, 0);
+    for (Slot &slot : slots()) {
+        if (!slot.owner) continue;
+        if (owner && (slot.owner != owner || (id != -1 && id != slot.id))) continue;
+        slot = {};
+        if (--count == 0) {
+            UINT_PTR &handle = at<UINT_PTR>(manager, 4);
+            if (handle) KillTimer(nullptr, handle);
+            handle = 0;
+            break;
+        }
+        if (owner && id != -1) break;
+    }
+}
+OV_FAILURE_VOID
+
+// Preserve the exported filtered pump. Windows delivers timers during dispatch.
+extern "C" int __fastcall DispatchFilteredInput(P manager, void *)
+try
+{
+    if (at<int>(manager, 0xb0)) game<void(__thiscall *)(P)>(0x4c834c)(manager);
+    if (at<int>(manager, 0) || at<int>(manager, 0x98)) return 1;
+    game<int(__cdecl *)()>(0x42a9b7)();
+    return 0;
+}
+OV_FAILURE(1)
+
 extern "C" void __fastcall PauseWindowClock(P,void *,P owner,int id,int pause)
 try
 {
