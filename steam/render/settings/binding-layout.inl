@@ -13,7 +13,7 @@ extern "C" P __fastcall InitBindingDialog(P self, void *, P owner, P image)
     memset(self + 0x10d, 255, 3);
     self[0x110] = 72;
     self[0x111] = self[0x112] = 48;
-    views::invoke(0x4c224d, self, image, 0, palette, 8, 16, 0, 0, 640, 480);
+    views::invoke(gameEntry::customizeDialog, self, image, 0, palette, 8, 16, 0, 0, 640, 480);
     return self;
 }
 
@@ -24,7 +24,7 @@ extern "C" void __fastcall PopulateBindings(P self, void *)
     at<int>(self, 0x1f3) = 17;
     for (int i = 0; i < 17; ++i) {
         P entry = bindings::row(self, i);
-        P control = views::invoke<P>(0x4c4845, self, game<int *>(0x53da60)[i]);
+        P control = views::invoke<P>(gameEntry::dialogItem, self, game<int *>(0x53da60)[i]);
         at<P>(entry, 0) = control;
         views::invoke(0x4c11eb, control);
         at<int>(entry, 4) = bindings::keys(self)[i];
@@ -38,7 +38,7 @@ extern "C" void __fastcall PickBinding(P self, void *, int x, int y)
     P owner = at<P>(self, 0x101);
     if (views::invoke<int>(0x4445a3, owner, x, y) >= 0) {
         if (views::invoke<int>(0x459b49, self)) at<int>(owner, 0x24) = at<int>(owner, 0x20);
-        else views::invoke(0x4c2390, self, 0);
+        else views::invoke(gameEntry::endDialog, self, 0);
         return;
     }
     int selected = -1;

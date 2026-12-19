@@ -100,18 +100,18 @@ extern "C" P __fastcall ReadSmoothFont(P self, void *, char *path, char *member)
     auto &c = cache(self);
     int slot = reserve(c.smooth, c.smoothRefs, true);
     if (slot < 0) return nullptr;
-    P manager = *game<P *>(0x53e838);
-    P file = path ? invoke<P>(0x49eacb, manager, path, 0) : *game<P *>(0x564f18);
+    P manager = gameAbi::slot(gameSlot::packReader);
+    P file = path ? invoke<P>(gameEntry::openGameArchive, manager, path, 0) : *game<P *>(0x564f18);
     if (!file || (!path && !member)) return nullptr;
     P data{};
     int size = 0;
-    if (member) size = invoke<int>(0x49f8cf, manager, file, member, &data);
+    if (member) size = invoke<int>(gameEntry::readArchiveMember, manager, file, member, &data);
     else {
         size = at<int>(file, 0x15a);
         if (size > 0 && (data = views::allocate(size)))
-            size = invoke<int>(0x49f269, manager, file, data, size);
+            size = invoke<int>(gameEntry::readStream, manager, file, data, size);
     }
-    if (path) invoke(0x49ef6d, manager, file);
+    if (path) invoke(gameEntry::closeStream, manager, file);
     return attach(c, slot, data, size, -1);
 }
 
@@ -155,6 +155,6 @@ extern "C" P __fastcall FindBitmapFont(P self, void *, int id)
     at<P>(font, 0x31d) = invoke<P>(0x4be094, mono, width, height, pixels);
     at<P>(font, 0x319) = invoke<P>(0x4b7650, indexed, width, height);
     CopyCanvasRegion(indexed, nullptr, 0, 0, mono, {0, 0, width - 1, height - 1});
-    at<short>(font, 17) = static_cast<short>(invoke<int>(0x4b6f91, font, game<P>(0x55eb00)) / 52);
+    at<short>(font, 17) = static_cast<short>(invoke<int>(gameEntry::bitmapTextWidth, font, game<P>(0x55eb00)) / 52);
     return font;
 }

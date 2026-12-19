@@ -4,17 +4,17 @@ using controlPaint::pen;
 
 void frame(P self, P canvas, int x, int y, int size, bool focused, bool checked, bool pressed)
 {
-    invoke(0x4a3d76, canvas, 0, -1);
+    invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
     pen(self, canvas, 0x50);
     at<int>(canvas, 0x58) = 1;
-    invoke(0x4a4cfa, canvas, x, y, x + size - 1, y + size - 1);
+    invoke(gameEntry::drawCanvasRectangle, canvas, x, y, x + size - 1, y + size - 1);
     auto edge = [&](int color, int dx, int dy) {
         if (focused) at<unsigned>(canvas, 0x90) = *game<unsigned *>(0x594058);
         else pen(self, canvas, color);
         at<int>(canvas, 0x4c) = x;
         at<int>(canvas, 0x50) = y + size;
-        invoke(0x4aebe7, canvas, x + dx, y + dy);
-        invoke(0x4aebe7, canvas, x + size, y);
+        invoke(gameEntry::canvasLineTo, canvas, x + dx, y + dy);
+        invoke(gameEntry::canvasLineTo, canvas, x + size, y);
     };
     bool inset = checked || pressed;
     edge(inset ? 0x56 : 0x53, 0, 0);
@@ -27,12 +27,12 @@ void frame(P self, P canvas, int x, int y, int size, bool focused, bool checked,
         actionIcons::rgb(canvas, 1, 1, 1);
         at<int>(canvas, 0x58) = 1;
         int margin = size / 3;
-        invoke(0x4a4cfa, canvas, x + margin, y + margin, x + size - margin, y + size - margin);
+        invoke(gameEntry::drawCanvasRectangle, canvas, x + margin, y + margin, x + size - margin, y + size - margin);
     } else {
         pen(self, canvas, pressed ? 0x50 : 0x56);
         if (self[0x2c] & 8) {
             pen(self, canvas, 0x6e);
-            if (!pressed) invoke(0x4a4cfa, canvas, x + 3, y + 3, x + size - 3, y + size - 3);
+            if (!pressed) invoke(gameEntry::drawCanvasRectangle, canvas, x + 3, y + 3, x + size - 3, y + size - 3);
         }
     }
 }
@@ -41,7 +41,7 @@ void frame(P self, P canvas, int x, int y, int size, bool focused, bool checked,
 extern "C" void __fastcall PaintCheckbox(P self, void *)
 {
     using views::invoke;
-    if (!invoke<int>(0x4c0f18, self)) return;
+    if (!invoke<int>(gameEntry::isVisible, self)) return;
     P manager = puzzle::manager();
     auto box = at<raster::Region>(self, 0x14);
     bool disabled = (self[0x2c] & 8) != 0;
@@ -76,12 +76,12 @@ extern "C" void __fastcall PaintCheckbox(P self, void *)
     P label = at<P>(self, 0x28);
     if (label && *label) {
         canvas[0x5e] &= 0xf7;
-        invoke(0x4a3d76, canvas, canvas[0x5e] >> 4, -1);
+        invoke(gameEntry::selectCanvasRaster, canvas, canvas[0x5e] >> 4, -1);
         auto text = [&](int offset, int color) {
             controlPaint::pen(self, canvas, color);
             at<int>(canvas, 0x4c) = box.left + *game<int *>(0x55ea9c) / 4 + size + offset;
             at<int>(canvas, 0x50) = box.top + 2 + offset;
-            invoke(0x4a75eb, canvas, label, 1);
+            invoke(gameEntry::drawText, canvas, label, 1);
         };
         if (invoke<int>(0x4c82c6, manager, 1)) text(1, 0x62);
         text(0, focus ? 0x7d : disabled ? 0x6b : 0x59);

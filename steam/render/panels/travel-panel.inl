@@ -16,7 +16,7 @@ extern "C" P __fastcall InitCachePanel(P self, void *)
     at<int>(self, 0xde) = 0xfff0bdc1;
     at<int>(self, 0xd2) = -2;
     at<int>(self, 8) = at<int>(self, 12) = 0;
-    at<P>(self, 0xe6) = FindBitmapFont(*game<P *>(0x53e844), nullptr, 30008);
+    at<P>(self, 0xe6) = FindBitmapFont(gameAbi::slot(gameSlot::resources), nullptr, 30008);
     self[0x10a] = 0;
     bool large = at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 600;
     at<int>(self, 0xd6) = large ? 6 : 5;
@@ -51,7 +51,7 @@ extern "C" P __fastcall InitTravelDialog(P self, void *, P parent)
         if (*entry == 4) at<P>(self, 0xf8) = button;
     }
     invoke(0x40646a, self, sizes[large][1]);
-    at<P>(self, 0x110) = game<P(__cdecl *)(P,P)>(0x4848e0)(nullptr, game<P>(0x53c6d0));
+    at<P>(self, 0x110) = game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(nullptr, game<P>(0x53c6d0));
     P art = at<P>(self, 0x84);
     P panel = at<P>(self, 0x104) = dispatch<P>(screen, 0x1c, at<int>(art, 8), at<int>(art, 12));
     BlitCanvas(panel, nullptr, 0, 0, art);
@@ -80,7 +80,7 @@ extern "C" void __fastcall PaintTravelIcon(P self, void *, int index, int id)
     auto icon = [](int n) { return n < 0 ? -1 : int(*game<P>(0x53b139 + n * 9)); };
     int old = icon(previous), next = icon(id);
     previous = static_cast<signed char>(id);
-    bool mark = at<int>(*game<P *>(0x53e850),0x1cc) == 1;
+    bool mark = at<int>(gameAbi::slot(gameSlot::settings),0x1cc) == 1;
     if (old == next && !mark) return;
     auto box = bounds(self,index);
     int x = box.left-2, y = box.top-2, r = box.right+2, btm = box.bottom+2;
@@ -125,9 +125,9 @@ extern "C" void __fastcall ShowTravelPicture(P self, void *, int id)
     P canvas = at<P>(self,12), screen = at<P>(puzzle::manager(),0x1c);
     if (next < 0) {
         CopyCanvasRegion(canvas,nullptr,box.left,box.top,at<P>(self,8),box);
-        P resources = *game<P *>(0x53e844);
+        P resources = gameAbi::slot(gameSlot::resources);
         char text[81]{}, line[256]{};
-        invoke(0x4d986a,resources,83,text,80);
+        invoke(gameEntry::getString,resources,83,text,80);
         P font = FindBitmapFont(resources,nullptr,30008);
         if (!font) return;
         pieceBoard::key(canvas);
@@ -138,7 +138,7 @@ extern "C" void __fastcall ShowTravelPicture(P self, void *, int id)
         using Wrap = char *(__cdecl *)(char *,int,int,char *,int *,P,int);
         for (char *p = text; p && *p; y += 20) {
             int used = 0;
-            char *end = game<Wrap>(0x4b7088)(p,width,0,line,&used,font,0);
+            char *end = game<Wrap>(gameEntry::wrapMovieCaption)(p,width,0,line,&used,font,0);
             if (p == text && end && *end) y -= 10;
             CopyBitmapText(canvas,nullptr,box.left+(width-used)/2,y,reinterpret_cast<P>(line));
             if (p == end) break;
@@ -153,7 +153,7 @@ extern "C" void __fastcall ShowTravelPicture(P self, void *, int id)
     std::snprintf(name,sizeof name,game<char *>(0x53b3c0),next);
     unsigned char picture[0x30]{};
     InitArchivePicture(picture,nullptr,game<char *>(0x53b3d0),name,0);
-    if (P source = invoke<P>(0x4dbb56,picture,1,at<int>(screen,16))) {
+    if (P source = invoke<P>(gameEntry::tgaCanvas,picture,1,at<int>(screen,16))) {
         StretchCanvasRegion(canvas,nullptr,box,source,at<raster::Region>(source,0x20));
         if (at<int>(screen,12) == 480) {
             int x = box.left, y = box.top+119;
@@ -165,6 +165,6 @@ extern "C" void __fastcall ShowTravelPicture(P self, void *, int id)
             CanvasLineTo(canvas,nullptr,x+48,y+49);
         }
     }
-    invoke(0x4db11d,picture);
+    invoke(gameEntry::destroyTga,picture);
 }
 }

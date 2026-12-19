@@ -3,7 +3,7 @@ namespace notes
 constexpr int capacity = 128, rows = 12;
 static void release(P p)
 {
-    if (p) game<void(__cdecl *)(P)>(0x424b8a)(p);
+    if (p) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(p);
 }
 
 static void clear(P self)
@@ -29,7 +29,7 @@ extern "C" void __fastcall CloseChoicePanel(P self, void *)
     notes::release(at<P>(self, 0xf4));
     notes::clear(self);
     for (int i = 0; i < 14; ++i) notes::release(at<P>(self, 0xf8 + 4 * i));
-    P resources = *game<P *>(0x53e844);
+    P resources = gameAbi::slot(gameSlot::resources);
     views::invoke(0x4da52a, resources, at<P>(self, 0xec));
     views::invoke(0x4da781, resources, at<P>(self, 0xec));
     puzzle::dispose(at<P>(self, 0xe8));
@@ -40,14 +40,14 @@ extern "C" void __fastcall LoadChoiceNotes(P self, void *)
 {
     using namespace notes;
     using Wrap = char *(__cdecl *)(char *,int,int,char *,int *,P,int);
-    auto wrap = game<Wrap>(0x4b7088);
+    auto wrap = game<Wrap>(gameEntry::wrapMovieCaption);
     clear(self);
     int &used = at<int>(self, 0x134);
     used = 0;
     for (int i = 0; i < *game<short *>(0x568121) && used < capacity; ++i) {
         int id = game<short *>(0x56812b)[i];
         char text[257]{};
-        views::invoke(0x4d986a, *game<P *>(0x53e844), id + 10000, text, 256);
+        views::invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id + 10000, text, 256);
         // Stage the topic before assigning rows so page padding never duplicates ownership.
         P lines[capacity]{};
         int count = 0;
@@ -97,7 +97,7 @@ static void tabToControl(P self, FocusPoint point)
         x = 15;
         y = type == 32 ? 10 : 7;
     }
-    views::invoke(0x4d2973, puzzle::cursor(), rect.left + x, rect.top + y);
+    views::invoke(gameEntry::positionGamePointer, puzzle::cursor(), rect.left + x, rect.top + y);
 }
 
 static void menuKey(P self, int key, unsigned owner, FocusPoint point)
@@ -105,7 +105,7 @@ static void menuKey(P self, int key, unsigned owner, FocusPoint point)
     if (key == VK_TAB) tabToControl(self, point);
     if (key == VK_ESCAPE) {
         MenuFinish(at<P>(self, owner), nullptr, 1);
-        invoke(0x4c2390, self, 0);
+        invoke(gameEntry::endDialog, self, 0);
     }
 }
 }

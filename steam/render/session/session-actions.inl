@@ -5,7 +5,7 @@ extern "C" void __fastcall StopCue(P, void *, int);
 static void releaseScoreBuffer()
 {
     P &song = *game<P *>(0x53a894);
-    if (song) game<void(__cdecl *)(P)>(0x424b8a)(song);
+    if (song) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(song);
     song = nullptr;
 }
 
@@ -45,8 +45,8 @@ extern "C" void __fastcall CancelOverlay(P self, void *)
         views::invoke(0x4bf781, self);
         return;
     }
-    auto owner = game<P *>(0x53e85c);
-    StopCue(*game<P *>(0x53e9d0), nullptr, at<int>(*owner, 0x98d));
+    auto owner = game<P *>(gameSlot::script);
+    StopCue(gameAbi::slot(gameSlot::mixer), nullptr, at<int>(*owner, 0x98d));
     at<int>(*owner, 0x98d) = -1;
     views::invoke(0x426a87, *game<P *>(0x53b118), 1);
 }
@@ -62,7 +62,7 @@ extern "C" void __fastcall DispatchScriptAction(P self, void *)
 
 extern "C" void __cdecl FreeViewResources()
 {
-    auto resources = game<P *>(0x53e844);
+    auto resources = game<P *>(gameSlot::resources);
     if (!*resources || !puzzle::manager()) return;
     views::invoke(0x4da52a, *resources, *game<P *>(0x53e860));
     views::invoke(0x4da52a, *resources, *game<P *>(0x53e864));
@@ -72,13 +72,13 @@ extern "C" void __cdecl FreeViewResources()
 
 extern "C" void __cdecl ExitSession()
 {
-    at<int>(at<P>(*game<P *>(0x53e848), 0xc0), 0x108) = 0;
+    at<int>(at<P>(gameAbi::slot(gameSlot::rootView), 0xc0), 0x108) = 0;
     P manager = puzzle::manager();
     at<int>(manager, 0x98) = at<int>(manager, 0) = 1;
     *game<int *>(0x53e9f8) = 1;
     *game<int *>(0x53ea18) = 1;
     ShutdownScore();
-    P channels = *game<P *>(0x53e9d0);
+    P channels = gameAbi::slot(gameSlot::mixer);
     if (at<int>(channels, 0xf4)) views::invoke(0x4f2984, channels);
     *game<int *>(0x564efc) = 0;
     game<void(__cdecl *)()>(0x461ca7)();
@@ -93,5 +93,5 @@ extern "C" void __cdecl OpenGraphicsLibrary()
     // Select by height so widescreen canvases use the same high-res art.
     const int height = at<int>(at<P>(puzzle::manager(), 0x1c), 12);
     auto name = game<char *>(height == 480 ? 0x5406c0 : 0x5406cc);
-    library = views::invoke<P>(0x49eacb, *game<P *>(0x53e838), name, 0);
+    library = views::invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), name, 0);
 }

@@ -46,7 +46,7 @@ static void label(P self, P text, int accelerators)
     if (underline > 0) {
         at<int>(self, 0x4c) = underline;
         at<int>(self, 0x50) = y + height - 1;
-        views::invoke(0x4aebe7, self, underline + underlineWidth - 1, y + height - 1);
+        views::invoke(gameEntry::canvasLineTo, self, underline + underlineWidth - 1, y + height - 1);
         at<int>(self, 0x4c) = x + right;
         at<int>(self, 0x50) = y;
     }

@@ -10,7 +10,7 @@ using Address = unsigned;
 #else
 static unsigned char* address(Address va)
 {
-    return reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr)) + (va - 0x400000);
+    return gameAbi::game<gameAbi::Record>(va);
 }
 #define VIEW_TABLE(name, table) address(table)
 static void* manager() { return *reinterpret_cast<void**>(address(0x53e83c)); }

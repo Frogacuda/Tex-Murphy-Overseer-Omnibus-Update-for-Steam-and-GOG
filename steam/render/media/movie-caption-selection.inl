@@ -5,14 +5,14 @@ static void draw(P canvas, P record, bool high)
     P old = at<P>(canvas,0x68);
     P font = at<P>(canvas,0x68) = *game<P *>(0x53e860);
     Pixel color{};
-    at<Pixel>(canvas,0x90) = *invoke<Pixel *>(0x46b253,*game<P *>(0x53e84c),&color,at<int>(record,12));
+    at<Pixel>(canvas,0x90) = *invoke<Pixel *>(0x46b253,gameAbi::slot(gameSlot::chapter),&color,at<int>(record,12));
     char lines[4][512]{};
     char *text = reinterpret_cast<char *>(record+20);
     using Wrap = char *(__cdecl *)(char *,int,int,char *,int *,P,int);
     int count = 0;
     while (text && *text && count<4) {
         int width = 0;
-        char *next = game<Wrap>(0x4b7088)(text,580,3,lines[count++],&width,font,1);
+        char *next = game<Wrap>(gameEntry::wrapMovieCaption)(text,580,3,lines[count++],&width,font,1);
         if (!next || next<=text) break;
         text = next;
     }

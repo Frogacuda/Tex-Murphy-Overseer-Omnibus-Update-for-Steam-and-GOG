@@ -26,7 +26,7 @@ extern "C" P __fastcall InitInventoryPane(P self, void *, P parent)
         if (button && entry[0] == 2) button[0xa0] |= 1;
     }
     invoke(0x40646a, self, 109);
-    auto load = game<P(__cdecl *)(P, P)>(0x4848e0);
+    auto load = game<P(__cdecl *)(P, P)>(gameEntry::loadPanelArt);
     at<P>(self, 0xf8) = load(nullptr, game<P>(0x53c824));
     P frames = load(game<P>(0x53c844), game<P>(0x53c834));
     if (P cursor = allocate(0x13c))
@@ -71,7 +71,7 @@ extern "C" int __fastcall AnimateInventorySlot(P self, void *, int slot, int old
                             icon, {0, 0, 55, 55});
         if (!inset && direction == 1) inventoryPaint::mark(panel, area, true);
         CopyCanvasRegion(paint.canvas, nullptr, x + at<int>(owner, 0x14), y + at<int>(owner, 0x18), panel, area);
-        if (frame != 27) game<void(__cdecl *)(int, int)>(0x41f39e)(50, 0);
+        if (frame != 27) game<void(__cdecl *)(int, int)>(gameEntry::waitPuzzleInput)(50, 0);
     }
     return 0;
 }

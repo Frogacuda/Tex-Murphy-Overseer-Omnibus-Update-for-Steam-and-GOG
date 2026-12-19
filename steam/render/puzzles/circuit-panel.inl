@@ -5,21 +5,21 @@ extern "C" P __fastcall InitAlphabetPanel(P self, void *)
     at<P>(self, 0x4e3) = self;
     at<int>(self, 12) = 0;
     P canvas = at<P>(self, 0x4db) =
-        game<P(__cdecl *)(P,P)>(0x4848e0)(game<P>(0x540448), game<P>(0x54043c));
+        game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(game<P>(0x540448), game<P>(0x54043c));
     if (!canvas) {
         self[0x4da] = 1;
         return self;
     }
     auto &flags = at<unsigned short>(canvas, 0x5e);
     flags |= 8;
-    invoke<int>(0x4a3d76, canvas, (flags >> 4) & 15, -1);
+    invoke<int>(gameEntry::selectCanvasRaster, canvas, (flags >> 4) & 15, -1);
     unsigned key{};
     using Map = unsigned *(__thiscall *)(P, unsigned *, int, int, int);
     auto map = at<Map>(at<P>(canvas, 0), 0x28);
     at<unsigned>(canvas, 0xd4) = *map(canvas, &key, 252, 0, 252);
-    P font = at<P>(self, 0x4df) = invoke<P>(0x4da235, *game<P *>(0x53e844),
+    P font = at<P>(self, 0x4df) = invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources),
                                            game<P>(0x540460), game<P>(0x540454));
-    invoke(0x4c224d, self, canvas, 0, font, 8, 16, 0, 0, 640, 480);
+    invoke(gameEntry::customizeDialog, self, canvas, 0, font, 8, 16, 0, 0, 640, 480);
     memset(self + 0x4e7, 0, 25);
     constexpr int layout[] = {0, 15, 8, 3, 20, 32, 45};
     memcpy(self + 0x500, layout, sizeof(layout));
@@ -36,7 +36,7 @@ static P timer(P self) { return at<P>(self, 0x1a27); }
 static void cue(P self, int id)
 {
     if (id < 0) return;
-    views::invoke(0x4359d2, self, 62, id, 0);
+    views::invoke(gameEntry::playPuzzleNarration, self, 62, id, 0);
     self[0x11fe] = 2;
 }
 }
@@ -66,7 +66,7 @@ extern "C" void __fastcall CloseCircuitPanel(P self, void *)
     puzzle::dispose(circuit::timer(self), 0x9c);
     if (*game<P>(0x56798a)) {
         views::invoke(0x4c7f95, puzzle::manager(), self, -1);
-        views::invoke(0x446eba, game<P>(0x567630));
+        views::invoke(0x446eba, game<P>(gameSlot::profile));
         if (!*game<P>(0x5677c9)) {
             *game<short *>(0x567753) = circuit::interval;
             *game<P>(0x5677c9) = 1;
@@ -80,7 +80,7 @@ extern "C" void __fastcall CloseCircuitPanel(P self, void *)
 extern "C" void __fastcall StartCircuitPanel(P self, void *)
 {
     using views::invoke;
-    invoke(0x431d51, self);
+    invoke(gameEntry::initializeBoardPieces, self);
     for (int offset : {0x550, 0x5fe}) {
         RECT &rect = at<RECT>(self, offset);
         if (rect.left < 1000) {
@@ -90,31 +90,31 @@ extern "C" void __fastcall StartCircuitPanel(P self, void *)
     }
     P data = nullptr;
     puzzle::Bank bank;
-    P archive = *game<P *>(0x53e838);
-    P file = invoke<P>(0x49eacb, archive, game<P>(0x53fba0), 0);
-    int length = file ? invoke<int>(0x49f8cf, archive, file, game<P>(0x53fbac), &data) : -1;
-    if (file) invoke(0x49ef6d, archive, file);
+    P archive = gameAbi::slot(gameSlot::packReader);
+    P file = invoke<P>(gameEntry::openGameArchive, archive, game<P>(0x53fba0), 0);
+    int length = file ? invoke<int>(gameEntry::readArchiveMember, archive, file, game<P>(0x53fbac), &data) : -1;
+    if (file) invoke(gameEntry::closeStream, archive, file);
     if (length < 256 || !data) {
         if (data) bank.free(data);
-        invoke(0x4c2390, self, 0);
+        invoke(gameEntry::endDialog, self, 0);
         return;
     }
     for (int i = 0; i < 256; ++i)
         at<unsigned short>(self, 0x120c + i * 3) = data[i];
     bank.free(data);
-    invoke(0x4d4373, puzzle::cursor(), 1);
-    at<void(__thiscall *)(P)>(at<P>(self, 0), 0xa4)(self);
+    invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
+    at<gameAbi::Method<void>>(at<P>(self, 0), 0xa4)(self);
     invoke(0x47643c, self);
     if (!(self[0x11fd] & 1)) {
-        invoke(0x4359d2, self, 96, 6, 1);
+        invoke(gameEntry::playPuzzleNarration, self, 96, 6, 1);
         self[0x11fd] |= 1;
     }
-    invoke(0x4d39c1, puzzle::cursor());
+    invoke(gameEntry::showGamePointer, puzzle::cursor());
     P timer = circuit::timer(self);
     if (at<int>(self, 0x1a17) == 2) {
         *game<P>(0x5677f7) = 1;
         timer[0x88] |= 2;
-        invoke(0x4c2390, self, 0);
+        invoke(gameEntry::endDialog, self, 0);
         return;
     }
     invoke(0x4801cf, timer);
@@ -127,22 +127,22 @@ extern "C" void __fastcall StartCircuitPanel(P self, void *)
 extern "C" void __fastcall RunCircuitPanel(P self, void *)
 {
     using views::invoke;
-    invoke<int>(0x4c33d8, self);
+    invoke<int>(gameEntry::runModalDialog, self);
     for (unsigned off : {0x1a27, 0x10c8})
         if (P timer = at<P>(self, off)) invoke(0x4c7fc3, puzzle::manager(), timer, 0);
     if (at<int>(self, 0x1a17) == 2) *game<P>(0x5677f7) = 1;
-    invoke(0x4d4373, puzzle::cursor(), 1);
+    invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     if (*game<P>(0x5677f7) == 1) {
-        invoke<P>(0x4c76b4, puzzle::manager(), P{});
+        invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
         invoke(0x474b90, self, 38, 0x00ff00);
-        invoke(0x4c7a2b, puzzle::manager());
+        invoke(gameEntry::finishWindowPaint, puzzle::manager());
     }
     if (self[0x11fe])
-        while (overseer::puzzleCueActive(*game<P *>(0x53e9d0), at<int>(self, 0x11f9)))
+        while (overseer::puzzleCueActive(gameAbi::slot(gameSlot::mixer), at<int>(self, 0x11f9)))
             InstructionClock();
-    invoke(0x4d39c1, puzzle::cursor());
+    invoke(gameEntry::showGamePointer, puzzle::cursor());
     invoke(0x435e20, self);
-    at<void(__thiscall *)(P)>(at<P>(self, 0), 0x100)(self);
+    at<gameAbi::Method<void>>(at<P>(self, 0), 0x100)(self);
 }
 
 extern "C" void __fastcall TickCircuitPanel(P self, void *, unsigned event)
@@ -160,7 +160,7 @@ extern "C" void __fastcall TickCircuitPanel(P self, void *, unsigned event)
     remaining(self) = interval;
     int round = ++*game<P>(0x567998);
     if (round >= 10) {
-        views::invoke(0x4c2390, self, 0);
+        views::invoke(gameEntry::endDialog, self, 0);
         return;
     }
     auto pair = game<signed char *>(0x53fb88) + 2 * round;

@@ -40,7 +40,7 @@ extern "C" int __fastcall OrderBoardTiles(P s, void *, int ascending)
 
 extern "C" void __fastcall AlignBoardTiles(P s, void *)
 {
-    invoke(0x431d51, s);
+    invoke(gameEntry::initializeBoardPieces, s);
     int tolerance = at<int>(s, 0x115);
     for (int i = 0; i < at<int>(s, 0x119); ++i) {
         P tile = s + 0x548 + 58*i;
@@ -168,34 +168,34 @@ extern "C" int __fastcall ReadMovieSequence(P s, void *, const char *file, int m
 
 extern "C" void __fastcall LetterPanelKey(P s, void *, int key)
 {
-    invoke(0x4c7e0d, *game<P *>(0x53e83c), 0, 0);
+    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), 0, 0);
     P &button = at<P>(s, 0x4e3);
     if (key == VK_SPACE)
     {
         int x, y;
-        invoke(0x4d398f, puzzle::cursor(), &x, &y);
+        invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
         Region box = at<Region>(button, 0x14);
         if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom)
             dispatch(s, 0x18, button, 100);
     }
     else if (key == VK_RETURN)
-        dispatch(s, 0x18, invoke<P>(0x4c4845, s, 2227), 100);
+        dispatch(s, 0x18, invoke<P>(gameEntry::dialogItem, s, 2227), 100);
     else if (key == VK_TAB)
     {
         dispatch(button, 0xac);
         invoke(0x4c48f5, s, key);
-        button = at<P>(*game<P *>(0x53e83c), 8);
+        button = at<P>(gameAbi::slot(gameSlot::windows), 8);
         if (button && at<P>(button, 0x30) == s)
-            invoke(0x4d2973, puzzle::cursor(),
+            invoke(gameEntry::positionGamePointer, puzzle::cursor(),
                    at<int>(button, 0x14) + (abs(at<int>(button, 0x1c) - at<int>(button, 0x14)) + 1) / 2,
                    at<int>(button, 0x18) + (abs(at<int>(button, 0x20) - at<int>(button, 0x18)) + 1) / 2);
     }
     else if (key == VK_ESCAPE)
-        invoke(0x4c2390, s, 0);
+        invoke(gameEntry::endDialog, s, 0);
     else if (unsigned(key) < 256 && isalpha(key))
         invoke(0x4c48f5, s, key);
     invoke(0x440bb1, s, key);
-    invoke(0x4c7e0d, *game<P *>(0x53e83c), s, 1);
+    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
     dispatch(s, 0xac);
 }
 
@@ -206,7 +206,7 @@ extern "C" void __fastcall PasswordPanelMessage(P s, void *, P button, int event
     if (id == 1 || id == 2)
     {
         if (event == 100)
-            invoke(0x4c2390, s, 0);
+            invoke(gameEntry::endDialog, s, 0);
         return;
     }
     if (id == 2227)
@@ -217,7 +217,7 @@ extern "C" void __fastcall PasswordPanelMessage(P s, void *, P button, int event
         if (response >= 0)
         {
             BYTE red[] = {0, 0, 255};
-            auto wait = game<void(__cdecl *)(int, int)>(0x41f39e);
+            auto wait = game<void(__cdecl *)(int, int)>(gameEntry::waitPuzzleInput);
             for (int n = 0; n < (correct ? 1 : 7); ++n)
             {
                 if (n)
@@ -232,7 +232,7 @@ extern "C" void __fastcall PasswordPanelMessage(P s, void *, P button, int event
         if (correct)
         {
             *game<P>(0x5677f7) = 1;
-            invoke(0x4c2390, s, 0);
+            invoke(gameEntry::endDialog, s, 0);
             return;
         }
     }
@@ -286,12 +286,12 @@ extern "C" int __fastcall RestoreSavedProfile(P s, void *)
         return 0;
     char file[70];
     sprintf_s(file, "%s.plr", player);
-    auto load = [&]() { return invoke<int>(0x491972, game<P>(0x567630), file, game<P>(0x567630), 1) != -1; };
+    auto load = [&]() { return invoke<int>(0x491972, game<P>(gameSlot::profile), file, game<P>(gameSlot::profile), 1) != -1; };
     auto create = [&](const char *name) {
-        invoke(0x44654e, game<P>(0x567630), name, int(header[0xde]));
+        invoke(0x44654e, game<P>(gameSlot::profile), name, int(header[0xde]));
         invoke(0x491c7f, s);
     };
-    auto select = [](const char *name) { memcpy(*game<P *>(0x53e850) + 0xd9, name, strlen(name) + 1); };
+    auto select = [](const char *name) { memcpy(gameAbi::slot(gameSlot::settings) + 0xd9, name, strlen(name) + 1); };
     if (load())
         select(player);
     else

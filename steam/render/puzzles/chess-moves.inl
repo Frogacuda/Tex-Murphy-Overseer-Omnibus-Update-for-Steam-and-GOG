@@ -5,7 +5,7 @@ using views::dispatch;
 using views::invoke;
 static void delay(int ms, int mode)
 {
-    game<void(__cdecl *)(int, int)>(0x41f39e)(ms, mode);
+    game<void(__cdecl *)(int, int)>(gameEntry::waitPuzzleInput)(ms, mode);
 }
 
 extern "C" P __fastcall InitChessBoard(P s, void *)
@@ -15,17 +15,17 @@ extern "C" P __fastcall InitChessBoard(P s, void *)
         at<P>(s, off) = nullptr;
     at<Region>(s, 0x1347) = at<Region>(s, 0x1363) = {};
     s[0x1583] = 1;
-    P file = invoke<P>(0x49eacb, *game<P *>(0x53e838), game<P>(0x539470), 0);
+    P file = invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), game<P>(0x539470), 0);
     if (!file)
         return s;
     at<P>(s, 0x1337) = s + 0x120b;
-    invoke(0x49f8cf, *game<P *>(0x53e838), file, game<P>(0x53947c), s + 0x1337);
+    invoke(gameEntry::readArchiveMember, gameAbi::slot(gameSlot::packReader), file, game<P>(0x53947c), s + 0x1337);
     ++at<P>(s, 0x1337);
-    invoke(0x49ef6d, *game<P *>(0x53e838), file);
-    auto load = game<P(__cdecl *)(P, P)>(0x4848e0);
+    invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), file);
+    auto load = game<P(__cdecl *)(P, P)>(gameEntry::loadPanelArt);
     at<P>(s, 0x1343) = load(game<P>(0x539498), game<P>(0x539488));
     at<P>(s, 0x135f) = load(game<P>(0x5394b4), game<P>(0x5394a4));
-    at<P>(s, 0x133b) = invoke<P>(0x4da235, *game<P *>(0x53e844), game<P>(0x5394cc), game<P>(0x5394c0));
+    at<P>(s, 0x133b) = invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources), game<P>(0x5394cc), game<P>(0x5394c0));
     for (int offset : {0x1343, 0x135f})
     {
         P image = at<P>(s, offset);
@@ -56,11 +56,11 @@ extern "C" void __fastcall DrawTurnMessage(P s, void *, int message, int reply)
     if (label)
     {
         P font = at<P>(canvas, 0x68) = at<P>(s, 0x133b);
-        int x = 30 + (330 - invoke<int>(0x4b41fc, font, label)) / 2;
+        int x = 30 + (330 - invoke<int>(gameEntry::smoothTextWidth, font, label)) / 2;
         int y = 410 + (50 - at<P>(font, 0x0)[9]) / 2;
         controlPaint::position(canvas, x, y);
         actionIcons::rgb(canvas, reply ? 0 : 255, reply ? 104 : 255, reply ? 255 : 0);
-        invoke(0x4a75eb, canvas, label, 0);
+        invoke(gameEntry::drawText, canvas, label, 0);
     }
     controlPaint::Paint paint(nullptr);
     CopyCanvasRegion(paint.canvas, nullptr, at<int>(s, 0x14) + 30, at<int>(s, 0x18) + 410, canvas, box);
@@ -119,8 +119,8 @@ extern "C" void __fastcall PlayChessMove(P s, void *, int side, int reply, int i
 extern "C" void __fastcall PickChessMove(P s, void *, int x, int y)
 {
     int u = x - at<int>(s, 0x14), v = y - at<int>(s, 0x18);
-    invoke(0x4c7e0d, puzzle::manager(), 0, 0);
-    P child = invoke<P>(0x4c7601, puzzle::manager(), s, x, y);
+    invoke(gameEntry::setFocusCapture, puzzle::manager(), 0, 0);
+    P child = invoke<P>(gameEntry::findWindowAtPoint, puzzle::manager(), s, x, y);
     if (child && child != s)
         dispatch(child, 0x38, x, y);
     if (!at<int>(s, 0x133f) && v >= 270 && (v - 270) % 20 != 19)
@@ -134,7 +134,7 @@ extern "C" void __fastcall PickChessMove(P s, void *, int x, int y)
                 invoke(0x40b961, s, row);
         }
     }
-    invoke(0x4c7e0d, puzzle::manager(), s, 1);
+    invoke(gameEntry::setFocusCapture, puzzle::manager(), s, 1);
     dispatch(s, 0xac);
 }
 
@@ -174,10 +174,10 @@ extern "C" void __fastcall CommitChessTurn(P s, void *, int row)
     {
         *game<P>(0x5677f7) = 1;
         at<int>(s, 0x133f) = 1;
-        invoke(0x4d4373, puzzle::cursor(), 1);
-        invoke(0x4359d2, s, 96, 12, 1);
-        invoke(0x4d39c1, puzzle::cursor());
-        invoke(0x4c2390, s, 0);
+        invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
+        invoke(gameEntry::playPuzzleNarration, s, 96, 12, 1);
+        invoke(gameEntry::showGamePointer, puzzle::cursor());
+        invoke(gameEntry::endDialog, s, 0);
         return;
     }
     delay(1000, 1);
@@ -196,6 +196,6 @@ extern "C" void __fastcall CommitChessTurn(P s, void *, int row)
         controlPaint::Paint paint(nullptr);
         delay(5000, 2);
     }
-    invoke(0x4c2390, s, 0);
+    invoke(gameEntry::endDialog, s, 0);
 }
 } // namespace chessMoves

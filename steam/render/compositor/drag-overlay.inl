@@ -37,7 +37,7 @@ struct DragOverlay
         out.item = sprite(icon, x, y, item, 0, at<int>(item, 8), at<int>(item, 12), key);
 
         // Redraw only the active pointer frame over the item, including its hotspot.
-        P manager = *game<P *>(0x53e83c);
+        P manager = gameAbi::slot(gameSlot::windows);
         P cursor = manager ? at<P>(manager, 0xd4) : nullptr;
         if (!cursor || at<int>(cursor, 0x38) != 0x82 || at<int>(cursor, 0x34) <= 0 || !at<int>(cursor, 0x5c) ||
             !at<int>(cursor, 0x180))

@@ -8,11 +8,11 @@ struct TextScope {
     explicit TextScope(P c) : canvas(c), font(at<P>(c, 0x68)), previous(font) {}
     ~TextScope() { font = previous; }
     int height() const { return at<P>(font, 0)[9]; }
-    int width(char *s) const { return invoke<int>(0x4b41fc, font, s); }
+    int width(char *s) const { return invoke<int>(gameEntry::smoothTextWidth, font, s); }
     void draw(int x, int y, char *s) const
     {
         position(canvas, x, y);
-        invoke(0x4a75eb, canvas, s, 0);
+        invoke(gameEntry::drawText, canvas, s, 0);
     }
 };
 
@@ -114,7 +114,7 @@ extern "C" void __fastcall PaintDocumentPreview(P self, void *) try
     int x = left + 165, y = top + 30;
     auto paragraph = [&](char *cursor, bool skipBlank) {
         using Wrap = char *(__cdecl *)(char *, int, int, char *, int *, P, int);
-        auto wrap = game<Wrap>(0x4b7088);
+        auto wrap = game<Wrap>(gameEntry::wrapMovieCaption);
         std::vector<char> line(std::strlen(cursor) + 2);
         while (*cursor) {
             int pixels = 0;
@@ -133,7 +133,7 @@ extern "C" void __fastcall PaintDocumentPreview(P self, void *) try
         return;
     }
     text.font = *game<P *>(0x53e864);
-    text.draw(x, y, invoke<char *>(0x4d98e8, *game<P *>(0x53e844), 0x238c));
+    text.draw(x, y, invoke<char *>(gameEntry::lookupGameString, gameAbi::slot(gameSlot::resources), 0x238c));
     y += text.height();
     position(canvas, x, y);
     CanvasLineTo(canvas, nullptr, left + 475, y);

@@ -15,14 +15,14 @@ static void marker(P s, int row, bool right, bool present)
     frame.top += shift;
     frame.bottom += shift;
     for (int offset : {0x101, 0x105})
-        invoke(0x4a820e, at<P>(s, offset), x, y, at<P>(s, base), frame);
+        invoke(gameEntry::copyCanvasRegion, at<P>(s, offset), x, y, at<P>(s, base), frame);
     if (present) {
         controlPaint::Paint paint(nullptr);
         rect.left += x;
         rect.right += x;
         rect.top += y;
         rect.bottom += y;
-        invoke(0x4a820e, paint.canvas, x+at<int>(s, 20), y+at<int>(s, 24), at<P>(s, 0x101), rect);
+        invoke(gameEntry::copyCanvasRegion, paint.canvas, x+at<int>(s, 20), y+at<int>(s, 24), at<P>(s, 0x101), rect);
     }
 }
 
@@ -45,7 +45,7 @@ extern "C" void __fastcall RefreshTurnPanel(P s, void *, int present)
         at<int>(canvas, 0x58) = 1;
         dispatch(canvas, 0x28, &color, 0, 0, 0);
         for (int i = 0; i < 8; ++i)
-            invoke(0x4a4cfa, canvas, 433, rows[i], 565, rows[i]+17);
+            invoke(gameEntry::drawCanvasRectangle, canvas, 433, rows[i], 565, rows[i]+17);
         at<P>(canvas, 0x64) = at<P>(s, 0x540);
     }
     short *stream = at<short *>(s, 0x1337);
@@ -70,7 +70,7 @@ extern "C" void __fastcall RefreshTurnPanel(P s, void *, int present)
         for (int offset : {0x101, 0x105}) {
             P canvas = at<P>(s, offset);
             dispatch(canvas, 0x28, &color, shade, shade, shade);
-            invoke(0x4a766d, canvas, 476, rows[row]+1, at<P>(s, 0x155b+4*label));
+            invoke(gameEntry::copyBitmapText, canvas, 476, rows[row]+1, at<P>(s, 0x155b+4*label));
         }
     }
     if (present) {
@@ -78,7 +78,7 @@ extern "C" void __fastcall RefreshTurnPanel(P s, void *, int present)
         Region rect = *game<Region *>(0x563920);
         if (rect.left > rect.right) std::swap(rect.left, rect.right);
         if (rect.top > rect.bottom) std::swap(rect.top, rect.bottom);
-        invoke(0x4a820e, paint.canvas, rect.left+at<int>(s,20), rect.top+at<int>(s,24), at<P>(s,0x105), rect);
+        invoke(gameEntry::copyCanvasRegion, paint.canvas, rect.left+at<int>(s,20), rect.top+at<int>(s,24), at<P>(s,0x105), rect);
     }
 }
 
@@ -100,7 +100,7 @@ extern "C" void __fastcall InitTurnBoard(P s, void *)
         dispatch(tile, 0x28, &color, 0, 0, 0);
         char letter[] = {char(*text++), 0};
         int width = invoke<int>(0x4b6fe5, font, BYTE(letter[0]));
-        invoke(0x4a766d, tile, (at<int>(tile,8)-width)/2,
+        invoke(gameEntry::copyBitmapText, tile, (at<int>(tile,8)-width)/2,
                (at<int>(tile,12)-at<short>(font,0x13))/2, letter);
     }
     RefreshTurnPanel(s, nullptr, 0);

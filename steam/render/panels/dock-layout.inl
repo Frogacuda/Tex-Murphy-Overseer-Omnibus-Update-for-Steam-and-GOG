@@ -49,12 +49,12 @@ extern "C" P __fastcall InitDockPane(P self, void *, P parent, int flags, P name
     at<int>(self, 0x94) = at<int>(self, 0x98) = at<int>(self, 0xe4) = 0;
     at<int>(self, 0xe0) = 20;
     at<int>(self, 0x8c) = flags;
-    P image = game<P(__cdecl *)(P,P)>(0x4848e0)(nullptr, name);
+    P image = game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(nullptr, name);
     at<P>(self, 0x84) = at<P>(self, 0x88) = image;
     LayoutDockPane(self, nullptr);
     auto &bounds = at<raster::Region>(self, 0xa0);
     invoke(0x4bf8c0, self, bounds.left, bounds.top);
-    invoke(0x4bf9c9, self, bounds.right, bounds.bottom, 1);
+    invoke(gameEntry::windowSize, self, bounds.right, bounds.bottom, 1);
     invoke(0x4befb9, self);
     panes::state(self) = panes::Closed;
     return self;
@@ -67,9 +67,9 @@ extern "C" void __fastcall SetPaneDocking(P self, void *, int dock)
         views::dispatch(self, 0x100);
         P image = at<P>(self, 0x10);
         if (image && at<int>(self, 12)) {
-            P canvas = views::invoke<P>(0x4c76b4, puzzle::manager(), P{});
+            P canvas = views::invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
             BlitCanvas(canvas, nullptr, at<int>(self, 0xd0), at<int>(self, 0xd4), image);
-            views::invoke(0x4c7a2b, puzzle::manager());
+            views::invoke(gameEntry::finishWindowPaint, puzzle::manager());
         }
         panes::releaseBackground(self, false);
         views::dispatch(at<P>(self, 0x30), 0xac);

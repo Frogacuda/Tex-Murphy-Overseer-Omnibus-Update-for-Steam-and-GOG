@@ -2,7 +2,7 @@ extern "C" void __fastcall ChooseCodeDigit(P self, void *, P widget, int event)
 {
     int id = at<int>(widget, 0x24);
     if (id == 1 || id == 2) {
-        if (event == 100) views::invoke(0x4c2390, self, 0);
+        if (event == 100) views::invoke(gameEntry::endDialog, self, 0);
         return;
     }
     if (event != 101) return;
@@ -13,7 +13,7 @@ extern "C" void __fastcall ChooseCodeDigit(P self, void *, P widget, int event)
         views::invoke(0x478d3a, self);
         if (!std::memcmp(digits, self + 0x111, 8)) {
             *game<P>(0x5677f7) = 1;
-            views::invoke(0x4c2390, self, 0);
+            views::invoke(gameEntry::endDialog, self, 0);
         }
     } else if (id >= 2210 && id <= 2217) {
         for (int i = 0; i < 8; ++i) if (digits[i] == 0xff) digits[i] = 0xfe;
@@ -63,20 +63,20 @@ extern "C" void __fastcall PositionNavigationPanel(P self, void *)
     std::memcpy(self + 0x13c, game<P>(high ? 0x567208 : 0x567210), 8);
     at<int>(self, 0x134) += x;
     at<int>(self, 0x138) += y;
-    views::invoke(0x4c0727, self);
+    views::invoke(gameEntry::dropCapture, self);
 }
 
 extern "C" void __fastcall BeginNavigationDrag(P self, void *, int x, int y)
 {
     using views::invoke;
     if (at<int>(self, 0x90) == 3) {
-        invoke(0x40487e, self, 1, 1);
+        invoke(gameEntry::resumePanelTransition, self, 1, 1);
         return;
     }
     auto bounds = at<raster::Region>(self, 0x124);
     if (!buttonInput::inside(bounds, x, y)) return;
-    invoke(0x4c06af, self, 0);
-    invoke(0x4d4373, actionIcons::mouse(), 1);
+    invoke(gameEntry::takeCapture, self, 0);
+    invoke(gameEntry::hidePointerView, actionIcons::mouse(), 1);
     invoke(0x4d4eb4, actionIcons::mouse(), bounds);
     at<int>(self, 0x144) = x;
     at<int>(self, 0x148) = y;
@@ -93,8 +93,8 @@ extern "C" int __fastcall HoverNavigation(P self, void *, int x, int y)
     if (state == 2 && hit && !(self[0x8c] & 128)) invoke(0x4070c3, self);
     if (state == 3 && !hit) invoke(0x407210, self, 1);
     if (hit && !at<int>(self, 0x98)) {
-        invoke(0x4c85b7, puzzle::manager(), 5);
-        at<int>(*game<P *>(0x53e848), 0xa4) = 0xabcd;
+        invoke(gameEntry::setCursor, puzzle::manager(), 5);
+        at<int>(gameAbi::slot(gameSlot::rootView), 0xa4) = 0xabcd;
     }
     at<int>(self, 0x98) = hit;
     return hit;
@@ -105,7 +105,7 @@ namespace controls
 float pointerSpeed()
 {
     unsigned char keys[64]{};
-    NavBindings(game<P>(0x567630), nullptr, keys);
+    NavBindings(game<P>(gameSlot::profile), nullptr, keys);
     float speed = GetAsyncKeyState(keys[14]) ? 2.f : 1.f;
     if (GetAsyncKeyState(keys[12])) speed = 1.5f;
     if (GetAsyncKeyState(keys[15])) speed = .25f;
@@ -151,7 +151,7 @@ extern "C" void __fastcall ClickNavigationPanel(P self, void *, P widget, int ev
     int id = at<int>(widget, 0x24);
     int &pending = at<int>(self, 0x14c);
     int &command = at<int>(self, 0x150);
-    P motion = *game<P *>(0x53e9cc);
+    P motion = gameAbi::slot(gameSlot::scene);
     if (event == 101) {
         pending = 0;
         command = id;
@@ -165,9 +165,9 @@ extern "C" void __fastcall ClickNavigationPanel(P self, void *, P widget, int ev
     if (event != 102) return;
     if (id == 3) {
         int x{}, y{};
-        invoke(0x4d398f, actionIcons::mouse(), &x, &y);
-        if (at<int(__thiscall *)(P, int, int)>(at<P>(widget, 0), 0x60)(widget, x, y))
-            invoke(0x405fe8, self, 1);
+        invoke(gameEntry::readCursorPosition, actionIcons::mouse(), &x, &y);
+        if (at<gameAbi::Method<int, int, int>>(at<P>(widget, 0), 0x60)(widget, x, y))
+            invoke(gameEntry::foldPane, self, 1);
         return;
     }
     if (!pending) {
@@ -175,7 +175,7 @@ extern "C" void __fastcall ClickNavigationPanel(P self, void *, P widget, int ev
         return;
     }
     pending = 0;
-    invoke(0x4c80ad, puzzle::manager(), 80, self);
+    invoke(gameEntry::killTimer, puzzle::manager(), 80, self);
     const auto direction = controls::panelDirection(command);
     if (direction == controls::Direction::None) viewMotion::StopViewMotion(motion, nullptr);
     else controls::moveScene(motion, direction, controls::pointerSpeed(), true);

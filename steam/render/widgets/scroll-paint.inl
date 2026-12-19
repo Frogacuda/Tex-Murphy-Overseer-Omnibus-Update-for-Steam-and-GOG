@@ -5,7 +5,7 @@ extern "C" void __fastcall RepeatHorizontalScroll(P self, void *, int)
     P manager = puzzle::manager();
     int before = at<int>(self, 0x9c);
     if (at<int>(self, 0xb8)) {
-        invoke(0x4c80ad, manager, 0, self);
+        invoke(gameEntry::killTimer, manager, 0, self);
         at<int>(self, 0xb8) = 0;
         invoke(0x4c80db, manager, 100, 0, self);
     }
@@ -17,7 +17,7 @@ extern "C" void __fastcall RepeatHorizontalScroll(P self, void *, int)
     if (at<int>(self, 0x9c) != before) views::dispatch(self, 0xb4);
     if (part == Left || part == Right) {
         drawButton(self, part, false);
-        invoke(0x4c7a2b, manager);
+        invoke(gameEntry::finishWindowPaint, manager);
     }
     if (at<int>(self, 0x9c) != before)
         views::dispatch(at<P>(self, 0x30), 0x18, self, 400);
@@ -27,7 +27,7 @@ extern "C" void __fastcall PaintHorizontalScroll(P self, void *)
 {
     using views::invoke;
     using raster::Region;
-    if (!invoke<int>(0x4c0f18, self)) return;
+    if (!invoke<int>(gameEntry::isVisible, self)) return;
     P manager = puzzle::manager();
     Region bounds = at<Region>(self, 0x14);
     controlPaint::Paint paint(self);
@@ -49,7 +49,7 @@ extern "C" void __fastcall PaintHorizontalScroll(P self, void *)
         left = right = -1;
     }
     bool focused = at<P>(manager, 8) == self && !(self[0x2c] & 8);
-    invoke(focused ? 0x4bfecb : 0x4bfcfe, self, canvas, bounds);
+    invoke(focused ? gameEntry::raiseBorder : gameEntry::lowerBorder, self, canvas, bounds);
     hscroll::arrow(self, canvas, bounds.left + 1, bounds.top + 1, true, -1);
     hscroll::arrow(self, canvas, bounds.right - height + 2, bounds.top + 1, true, 1);
     Region track{bounds.left + height - 1, bounds.top + 1, bounds.right - height + 1, bounds.bottom - 1};
@@ -61,13 +61,13 @@ extern "C" void __fastcall PaintHorizontalScroll(P self, void *)
         Pixel color{};
         views::dispatch<Pixel *>(canvas, 0x2c, &color, at<unsigned>(self, 0x50) & 0xffffff);
         at<int>(canvas, 0x58) = 1;
-        invoke(0x4a4cfa, canvas, track);
+        invoke(gameEntry::drawCanvasRectangle, canvas, track);
         track.left = left;
         track.right = right;
-        invoke(0x4bfecb, self, canvas, track);
+        invoke(gameEntry::raiseBorder, self, canvas, track);
         auto &flags = at<unsigned short>(canvas, 0x5e);
         flags |= 8;
-        invoke(0x4a3d76, canvas, (flags >> 4) & 15, -1);
+        invoke(gameEntry::selectCanvasRaster, canvas, (flags >> 4) & 15, -1);
         if (P thumb = at<P>(self, 0x84)) {
             int x = left + (abs(right - left) + 1) / 2 - at<int>(self, 0x8c) / 2;
             int y = track.top + (abs(track.bottom - track.top) + 1) / 2 - at<int>(self, 0x88) / 2;
@@ -83,7 +83,7 @@ static void loadScrollThumb(P self, int resource, bool vertical)
     alignas(4) unsigned char image[48] = {};
     invoke(0x4dafc2, image, resource);
     P screen = at<P>(puzzle::manager(), 0x1c);
-    P source = invoke<P>(0x4dbb56, image, 1, at<int>(screen, 16));
+    P source = invoke<P>(gameEntry::tgaCanvas, image, 1, at<int>(screen, 16));
     if (source) {
         int width = at<int>(source, 8);
         P thumb = raster::artwork(screen, source, true);
@@ -98,7 +98,7 @@ static void loadScrollThumb(P self, int resource, bool vertical)
             views::dispatch(self, 0xb4);
         }
     }
-    invoke(0x4db11d, image);
+    invoke(gameEntry::destroyTga, image);
 }
 
 extern "C" void __fastcall LoadHorizontalThumb(P self, void *, int resource)

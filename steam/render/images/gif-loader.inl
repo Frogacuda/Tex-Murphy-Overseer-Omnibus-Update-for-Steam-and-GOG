@@ -2,31 +2,31 @@
 // Both also support loose files and the currently selected room archive.
 static int readPicture(char *path, char *member, bool gifFile, P &data)
 {
-    using Open = P(__thiscall *)(P, char *, int);
-    using Close = void(__thiscall *)(P, P);
-    using Read = int(__thiscall *)(P, P, P, int);
+    using Open = gameAbi::Method<P, char *, int>;
+    using Close = gameAbi::Method<void, P>;
+    using Read = gameAbi::Method<int, P, P, int>;
     using Extract = int(__thiscall *)(P, P, char *, P *);
     auto allocate = game<P(__cdecl *)(unsigned)>(0x424b65);
-    auto manager = *game<P *>(0x53e838);
-    auto file = game<Open>(0x49eacb)(manager, path, 0);
+    auto manager = gameAbi::slot(gameSlot::packReader);
+    auto file = game<Open>(gameEntry::openGameArchive)(manager, path, 0);
     data = nullptr;
     int length = 0;
     if (!member && (gifFile || !file)) game<char *(__cdecl *)(char *)>(0x5275e0)(path);
     if (file)
     {
-        if (member) length = game<Extract>(0x49f8cf)(manager, file, member, &data);
+        if (member) length = game<Extract>(gameEntry::readArchiveMember)(manager, file, member, &data);
         else
         {
-            using Measure = int(__thiscall *)(P, P);
+            using Measure = gameAbi::Method<int, P>;
             int size = gifFile ? at<int>(file, 0x15a) : game<Measure>(0x49f6d4)(manager, file);
-            if (size > 0 && (data = allocate(size))) length = game<Read>(0x49f269)(manager, file, data, size);
+            if (size > 0 && (data = allocate(size))) length = game<Read>(gameEntry::readStream)(manager, file, data, size);
         }
-        game<Close>(0x49ef6d)(manager, file);
+        game<Close>(gameEntry::closeStream)(manager, file);
     }
     else if (!member)
     {
         if (auto archive = *game<P *>(0x564f18))
-            length = game<Extract>(0x49f8cf)(manager, archive, path, &data);
+            length = game<Extract>(gameEntry::readArchiveMember)(manager, archive, path, &data);
     }
     return length;
 }
@@ -36,7 +36,7 @@ extern "C" void __fastcall LoadGifImage(P target, void *, char *path, char *memb
 try
 {
     auto allocate = game<P(__cdecl *)(unsigned)>(0x424b65);
-    auto release = game<void(__cdecl *)(P)>(0x424b8a);
+    auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
     P data;
     int length = readPicture(path, member, true, data);
     if (!data) return;

@@ -38,7 +38,7 @@ static void updateDrag(P self, Change change, bool rotating)
     if (box.right < x || box.bottom < y) {
         x = box.left + (abs(box.right - box.left) + 1) / 2;
         y = box.top + (abs(box.bottom - box.top) + 1) / 2;
-        invoke(0x4d2973, puzzle::cursor(), x, y);
+        invoke(gameEntry::positionGamePointer, puzzle::cursor(), x, y);
     }
     invoke(0x432cb3, self, piece);
 }
@@ -109,16 +109,16 @@ extern "C" void __fastcall PaintPieceBoard(P self, void *)
     using namespace boardPieces;
     int height = at<int>(at<P>(puzzle::manager(), 0x1c), 12);
     BlitCanvas(at<P>(self, 0x105), nullptr, 0, 0, at<P>(self, 0x101));
-    if (self[0x10cc] && height == 480) invoke(0x432605, self, 1);
+    if (self[0x10cc] && height == 480) invoke(gameEntry::showBoardStatus, self, 1);
     drawAll(self);
     controlPaint::Paint paint(nullptr);
     puzzle::keyArtwork(paint.canvas);
     BlitCanvas(paint.canvas, nullptr, at<int>(self, 0x14), at<int>(self, 0x18), at<P>(self, 0x105));
     dispatch(self, 0xf0);
-    if (self[0x10cc] && height >= 600) invoke(0x432605, self, 1);
+    if (self[0x10cc] && height >= 600) invoke(gameEntry::showBoardStatus, self, 1);
     if (P overlay = at<P>(self, 0x10c8)) {
         if (!(overlay[0xcc] & 128)) invoke(0x41c1e9, overlay);
-        invoke(0x41c2a3, overlay, paint.canvas, 3);
+        invoke(gameEntry::paintPuzzleReadout, overlay, paint.canvas, 3);
     }
 }
 
@@ -150,7 +150,7 @@ extern "C" void __fastcall PickUpLayeredTile(P self, void *, P piece, int x, int
         if (p != piece) draw(p);
     invoke(0x431c7b, self, box);
     draw(piece);
-    invoke(0x4d4373, puzzle::cursor(), 1);
+    invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     {
         controlPaint::Paint paint(nullptr);
         present(self, paint.canvas, field);

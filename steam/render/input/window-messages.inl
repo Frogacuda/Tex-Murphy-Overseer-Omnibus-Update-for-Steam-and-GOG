@@ -2,7 +2,7 @@
 bool controlKey(UINT, WPARAM, LPARAM, Display &);
 bool motionEnabled()
 {
-    P root = *game<P *>(0x53e848);
+    P root = gameAbi::slot(gameSlot::rootView);
     return root && *game<unsigned char *>(0x569630) && !at<int>(root, 0x80) &&
            !*game<unsigned char *>(0x567735);
 }
@@ -24,35 +24,35 @@ try
         // Keep the script clock on the same timeline as the window timers.
         // Retain its sub-tick phase while the game is in the background.
         if (active)
-            at<DWORD>(game<P>(0x567630),0x2002)=GetTickCount();
+            at<DWORD>(game<P>(gameSlot::profile),0x2002)=GetTickCount();
         else
-            ScriptClock(game<P>(0x567630));
+            ScriptClock(game<P>(gameSlot::profile));
     }
     if (active && d->inactive) d->restoreExclusive = true;
     d->inactive = !active;
     if (!active) d->wheelDegrees = 0;
     if (d->busy || d->changingFocus || active == d->focusApplied)
         return;
-    P manager = *game<P *>(0x53e83c);
+    P manager = gameAbi::slot(gameSlot::windows);
     if (!manager || !at<P>(manager, 4) || !at<P>(manager, 0xd4))
         return;
     d->changingFocus = true;
     d->focusApplied = active;
     MIDIWindowActive(active);
-    P mixer = *game<P *>(0x53e9d0);
+    P mixer = gameAbi::slot(gameSlot::mixer);
     if (!active)
     {
         if (*game<unsigned char *>(0x569630))
-            game<void(__fastcall *)(P)>(0x491a41)(game<P>(0x567630));
+            game<void(__fastcall *)(P)>(gameEntry::storeResumeSlot)(game<P>(gameSlot::profile));
         if (mixer)
             game<int(__fastcall *)(P)>(0x4f2a1c)(mixer);
-        game<void(__thiscall *)(P)>(0x4c83f8)(manager);
+        game<gameAbi::Method<void>>(0x4c83f8)(manager);
     }
     else
     {
         if (mixer)
             game<int(__fastcall *)(P)>(0x4f29c4)(mixer);
-        game<void(__thiscall *)(P)>(0x4c84da)(manager);
+        game<gameAbi::Method<void>>(0x4c84da)(manager);
     }
     if (display.get() == d)
     {

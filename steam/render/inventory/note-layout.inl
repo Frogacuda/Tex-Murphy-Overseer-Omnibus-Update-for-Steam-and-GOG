@@ -6,7 +6,7 @@ extern "C" void __fastcall WrapNoteRows(P self,void *,char *text) {
     int limit=invoke<int>(0x4e5b1b,list)-4;
     P font=at<P>(at<P>(puzzle::manager(),0x1c),0x68);
     auto add=[&](const char *line,int tag) {
-        int row=invoke<int>(0x4e4a26,list,line,0);
+        int row=invoke<int>(gameEntry::addListRow,list,line,0);
         invoke(0x4e5322,list,row,tag);
     };
     while (*text) {
@@ -35,7 +35,7 @@ extern "C" void __fastcall WrapNoteRows(P self,void *,char *text) {
                 used+=4;
             } else line[used++]=ch;
             if (ch==' ' || ch=='\t') { split=used; resume=text; }
-            if (invoke<int>(0x4b41fc,font,line)>limit) {
+            if (invoke<int>(gameEntry::smoothTextWidth,font,line)>limit) {
                 if (resume) {
                     text=resume;
                     if (split==used) while (*text==' ') ++text;
@@ -65,7 +65,7 @@ extern "C" void __fastcall MeasureInspectionCaption(P self,void *,int file) {
         while (text && *text) {
             char line[1024]{};
             int pixels{};
-            char *next=game<Wrap>(0x4b7088)(text,580,1,line,&pixels,font,1);
+            char *next=game<Wrap>(gameEntry::wrapMovieCaption)(text,580,1,line,&pixels,font,1);
             if (pixels>width) width=pixels;
             ++lines;
             if (next==text) break;
@@ -73,7 +73,7 @@ extern "C" void __fastcall MeasureInspectionCaption(P self,void *,int file) {
         }
         if (lines>rows) rows=lines;
     }
-    if (records) game<void(__cdecl *)(P)>(0x424b8a)(records);
+    if (records) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(records);
     int h=rows*at<P>(font,0)[9]+20;
     width+=20;
     auto &r=at<raster::Region>(self,0x27f);
@@ -97,7 +97,7 @@ extern "C" void __fastcall PositionTravelThumb(P self,void *) {
 }
 
 extern "C" void __fastcall TrackTravelThumb(P self,void *,int x,int y) {
-    if (*game<int *>(0x53c7b8)) game<void(__cdecl *)()>(0x43ff49)();
+    if (*game<int *>(0x53c7b8)) game<void(__cdecl *)()>(gameEntry::finishInventoryDrag)();
     P view=*game<P *>(0x53b118);
     if (at<int>(self,0x144)) {
         int range=*game<int *>(0x564830), count=at<int>(self,0x114);
@@ -113,7 +113,7 @@ extern "C" void __fastcall TrackTravelThumb(P self,void *,int x,int y) {
         PositionTravelThumb(self,nullptr);
         invoke(0x43abb4,self,paint.canvas);
         int mode=at<int>(self,0x90);
-        if (index!=previous) invoke(0x4275e2,view,at<int>(self,0x94)|int(mode==5||mode==6),-1);
+        if (index!=previous) invoke(gameEntry::refreshTravelView,view,at<int>(self,0x94)|int(mode==5||mode==6),-1);
     } else {
         int hit=invoke<int>(0x4253dc,view,x,y);
         if (hit!=at<int>(self,0x128)) {

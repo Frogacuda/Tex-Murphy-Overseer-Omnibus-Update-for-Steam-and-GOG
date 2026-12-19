@@ -11,12 +11,12 @@ struct Field {
     int left = at<int>(self,0x14);
     int top = at<int>(self,0x18);
     int start = left+at<int>(self,0xca8)+5;
-    int measure(char *s) { return invoke<int>(0x4b6f91,font,s); }
+    int measure(char *s) { return invoke<int>(gameEntry::bitmapTextWidth,font,s); }
     void hideCaret() { if (at<int>(self,0xcb0)) dispatch(self,0x84,0); }
     void keyed(P canvas, bool enabled) {
         auto &flags = at<unsigned short>(canvas,0x5e);
         flags = (flags & ~8) | (enabled ? 8 : 0);
-        invoke(0x4a3d76,canvas,(flags>>4)&15,-1);
+        invoke(gameEntry::selectCanvasRaster,canvas,(flags>>4)&15,-1);
     }
     void erase(P canvas,int x,int end) {
         at<int>(canvas,0x58)=1;
@@ -24,7 +24,7 @@ struct Field {
         int y = top+at<int>(self,0xca4), bottom = top+at<int>(self,0xcac);
         if (end<x) std::swap(x,end);
         if (bottom<y) std::swap(y,bottom);
-        invoke(0x4a4cfa,canvas,x,y,end,bottom);
+        invoke(gameEntry::drawCanvasRectangle,canvas,x,y,end,bottom);
     }
     void selectFont(P canvas) {
         keyed(canvas,true);
@@ -40,7 +40,7 @@ struct Field {
             hideCaret();
             selectFont(canvas);
             width = measure(text);
-            invoke(0x4a766d,canvas,start+width-measure(text+index),top+at<int>(self,0xca4),text+index);
+            invoke(gameEntry::copyBitmapText,canvas,start+width-measure(text+index),top+at<int>(self,0xca4),text+index);
         }
         if (index<18) ++index;
         if (!_stricmp(text,answer)) dispatch(self,0x28,VK_RETURN);
@@ -61,15 +61,15 @@ struct Field {
         hideCaret();
         self[0xc9f]=1;
         char message[81]{};
-        invoke(0x4d986a,*game<P *>(0x53e844),71,message,80);
+        invoke(gameEntry::getString,gameAbi::slot(gameSlot::resources),71,message,80);
         {
             controlPaint::Paint paint(nullptr);
             unsigned color{};
             at<unsigned>(paint.canvas,0xd4)=*dispatch<unsigned *>(paint.canvas,0x28,&color,252,0,252);
             selectFont(paint.canvas);
-            invoke(0x4a766d,paint.canvas,left+at<int>(self,0xca0),top+at<int>(self,0xcac)+3,message);
-            game<void(__cdecl *)(int,int)>(0x41f39e)(2000,2);
-            invoke(0x4547a4,self,paint.canvas);
+            invoke(gameEntry::copyBitmapText,paint.canvas,left+at<int>(self,0xca0),top+at<int>(self,0xcac)+3,message);
+            game<void(__cdecl *)(int,int)>(gameEntry::waitPuzzleInput)(2000,2);
+            invoke(gameEntry::clearPageArea,self,paint.canvas);
         }
         memset(text,0,20);
         index=width=0;
@@ -79,22 +79,22 @@ struct Field {
         if (_stricmp(text,answer)) return reject();
         *game<P>(0x5677f7)=1;
         self[0xc9f]=0;
-        invoke(0x4c7e0d,puzzle::manager(),P{},0);
+        invoke(gameEntry::setFocusCapture,puzzle::manager(),P{},0);
         switch (at<int>(self,0xc83)) {
-        case 0: case 2: case 3: case 6: invoke(0x45499e,self,1); break;
-        case 1: invoke(0x45499e,self,1); at<int>(self,0xce9)=10; break;
+        case 0: case 2: case 3: case 6: invoke(gameEntry::paintAnswerPage,self,1); break;
+        case 1: invoke(gameEntry::paintAnswerPage,self,1); at<int>(self,0xce9)=10; break;
         case 4:
-            { controlPaint::Paint paint(nullptr); invoke(0x4547a4,self,paint.canvas); }
+            { controlPaint::Paint paint(nullptr); invoke(gameEntry::clearPageArea,self,paint.canvas); }
             invoke(0x454fe6,self);
             break;
-        default: invoke(0x4c2390,self,0);
+        default: invoke(gameEntry::endDialog,self,0);
         }
     }
 };
 extern "C" void __fastcall TypePageAnswer(P self,void *,int key) {
     if ((self[0xc9f]&1) && game<int(__cdecl *)(int)>(0x519110)(key)) Field{self}.type(key);
     if (!(self[0xc9f]&1)) at<int>(self,0x109)=0;
-    invoke(0x4418a3,self,key);
+    invoke(gameEntry::sequenceDialogKey,self,key);
     if ((self[0xc9f]&1) && *game<P>(0x5677f7)==3) {
         at<int>(self,0x98)=at<int>(self,0x84)=0;
         self[0xce4]=1;

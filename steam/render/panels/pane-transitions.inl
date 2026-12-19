@@ -28,7 +28,7 @@ extern "C" void __fastcall SlidePaneClosed(P self,void *,int animate) {
     bool pinned=at<int>(self,0x94)!=0;
     bool scene=animate && *game<P>(0x569630) && *game<short *>(0x567730) && !*game<P>(0x567735);
     if (scene) {
-        views::invoke(0x4f6fef,*game<P *>(0x53e9cc),game<P>(0x40523d),self);
+        views::invoke(0x4f6fef,gameAbi::slot(gameSlot::scene),game<P>(0x40523d),self);
         state(self)=Folding;
     }
     if (animate) slide(self,true);
@@ -46,7 +46,7 @@ extern "C" void __fastcall ShowAxisPane(P self,void *,int animate) {
     bool temporary=animate && !background;
     if (temporary) {
         controlPaint::Paint paint(nullptr);
-        background=views::invoke<P>(0x4a7a36,paint.canvas,open);
+        background=views::invoke<P>(gameEntry::extractCanvasRegion,paint.canvas,open);
     }
     if (animate) {
         move(self,0xd0);
@@ -55,10 +55,10 @@ extern "C" void __fastcall ShowAxisPane(P self,void *,int animate) {
     {
         controlPaint::Paint paint(self);
         if (!animate) {
-            game<void(__cdecl *)(P)>(0x484d02)(paint.canvas);
+            game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(paint.canvas);
             BlitCanvas(paint.canvas,nullptr,open.left,open.top,at<P>(self,0x88));
         }
-        DrawPointerFrame(at<P>(*game<P *>(0x53e848),0x9c),nullptr,paint.canvas,
+        DrawPointerFrame(at<P>(gameAbi::slot(gameSlot::rootView),0x9c),nullptr,paint.canvas,
                          at<int>(self,0x134),at<int>(self,0x138));
     }
     if (temporary && background) {

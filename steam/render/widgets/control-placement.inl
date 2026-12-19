@@ -37,7 +37,7 @@ extern "C" void __fastcall SnapAreaToAnchor(P self, void *, P area)
 
 extern "C" void __fastcall PlaceChoiceList(P self, void *)
 {
-    if (!((*game<P *>(0x53e850))[0x1d4] & 1)) {
+    if (!((gameAbi::slot(gameSlot::settings))[0x1d4] & 1)) {
         int x = at<int>(self, 0x14);
         if (!at<int>(self, 0x2ae)) {
             views::dispatch(self, 0xbc, x, at<int>(self, 0x2aa));
@@ -60,7 +60,7 @@ extern "C" void __fastcall ClearPanelMark(P self, void *, int row)
     at<int>(canvas, 0x58) = 1;
     Pixel result{};
     views::dispatch<Pixel *>(canvas, 0x28, &result, 0, 0, 0);
-    views::invoke(0x4a4cfa, canvas, x, y, x+18, y+18);
+    views::invoke(gameEntry::drawCanvasRectangle, canvas, x, y, x+18, y+18);
 }
 
 extern "C" void __fastcall RecolorControlImage(P self, void *, P bgr)
@@ -78,7 +78,7 @@ extern "C" void __fastcall RecolorControlImage(P self, void *, P bgr)
     unsigned key = read(2, 2);
     for (int y = 0; y < at<int>(canvas, 12); ++y)
         for (int x = 0; x < at<int>(canvas, 8); ++x)
-            if (read(x, y) == key) views::invoke(0x4a4c0e, canvas, &pixel, x, y);
+            if (read(x, y) == key) views::invoke(gameEntry::drawCanvasPixel, canvas, &pixel, x, y);
 }
 
 extern "C" void __fastcall FocusChildAtPoint(P self, void *, int x, int y)
@@ -105,11 +105,11 @@ extern "C" void __fastcall TracePuzzleOutline(P self, void *, P canvas, int x, i
     Pixel pen{};
     views::dispatch<Pixel *>(canvas, 0x28, &pen, 190, 120, 11);
     for (point += 2; *point != 255; point += 2) {
-        views::invoke(0x4aebe7, canvas, x+point[0], y+point[1]);
+        views::invoke(gameEntry::canvasLineTo, canvas, x+point[0], y+point[1]);
         at<int>(canvas, 0x4c) = x+point[0];
         at<int>(canvas, 0x50) = y+point[1];
     }
-    views::invoke(0x4aebe7, canvas, startX, startY);
+    views::invoke(gameEntry::canvasLineTo, canvas, startX, startY);
 }
 
 extern "C" void __fastcall DrawPuzzleLetters(P self, void *)
@@ -128,7 +128,7 @@ extern "C" void __fastcall DrawPuzzleLetters(P self, void *)
         unsigned char letter[] = {self[0x4df+i],0};
         Pixel pen{};
         views::dispatch<Pixel *>(canvas,0x2c,&pen,0x00c000);
-        views::invoke(0x4a766d,canvas,x+i*at<int>(self,0x510),y,letter);
+        views::invoke(gameEntry::copyBitmapText,canvas,x+i*at<int>(self,0x510),y,letter);
     }
     at<Pixel>(canvas, 0xd4) = oldKey;
 }
@@ -144,29 +144,29 @@ extern "C" void __fastcall RestoreSliderTrack(P self, void *, P canvas)
     int mode = at<int>(self,0x90);
     if (canvas && (mode == 5 || mode == 6 || at<int>(self,0x94))) {
         SelectCanvasRaster(canvas,nullptr,0,-1);
-        views::invoke(0x4a820e,canvas,at<int>(self,0x134),at<int>(self,0x138),background,region);
+        views::invoke(gameEntry::copyCanvasRegion,canvas,at<int>(self,0x134),at<int>(self,0x138),background,region);
     }
-    views::invoke(0x4a820e,at<P>(self,0x88),x,y,background,region);
+    views::invoke(gameEntry::copyCanvasRegion,at<P>(self,0x88),x,y,background,region);
 }
 
 extern "C" void __fastcall PaintPanelAnswer(P self, void *, int *index, int *row)
 {
     using views::invoke;
-    P item = invoke<P>(0x4c4845,self,*row+2201);
+    P item = invoke<P>(gameEntry::dialogItem,self,*row+2201);
     views::dispatch(item,0xd4);
     int id = at<int *>(self,0x221)[*index]+13000;
-    P text = invoke<P>(0x4d98e8,*game<P *>(0x53e844),id);
+    P text = invoke<P>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),id);
     controlPaint::Paint paint(nullptr);
     P canvas = paint.canvas;
     using Wrap = P(__cdecl *)(P,int,int,char *,int *,P,int);
     while (canvas && text && *text) {
         char line[1024]{};
         int width;
-        P next = game<Wrap>(0x4b7088)(text,515,0,line,&width,at<P>(self,0x109),1);
+        P next = game<Wrap>(gameEntry::wrapMovieCaption)(text,515,0,line,&width,at<P>(self,0x109),1);
         at<int>(canvas,0x4c) = at<int>(self,0x14)+78;
         at<int>(canvas,0x50) = at<int>(self,0x18)+144+24*(*row)++;
         actionIcons::rgb(canvas,255,0,0);
-        invoke(0x4a75eb,canvas,line,0);
+        invoke(gameEntry::drawText,canvas,line,0);
         if (next == text) break;
         text = next;
     }
@@ -201,6 +201,6 @@ extern "C" void __fastcall ClearPageArea(P self, void *, P canvas)
         r.left += x; r.right += x;
         r.top += y; r.bottom += y;
     }
-    views::invoke(0x4a4cfa,canvas,r);
+    views::invoke(gameEntry::drawCanvasRectangle,canvas,r);
     controlPaint::enableTransparency(canvas);
 }

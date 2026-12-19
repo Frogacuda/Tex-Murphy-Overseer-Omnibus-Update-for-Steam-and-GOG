@@ -11,7 +11,7 @@ static void outline(P self,P canvas,P control,bool selected) {
     at<int>(canvas,0x58)=0;
     colorFrom(canvas,self+(selected?0x10d:0x110));
     Region r=at<Region>(control,0x14);
-    invoke(0x4a4cfa,canvas,r.left-1,r.top-1,r.right+1,r.bottom+1);
+    invoke(gameEntry::drawCanvasRectangle,canvas,r.left-1,r.top-1,r.right+1,r.bottom+1);
 }
 extern "C" void __fastcall PaintBindingRow(P self,void *,P slot) {
     P control=at<P>(slot,0);
@@ -21,7 +21,7 @@ extern "C" void __fastcall PaintBindingRow(P self,void *,P slot) {
     actionIcons::rgb(canvas,16,16,16);
     at<int>(canvas,0x58)=1;
     Region r=at<Region>(control,0x14);
-    invoke(0x4a4cfa,canvas,r);
+    invoke(gameEntry::drawCanvasRectangle,canvas,r);
     int selected=at<int>(self,0x1ef);
     outline(self,canvas,control,selected>=0 && at<P>(row(self,selected),0)==control);
     if (P label=dispatch<P>(control,0xcc)) {
@@ -30,7 +30,7 @@ extern "C" void __fastcall PaintBindingRow(P self,void *,P slot) {
         else actionIcons::rgb(canvas,255,0,0);
         at<int>(canvas,0x4c)=r.left+10;
         at<int>(canvas,0x50)=r.top+2;
-        invoke(0x4a75eb,canvas,label,0);
+        invoke(gameEntry::drawText,canvas,label,0);
     }
 }
 extern "C" void __fastcall SelectBindingRow(P self,void *,int next) {

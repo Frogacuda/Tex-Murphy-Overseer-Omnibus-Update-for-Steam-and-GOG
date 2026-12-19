@@ -15,8 +15,8 @@ extern "C" void __fastcall CloseActionIcons(P self, void *)
     using namespace actionIcons;
     using views::invoke;
     if (display && display->plateOwner == self) display->plateOwner = nullptr;
-    invoke(0x4c80ad, puzzle::manager(), 31, self);
-    invoke(0x4d4373, mouse(), 1);
+    invoke(gameEntry::killTimer, puzzle::manager(), 31, self);
+    invoke(gameEntry::hidePointerView, mouse(), 1);
     clearLabel(self);
     for (int i = 0; i < at<int>(self, 0x1e5) && i < 4; ++i) {
         P &icon = sprite(self, i);
@@ -24,12 +24,12 @@ extern "C" void __fastcall CloseActionIcons(P self, void *)
         invoke(0x473a72, icon);
         if (icon) {
             invoke(0x47298f, icon);
-            game<void(__cdecl *)(P)>(0x424b8a)(icon);
+            game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(icon);
             icon = nullptr;
         }
     }
     at<int>(self, 0x1e5) = 0;
-    invoke(0x4d39c1, mouse());
+    invoke(gameEntry::showGamePointer, mouse());
 }
 
 extern "C" void __fastcall TickActionIcons(P self, void *, int)
@@ -38,17 +38,17 @@ extern "C" void __fastcall TickActionIcons(P self, void *, int)
     using views::invoke;
     int &active = at<int>(self, 0x1c9);
     bool hidden = active != 0;
-    if (hidden) invoke(0x4d4373, mouse(), 1);
+    if (hidden) invoke(gameEntry::hidePointerView, mouse(), 1);
     ++at<unsigned>(self, 0x1dd);
     int x{}, y{};
-    invoke(0x4d398f, mouse(), &x, &y);
+    invoke(gameEntry::readCursorPosition, mouse(), &x, &y);
     int next = invoke<int>(0x482782, self, x, y);
     if (next != active) {
         clearLabel(self);
         ClearPanelOverlay(self, nullptr);
     }
     if (unsigned(next) < 4 && !at<int>(self, 0x1cd)) {
-        if (!hidden) invoke(0x4d4373, mouse(), 1);
+        if (!hidden) invoke(gameEntry::hidePointerView, mouse(), 1);
         hidden = true;
         P canvas = invoke<P>(0x4c7a71, puzzle::manager(), P{});
         keyed(canvas);
@@ -59,7 +59,7 @@ extern "C" void __fastcall TickActionIcons(P self, void *, int)
             if (label) {
                 int action = at<int>(self, 0x129 + next * 4);
                 int textId = game<int *>(0x5401d4)[5 * action];
-                P text = invoke<P>(0x4d98e8, *game<P *>(0x53e844), textId);
+                P text = invoke<P>(gameEntry::lookupGameString, gameAbi::slot(gameSlot::resources), textId);
                 label = invoke<P>(0x447500, label, self, at<raster::Region>(self, 0x149 + next * 16), text);
             }
             at<P>(self, 0x1e1) = label;
@@ -67,14 +67,14 @@ extern "C" void __fastcall TickActionIcons(P self, void *, int)
         invoke(0x4c7dd5, puzzle::manager());
         active = next;
     }
-    if (hidden) invoke(0x4d39c1, mouse());
+    if (hidden) invoke(gameEntry::showGamePointer, mouse());
 }
 
 extern "C" void __fastcall PaintActionIcons(P self, void *)
 {
     using namespace actionIcons;
     using views::invoke;
-    P canvas = invoke<P>(0x4c76b4, puzzle::manager(), P{});
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     at<int>(canvas, 0x58) = 1;
     keyed(canvas);
     // Retain only geometry. The sprite decoder still owns keyed canvas pixels.
@@ -99,7 +99,7 @@ extern "C" void __fastcall PaintActionIcons(P self, void *)
         invoke(0x4735e5, sprite(self, i), 0);
         invoke(0x4739cc, sprite(self, i));
     }
-    invoke(0x4c7a2b, puzzle::manager());
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }
 
 extern "C" P __fastcall InitActionLabel(P self, void *, P parent, raster::Region anchor, P text)
@@ -112,7 +112,7 @@ extern "C" P __fastcall InitActionLabel(P self, void *, P parent, raster::Region
     at<P>(self, 0) = game<P>(0x52bb80);
     P canvas = at<P>(puzzle::manager(), 0x1c);
     P font = at<P>(canvas, 0x68);
-    int w = invoke<int>(0x4b41fc, font, at<P>(self,0x28))+8;
+    int w = invoke<int>(gameEntry::smoothTextWidth, font, at<P>(self,0x28))+8;
     int h = at<P>(font, 0)[9]+8;
     int x = anchor.right, y = anchor.bottom;
     if (x+w > at<int>(canvas,8)) x = std::max(0, anchor.left-w);
@@ -120,8 +120,8 @@ extern "C" P __fastcall InitActionLabel(P self, void *, P parent, raster::Region
     at<int>(self,0x88) = x;
     at<int>(self,0x8c) = y;
     invoke(0x4bf8c0, self, x, y);
-    invoke(0x4bf9c9, self, x+w, y+h, 1);
-    invoke(0x4c0ee8, self);
+    invoke(gameEntry::windowSize, self, x+w, y+h, 1);
+    invoke(gameEntry::setRestore, self);
     invoke(0x4befb9, self);
     return self;
 }
@@ -138,14 +138,14 @@ extern "C" void __fastcall PaintActionLabel(P self, void *)
     if (w <= 0 || h <= 0) return;
     for (int y = bounds.top; y <= bounds.bottom; y += h)
         for (int x = bounds.left; x <= bounds.right; x += w)
-            invoke(0x4a820e,canvas,x,y,tile,0,0,w-1,h-1);
-    invoke(0x4bfecb,self,canvas,bounds);
+            invoke(gameEntry::copyCanvasRegion,canvas,x,y,tile,0,0,w-1,h-1);
+    invoke(gameEntry::raiseBorder,self,canvas,bounds);
     P label = views::dispatch<P>(self,0xcc);
     auto draw = [&](int inset, Pixel color) {
         at<int>(canvas,0x4c) = bounds.left+inset;
         at<int>(canvas,0x50) = bounds.top+inset;
         at<Pixel>(canvas,0x90) = color;
-        invoke(0x4a75eb,canvas,label,0);
+        invoke(gameEntry::drawText,canvas,label,0);
     };
     draw(5,*game<Pixel *>(0x594058));
     draw(4,*game<Pixel *>(0x594008));

@@ -46,12 +46,12 @@ void prepare(Gpu &gpu, Presentation &p)
 bool confirmMode()
 {
     alignas(8) unsigned char box[0x118]{};
-    game<P(__thiscall *)(P, const char *, const char *, unsigned)>(0x4e6060)(
+    game<P(__thiscall *)(P, const char *, const char *, unsigned)>(gameEntry::initGameMessage)(
         box, "Keep these display settings? The previous display returns in 15 seconds unless you choose OK.", "Display",
         1);
-    game<void(__thiscall *)(P, int)>(0x4e66d7)(box, 15);
-    int answer = game<int(__thiscall *)(P)>(0x4e62dd)(box);
-    game<void(__thiscall *)(P)>(0x4e61f8)(box);
+    game<gameAbi::Method<void, int>>(0x4e66d7)(box, 15);
+    int answer = game<gameAbi::Method<int>>(0x4e62dd)(box);
+    game<gameAbi::Method<void>>(0x4e61f8)(box);
     return answer == 1;
 }
 void restoreTextures(const Display &d, Gpu &next)

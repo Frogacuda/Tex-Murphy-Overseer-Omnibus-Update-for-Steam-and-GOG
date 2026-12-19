@@ -16,21 +16,21 @@ extern "C" void __fastcall PlayPairedClips(P s, void *)
         controlPaint::Paint paint(nullptr);
         first = clip();
         second = nullptr;
-        if (first && invoke<int>(0x472ab4, first, game<P>(0x53c564), game<P>(0x53c554), paint.canvas,
+        if (first && invoke<int>(gameEntry::loadPuzzleAnimation, first, game<P>(0x53c564), game<P>(0x53c554), paint.canvas,
                                  at<int>(s, 0x14) + 125, at<int>(s, 0x18) + 155, 256, 0))
         {
             second = clip();
             if (second)
             {
-                invoke(0x472ab4, second, game<P>(0x53c580), game<P>(0x53c570), paint.canvas, at<int>(s, 0x14),
+                invoke(gameEntry::loadPuzzleAnimation, second, game<P>(0x53c580), game<P>(0x53c570), paint.canvas, at<int>(s, 0x14),
                        at<int>(s, 0x18) + 173, 256, 0);
-                invoke(0x472fa6, first, 1);
-                invoke(0x472fa6, second, 1);
-                invoke(0x4c801f, *game<P *>(0x53e83c), s, 0, 108);
+                invoke(gameEntry::saveAnimationBackground, first, 1);
+                invoke(gameEntry::saveAnimationBackground, second, 1);
+                invoke(0x4c801f, gameAbi::slot(gameSlot::windows), s, 0, 108);
                 at<int>(s, 0x84) = 0;
                 while (!at<int>(s, 0x84))
-                    DialogDispatch(*game<P *>(0x53e83c));
-                invoke(0x4c7f95, *game<P *>(0x53e83c), s, 0);
+                    DialogDispatch(gameAbi::slot(gameSlot::windows));
+                invoke(0x4c7f95, gameAbi::slot(gameSlot::windows), s, 0);
             }
         }
     }
@@ -49,7 +49,7 @@ static int visible(P s)
 }
 static void refreshBag(P s)
 {
-    invoke(0x46841b, *game<P *>(0x53f578), visible(s));
+    invoke(gameEntry::refreshInventorySlots, *game<P *>(0x53f578), visible(s));
 }
 
 static void click(P s, P control, bool journal)
@@ -63,11 +63,11 @@ static void click(P s, P control, bool journal)
         invoke(0x484432, control, open ? 4 : 2, journal ? at<P>(s, 0x104) : at<P>(s, 0xf0), x, y);
     }
     else if (id == 3)
-        invoke(0x40487e, s, 1, 1);
+        invoke(gameEntry::resumePanelTransition, s, 1, 1);
     else if (id == 4 && journal && at<int>(s, 0x10c))
     {
-        StopCue(*game<P *>(0x53e9d0), nullptr, at<int>(*game<P *>(0x53e85c), 0x98d));
-        at<int>(*game<P *>(0x53e85c), 0x98d) = -1;
+        StopCue(gameAbi::slot(gameSlot::mixer), nullptr, at<int>(gameAbi::slot(gameSlot::script), 0x98d));
+        at<int>(gameAbi::slot(gameSlot::script), 0x98d) = -1;
         invoke(0x426a87, *game<P *>(0x53b118), 0);
     }
     else if (id == 0 || id == 1)
@@ -77,7 +77,7 @@ static void click(P s, P control, bool journal)
         if (page < 0 || page >= at<int>(scroll, 0x0))
             return;
         controlPaint::Paint paint(s);
-        invoke(journal ? 0x43aca0 : 0x43ef59, s, paint.canvas);
+        invoke(journal ? 0x43aca0 : gameEntry::restoreInventorySlider, s, paint.canvas);
         at<int>(scroll, 0x4) = page;
         if (journal)
             *game<short *>(0x56872d) = short(page);
@@ -85,14 +85,14 @@ static void click(P s, P control, bool journal)
             *game<short *>(0x567d99) = short(page * at<int>(*game<P *>(0x53f578), 0x2fe));
         int extent = *game<int *>(journal ? 0x564830 : 0x564848);
         at<int>(scroll, 0x8) = at<int>(scroll, 0x0) > 1 ? page * extent / (at<int>(scroll, 0x0) - 1) : 0;
-        invoke(journal ? 0x43a951 : 0x43ec23, s);
+        invoke(journal ? 0x43a951 : gameEntry::inventoryScrollBounds, s);
         if (!journal)
             game<void(__cdecl *)()>(0x43fe7d)();
         auto draw = [&]() { invoke(journal ? 0x43abb4 : 0x43ee6d, s, paint.canvas); };
         if (id)
             draw();
         if (journal)
-            invoke(0x4275e2, *game<P *>(0x53b118), visible(s), -1);
+            invoke(gameEntry::refreshTravelView, *game<P *>(0x53b118), visible(s), -1);
         else
             refreshBag(s);
         if (!id)
@@ -114,7 +114,7 @@ extern "C" void __fastcall PressInventoryBag(P s, void *, int x, int y)
 {
     if (at<int>(s, 0x90) == 3)
     {
-        invoke(0x40487e, s, 1, 1);
+        invoke(gameEntry::resumePanelTransition, s, 1, 1);
         return;
     }
     invoke(0x44026c, s);
@@ -122,7 +122,7 @@ extern "C" void __fastcall PressInventoryBag(P s, void *, int x, int y)
         y < at<int>(s, 0x128))
     {
         at<int>(s, 0x12c) = 1;
-        invoke(0x4c7e0d, *game<P *>(0x53e83c), s, 1);
+        invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
         at<int>(s, 0x108) = y;
         at<int>(s, 0x10c) = at<int>(s, 0x104);
         return;
@@ -133,7 +133,7 @@ extern "C" void __fastcall PressInventoryBag(P s, void *, int x, int y)
     {
         if (item == *game<int *>(0x53c7a4))
         {
-            game<void(__cdecl *)()>(0x43ff49)();
+            game<void(__cdecl *)()>(gameEntry::finishInventoryDrag)();
             refreshBag(s);
         }
     }
@@ -150,7 +150,7 @@ extern "C" void __fastcall PressInventoryBag(P s, void *, int x, int y)
     {
         at<int>(s, 0x130) = 1;
         invoke(0x43f61d, s);
-        invoke(0x4c860b, *game<P *>(0x53e83c), at<P>(s, 0x134));
+        invoke(0x4c860b, gameAbi::slot(gameSlot::windows), at<P>(s, 0x134));
     }
 }
 } // namespace dragPages
@@ -189,7 +189,7 @@ extern "C" int __fastcall CombineBagItems(P bag,void *,int a,int from,int b,int 
     if (retained!=a) invoke(0x467f7c,bag,a);
     if (retained!=b) invoke(0x467f7c,bag,b);
     if (result==109 || result==247) game<void(__cdecl *)(int)>(0x41bc19)(result==109?15:17);
-    invoke(0x491a41,game<P>(0x567630));
+    invoke(gameEntry::storeResumeSlot,game<P>(gameSlot::profile));
     return result;
 }
 
@@ -201,7 +201,7 @@ extern "C" void __fastcall PaintBagPane(P s,void *,int redraw) {
     bool preview=mode==3 && !at<int>(s,0x94);
     {
         controlPaint::Paint paint(s);
-        game<void(__cdecl *)(P)>(0x484d02)(paint.canvas);
+        game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(paint.canvas);
         P image=at<P>(s,0x88);
         if (expanded) {
             int w=at<int>(image,8),h=at<int>(image,12);
@@ -210,7 +210,7 @@ extern "C" void __fastcall PaintBagPane(P s,void *,int redraw) {
             Region source=at<Region>(image,0x20);
             source.left=abs(source.right-source.left)+1-(preview?6:at<int>(s,0x9c));
             auto dest=at<Region>(s,preview?0xb0:0xd0);
-            invoke(0x4a820e,paint.canvas,dest.left,dest.top,image,source);
+            invoke(gameEntry::copyCanvasRegion,paint.canvas,dest.left,dest.top,image,source);
         }
     }
     if (!preview)
@@ -220,9 +220,9 @@ extern "C" void __fastcall PaintBagPane(P s,void *,int redraw) {
 static void moveThumb(P s,int pos,bool refresh) {
     controlPaint::Paint paint(s);
     game<void(__cdecl *)()>(0x43fe7d)();
-    invoke(0x43ef59,s,paint.canvas);
+    invoke(gameEntry::restoreInventorySlider,s,paint.canvas);
     at<int>(s,0x104)=pos;
-    invoke(0x43ec23,s);
+    invoke(gameEntry::inventoryScrollBounds,s);
     invoke(0x43ee6d,s,paint.canvas);
     if (refresh) refreshBag(s);
     game<void(__cdecl *)()>(0x43fc0d)();
@@ -272,19 +272,19 @@ extern "C" void __fastcall ReleaseBagPointer(P s,void *,int x,int y) {
     int slot{};
     auto hit=[&] { return invoke<int>(0x4678dc,bag,x-at<int>(s,0x14),y-at<int>(s,0x18),&slot); };
     auto examine=[&](int item,bool reset) {
-        auto &cue=at<int>(*game<P *>(0x53e85c),0x98d);
-        StopCue(*game<P *>(0x53e9d0),nullptr,cue);
+        auto &cue=at<int>(gameAbi::slot(gameSlot::script),0x98d);
+        StopCue(gameAbi::slot(gameSlot::mixer),nullptr,cue);
         cue=-1;
-        if (reset) invoke(0x4c85b7,puzzle::manager(),5);
+        if (reset) invoke(gameEntry::setCursor,puzzle::manager(),5);
         invoke(0x42f600,bag,item);
         invoke(0x43f103,s,0);
-        dispatch(*game<P *>(0x53e848),0x74,1);
+        dispatch(gameAbi::slot(gameSlot::rootView),0x74,1);
     };
     if (at<int>(s,0x130)) {
         at<int>(s,0x130)=0;
         int item=hit();
         if (item!=-1) { examine(item,true); refreshBag(s); }
-        else invoke(0x4c85b7,puzzle::manager(),5);
+        else invoke(gameEntry::setCursor,puzzle::manager(),5);
         invoke(0x43f61d,s);
     } else if (at<int>(s,0x12c)) {
         invoke(0x4c7e43,puzzle::manager(),0);
@@ -294,12 +294,12 @@ extern "C" void __fastcall ReleaseBagPointer(P s,void *,int x,int y) {
     } else if (*game<int *>(0x53c7b8)) {
         int mode=at<int>(s,0x90);
         if (mode==7) {
-            invoke(0x405fe8,s,0);
-            return dispatch(*game<P *>(0x53e848),0x3c,x,y);
+            invoke(gameEntry::foldPane,s,0);
+            return dispatch(gameAbi::slot(gameSlot::rootView),0x3c,x,y);
         }
         int item=hit(),source=*game<int *>(0x53c7a4);
         if (item==source) return;
-        game<void(__cdecl *)()>(0x43ff49)();
+        game<void(__cdecl *)()>(gameEntry::finishInventoryDrag)();
         if (item!=-1) CombineBagItems(bag,nullptr,source,*game<int *>(0x53c7b0),item,slot);
         else if ((mode==5 || mode==6) && invoke<int>(0x43f525,s,x,y)) examine(source,false);
         refreshBag(s);

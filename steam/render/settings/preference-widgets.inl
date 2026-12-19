@@ -1,20 +1,20 @@
 P config()
 {
-    return *game<P *>(0x53e850);
+    return gameAbi::slot(gameSlot::settings);
 }
 P item(P dialog, int id)
 {
-    return game<P(__thiscall *)(P, int)>(0x4c4845)(dialog, id);
+    return game<gameAbi::Method<P, int>>(gameEntry::dialogItem)(dialog, id);
 }
 void checkedItem(P dialog, int id, bool value, bool radio = false)
 {
     if (auto c = item(dialog, id))
-        game<void(__thiscall *)(P, int)>(radio ? 0x4d619c : 0x4d7992)(c, value);
+        game<gameAbi::Method<void, int>>(radio ? 0x4d619c : 0x4d7992)(c, value);
 }
 void disable(P c)
 {
     if (c)
-        game<void(__thiscall *)(P)>(0x4c1102)(c);
+        game<gameAbi::Method<void>>(gameEntry::disableWindow)(c);
 }
 static void styleCombo(P box)
 {
@@ -48,10 +48,10 @@ void fillCombo(P box, const std::vector<std::string> &names, int index)
 {
     if (!box)
         return;
-    game<int(__thiscall *)(P)>(0x4e092f)(box);
+    game<gameAbi::Method<int>>(0x4e092f)(box);
     for (auto &name : names)
         game<int(__thiscall *)(P, const char *, int)>(0x4e07cb)(box, name.c_str(), 0);
-    game<int(__thiscall *)(P, int)>(0x4e078d)(box, index);
+    game<gameAbi::Method<int, int>>(0x4e078d)(box, index);
     styleCombo(box);
 }
 void basicValues(P dialog)
@@ -80,7 +80,7 @@ void hardwareOptions(P dialog)
     {
         checkedItem(dialog, id, !p.warp && (id == 2772 ? p.msaa : p.aniso));
         if (auto control = item(dialog, id))
-            game<void(__thiscall *)(P)>(p.warp ? 0x4c1102 : 0x4c1081)(control);
+            game<gameAbi::Method<void>>(p.warp ? gameEntry::disableWindow : gameEntry::enableWindow)(control);
     }
 }
 void advancedValues(P dialog)

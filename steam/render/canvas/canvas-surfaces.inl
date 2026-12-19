@@ -65,7 +65,7 @@ OV_FAILURE(E_FAIL)
 extern "C" void __fastcall ExamineLayout(P dialog, P canvas)
 try
 {
-    int x = (at<int>(canvas, 8) - 640) / 2, y = (at<int>(canvas, 12) - 480) / 2;
+    int x = (raster::state(canvas).width - 640) / 2, y = (raster::state(canvas).height - 480) / 2;
     at<int>(dialog, 0x272) = x;
     at<int>(dialog, 0x276) = y;
     report("examination origin %d,%d", x, y);

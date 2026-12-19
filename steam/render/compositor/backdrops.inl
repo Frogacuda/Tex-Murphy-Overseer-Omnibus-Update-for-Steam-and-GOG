@@ -8,7 +8,7 @@ try
     if (!display || !dst || !src || at<int>(src, 8) != 720 || at<int>(src, 12) != 480 || at<int>(src, 16) != 32 ||
         at<int>(dst, 16) != 32 || at<int>(dst, 8) != int(display->w) || at<int>(dst, 12) != int(display->h))
     {
-        game<void(__thiscall *)(P, int, int, int, int, P, int, int, int, int)>(0x4a92cd)(dst, x, y, right, bottom, src,
+        game<gameAbi::Method<void, int, int, int, int, P, int, int, int, int>>(0x4a92cd)(dst, x, y, right, bottom, src,
                                                                                          sx, sy, sr, sb);
         return;
     }
@@ -29,7 +29,7 @@ try
         right = int(display->w) - 1;
         bottom = int(display->h) - 1;
     }
-    game<void(__thiscall *)(P, int, int, int, int)>(0x4a4cfa)(canvas, x, y, right, bottom);
+    game<gameAbi::Method<void, int, int, int, int>>(gameEntry::drawCanvasRectangle)(canvas, x, y, right, bottom);
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall TitleBackdrop(P canvas, void *, int x, int y, int right, int bottom)
@@ -48,7 +48,7 @@ OV_FAILURE_VOID
 extern "C" void __fastcall TitleArt(P dst, void *, int x, int y, P src, int l, int t, int r, int b)
 try
 {
-    game<void(__thiscall *)(P, int, int, P, int, int, int, int)>(0x4a820e)(dst, x, y, src, l, t, r, b);
+    game<gameAbi::Method<void, int, int, P, int, int, int, int>>(gameEntry::copyCanvasRegion)(dst, x, y, src, l, t, r, b);
     if (!display || !src || at<int>(src, 8) != 640 || at<int>(src, 12) != 480 || x < 0 || y < 0 ||
         unsigned(x + 640) > display->w || unsigned(y + 480) > display->h || at<int>(dst, 16) != 32)
         return;

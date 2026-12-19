@@ -7,7 +7,7 @@ namespace puzzle
 {
 static_assert(sizeof(Cue) == 8);
 struct Bank {
-    void free(P p) { game<void(__cdecl *)(P)>(0x424b8a)(p); }
+    void free(P p) { game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(p); }
     void destroy(P p)
     {
         views::invoke(0x4f392c, p);
@@ -15,7 +15,7 @@ struct Bank {
     }
     int read(char *archive, char *member, P *samples)
     {
-        return views::invoke<int>(0x49f8cf, *game<P *>(0x53e838), archive, member, samples);
+        return views::invoke<int>(gameEntry::readArchiveMember, gameAbi::slot(gameSlot::packReader), archive, member, samples);
     }
     P create(P samples)
     {
@@ -39,7 +39,7 @@ struct SoundSlots {
     {
         if (index < 0 || index >= Count) return;
         P record = at<Cue>(self, Offset + index * sizeof(Cue)).record;
-        P mixer = *game<P *>(0x53e9d0);
+        P mixer = gameAbi::slot(gameSlot::mixer);
         if (!record || !mixer) return;
         int channel = views::invoke<int>(0x4f1f54, mixer, record, 1, -1);
         if (channel < 0) return;
@@ -51,7 +51,7 @@ struct SoundSlots {
     static void clear(P self, int &channels)
     {
         for (int i = 0; i < 31 && channels; ++i, channels >>= 1)
-            if (channels & 1) views::invoke(0x4f266d, *game<P *>(0x53e9d0), i);
+            if (channels & 1) views::invoke(0x4f266d, gameAbi::slot(gameSlot::mixer), i);
         Bank bank;
         for (int i = 0; i < Count; ++i)
             at<Cue>(self, Offset + i * sizeof(Cue)).release(bank);
@@ -61,7 +61,7 @@ using Panel = SoundSlots<0x117d, 15>;
 using Pattern = SoundSlots<0x1c9, 15>;
 using Tile = SoundSlots<0x7a9, 2>;
 
-static P manager() { return *game<P *>(0x53e83c); }
+static P manager() { return gameAbi::slot(gameSlot::windows); }
 static P cursor() { return at<P>(manager(), 0xd4); }
 static void beginClose(P self, unsigned table)
 {
@@ -71,16 +71,16 @@ static void beginClose(P self, unsigned table)
 static void dispose(P object, unsigned method = 0x20)
 {
     if (!object) return;
-    using Destroy = P(__thiscall *)(P, int);
+    using Destroy = gameAbi::Method<P, int>;
     at<Destroy>(at<P>(object, 0), method)(object, 1);
 }
 static void freeFont(P font)
 {
-    if (font) views::invoke(0x4da4b2, *game<P *>(0x53e844), font);
+    if (font) views::invoke(0x4da4b2, gameAbi::slot(gameSlot::resources), font);
 }
 static void closeCaptured(P self)
 {
-    views::invoke<P>(0x4c7e0d, manager(), P{}, 0);
+    views::invoke<P>(gameEntry::setFocusCapture, manager(), P{}, 0);
     views::invoke(0x4c21e5, self);
 }
 }
@@ -106,7 +106,7 @@ extern "C" void __fastcall FinishScenePanel(P self, void *)
     dispose(at<P>(self, 0x10c8), 0x9c);
     if (at<int>(self, 0x544))
     {
-        views::invoke(0x4d39c1, cursor());
+        views::invoke(gameEntry::showGamePointer, cursor());
         views::invoke(0x4d4eee, cursor());
     }
     dispose(at<P>(self, 0x109));
@@ -137,7 +137,7 @@ extern "C" void __fastcall FinishTileScreen(P self, void *)
 {
     using namespace puzzle;
     beginClose(self, 0x52dc48);
-    if (self[0x1fa]) views::invoke(0x4d39c1, cursor());
+    if (self[0x1fa]) views::invoke(gameEntry::showGamePointer, cursor());
     Tile::clear(self, at<int>(self, 0x7c1));
     for (int i = 0; i < 8; ++i)
         dispose(at<P>(self, 0x109 + 4*i));

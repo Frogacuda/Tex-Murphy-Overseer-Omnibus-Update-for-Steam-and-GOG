@@ -13,10 +13,10 @@ extern "C" P __fastcall InitStripButton(P self, void *, P parent, int id, int x,
     at<int>(self, 0x98) = y;
     at<int>(self, 0x9c) = frames;
     at<P>(self, 0x90) = at<P>(self, 0xa1) = nullptr;
-    P strip = game<P(__cdecl *)(P, P)>(0x4848e0)(nullptr, name);
+    P strip = game<P(__cdecl *)(P, P)>(gameEntry::loadPanelArt)(nullptr, name);
     at<P>(self, 0x8c) = strip;
     if (!strip || frames <= 0) return self;
-    invoke(0x4bf9c9, self, at<int>(self, 0x14) + at<int>(strip, 8) - 1,
+    invoke(gameEntry::windowSize, self, at<int>(self, 0x14) + at<int>(strip, 8) - 1,
            at<int>(self, 0x18) + at<int>(strip, 12) / frames - 1, 1);
     at<int>(self, 0x88) = 0;
     if (pairs)
@@ -31,7 +31,7 @@ namespace stripButtons
 {
 static void draw(P self, unsigned char state, P canvas, int x, int y, bool onScreen)
 {
-    game<void(__cdecl *)(P)>(0x484d02)(canvas);
+    game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(canvas);
     auto bounds = at<raster::Region>(self, 0x14);
     raster::Region area{0, 0, std::abs(bounds.right - bounds.left), std::abs(bounds.bottom - bounds.top)};
     P image = at<P>(self, 0x8c);

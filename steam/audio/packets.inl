@@ -2,29 +2,31 @@
 // The refill worker can enter recursively using the same playback lock.
 static int readAudio(Record handle, Record out, unsigned amount)
 {
-    using Read = int(__thiscall *)(Record, Record, Record, int);
-    auto manager = *client<Record *>(0x53e838);
-    return client<Read>(0x49f269)(manager, handle, out, int(amount));
+    using Read = gameAbi::Method<int, Record, Record, int>;
+    auto manager = *game<Record *>(gameSlot::packReader);
+    return game<Read>(gameEntry::readStream)(manager, handle, out, int(amount));
 }
 static void queuePacket(Record cue, int slot, bool streaming)
 {
-    if (unsigned(slot) >= 2) return;
+    if (unsigned(slot) >= packetsPerCue) return;
     PlaybackLock guard(true);
-    auto &cursor = field<unsigned>(cue, 0x38);
-    unsigned length = field<unsigned>(cue, 0x34);
-    auto *channel = static_cast<Channel *>(field<Emitter *>(cue, 0x40c8));
+    auto &voice = *reinterpret_cast<cues::Slot*>(cue);
+    auto &cursor = voice.cursor;
+    unsigned length = voice.length;
+    auto *channel = static_cast<Channel *>(static_cast<Emitter *>(voice.active));
     if (!channel) return;
-    auto &clip = field<Clip>(cue, 0x54 + slot * 0x2028);
+    auto &clip = packetClip(voice, slot);
     const unsigned char *input = nullptr;
     unsigned available = cursor < length ? length - cursor : 0;
     if (streaming)
     {
-        auto *window = cue + 0x40e0;
-        auto &fetched = field<unsigned>(cue, 0x60e4);
+        auto &stream = *reinterpret_cast<SpeechCue*>(cue);
+        auto *window = stream.window;
+        auto &fetched = stream.fetched;
         auto read = [&](Record out, unsigned amount) {
-            return readAudio(field<Record>(cue, 0x40dc), out, amount) == int(amount);
+            return readAudio(stream.file, out, amount) == int(amount);
         };
-        if (sqsh::refill(window, field<unsigned>(cue, 0x60e0), fetched, length, read) && fetched >= cursor)
+        if (sqsh::refill(window, stream.consumed, fetched, length, read) && fetched >= cursor)
         {
             input = window;
             available = fetched - cursor;
@@ -33,8 +35,8 @@ static void queuePacket(Record cue, int slot, bool streaming)
     }
     else
     {
-        field<unsigned>(cue, 0x3c) = cursor;
-        if (auto base = field<Record>(cue, 0x2c)) input = base + cursor;
+        voice.previous = cursor;
+        if (auto base = voice.payload) input = base + cursor;
     }
 
     unsigned consumed;
@@ -43,14 +45,14 @@ static void queuePacket(Record cue, int slot, bool streaming)
     if (consumed)
     {
         cursor += consumed;
-        if (streaming) field<unsigned>(cue, 0x60e0) = consumed;
+        if (streaming) reinterpret_cast<SpeechCue*>(cue)->consumed = consumed;
     }
     else
     {
         // Complete the empty slot so a short read cannot strand the worker.
         trace("Invalid SQSH packet at %u of %u", cursor, length);
         // A malformed loop must also stop requesting fresh packets.
-        field<unsigned>(cue, 0x34) = cursor = 0;
+        voice.length = cursor = 0;
     }
     Clip submitted = clip;
     submitted.pcm = samples;

@@ -96,7 +96,7 @@ bool controlKey(UINT msg, WPARAM key, LPARAM flags, Display &d)
         if (!repeat && GetCursorPos(&p) && ScreenToClient(d.window,&p))
         {
             p=d.logical(p);
-            RoomRightDown(*game<P *>(0x53e848),nullptr,p.x,p.y);
+            RoomRightDown(gameAbi::slot(gameSlot::rootView),nullptr,p.x,p.y);
         }
         return true;
     }
@@ -130,7 +130,7 @@ void look(P scene, unsigned ms, LONG dx, LONG dy)
 }
 void tick(P scene, unsigned ms, Display &d)
 {
-    P root=*game<P *>(0x53e848);
+    P root=gameAbi::slot(gameSlot::rootView);
     if (!root || !motionEnabled() || !d.roomInput() || GetForegroundWindow()!=d.window)
     {
         motion.pending=false; motion.clearLook();
@@ -155,7 +155,7 @@ try
 {
     auto &layout=controls::current();
     if (layout.modern) memcpy(keys,layout.keys.data(),layout.keys.size());
-    else game<void(__thiscall *)(P,P)>(0x446526)(profile,keys);
+    else game<gameAbi::Method<void,P>>(0x446526)(profile,keys);
     return 0;
 }
 OV_FAILURE(0)
@@ -179,11 +179,11 @@ try
     auto &m=controls::motion;
     if (controls::current().modern && at<int>(root,0x98))
     {
-        game<void(__thiscall *)(P,int,int)>(0x41df88)(root,x,y);
+        game<gameAbi::Method<void,int,int>>(0x41df88)(root,x,y);
         m.looking=false; m.clearLook();
         return 0;
     }
-    game<void(__thiscall *)(P,int,int)>(0x41ddbe)(root,x,y);
+    game<gameAbi::Method<void,int,int>>(0x41ddbe)(root,x,y);
     m.looking=controls::current().modern && at<int>(root,0x98);
     m.clearLook();
     return 0;
@@ -193,7 +193,7 @@ METHOD RoomRightUp(P root, void *, int x, int y)
 try
 {
     if (!controls::current().modern)
-        game<void(__thiscall *)(P,int,int)>(0x41df88)(root,x,y);
+        game<gameAbi::Method<void,int,int>>(0x41df88)(root,x,y);
     return 0;
 }
 OV_FAILURE(0)
@@ -201,7 +201,7 @@ METHOD RoomPointer(P root, void *, int x, int y)
 try
 {
     if (!controls::current().modern || !at<int>(root,0x98))
-        game<void(__thiscall *)(P,int,int)>(0x41e084)(root,x,y);
+        game<gameAbi::Method<void,int,int>>(0x41e084)(root,x,y);
     return 0;
 }
 OV_FAILURE(0)

@@ -28,7 +28,7 @@ void enableTransparency(P canvas)
 {
     auto &flags = at<unsigned short>(canvas, 0x5e);
     flags |= 8;
-    invoke(0x4a3d76, canvas, (flags >> 4) & 15, -1);
+    invoke(gameEntry::selectCanvasRaster, canvas, (flags >> 4) & 15, -1);
 }
 
 }
@@ -54,11 +54,11 @@ extern "C" void __fastcall PaintListRow(P self, void *, P canvas, int index, int
         dispatch(at<P>(self, 0x30), 0x80, &draw);
         return;
     }
-    invoke(0x4a3d76, canvas, 0, -1);
+    invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
     at<int>(canvas, 0x58) = 1;
     if (style & 8) pen(self, canvas, 0x6e);
     pen(self, canvas, selected ? 0x71 : 0x50);
-    invoke(0x4a4cfa, canvas, row);
+    invoke(gameEntry::drawCanvasRectangle, canvas, row);
     enableTransparency(canvas);
     at<int>(canvas, 0x4c) = row.left + 1;
     at<int>(canvas, 0x50) = row.top + 1;
@@ -68,7 +68,7 @@ extern "C" void __fastcall PaintListRow(P self, void *, P canvas, int index, int
     char *label = reinterpret_cast<char *>(item + 8);
     char *tab = strchr(label, 9);
     if (tab) *tab = 0;
-    invoke(0x4a75eb, canvas, label, 0);
+    invoke(gameEntry::drawText, canvas, label, 0);
     if (tab) *tab = 9;
 }
 
@@ -76,7 +76,7 @@ extern "C" void __fastcall UpdateListRows(P self, void *, int oldSelection, int 
 {
     using namespace listControl;
     using namespace controlPaint;
-    if (!invoke<int>(0x4c0f18, self)) return;
+    if (!invoke<int>(gameEntry::isVisible, self)) return;
     controlPaint::Paint paint(self);
     P canvas = paint.canvas;
     Region area = interior(self, canvas);
@@ -98,7 +98,7 @@ extern "C" void __fastcall UpdateListRows(P self, void *, int oldSelection, int 
         area.top += s.visible * dy;
         if (forward && area.top <= area.bottom) {
             pen(self, canvas, 0x50);
-            invoke(0x4a4cfa, canvas, area);
+            invoke(gameEntry::drawCanvasRectangle, canvas, area);
         }
     }
     if (changed) PaintListRow(self, nullptr, canvas, s.selection, -1);
@@ -108,7 +108,7 @@ extern "C" void __fastcall PaintListControl(P self, void *)
 {
     using namespace listControl;
     using namespace controlPaint;
-    if (!invoke<int>(0x4c0f18,self)) return;
+    if (!invoke<int>(gameEntry::isVisible,self)) return;
     auto &s = state(self);
     Region box = at<Region>(self,0x14);
     if (!s.hideScrollBar) {
@@ -117,7 +117,7 @@ extern "C" void __fastcall PaintListControl(P self, void *)
     }
     controlPaint::Paint paint(self);
     P canvas = paint.canvas;
-    invoke(at<P>(puzzle::manager(),8)==self ? 0x4bfecb : 0x4bfcfe,self,canvas,box);
+    invoke(at<P>(puzzle::manager(),8)==self ? gameEntry::raiseBorder : gameEntry::lowerBorder,self,canvas,box);
     Region rest = interior(self,canvas);
     enableTransparency(canvas);
     at<int>(canvas,0x58) = 1;
@@ -127,7 +127,7 @@ extern "C" void __fastcall PaintListControl(P self, void *)
     }
     if (rest.top<rest.bottom) {
         pen(self,canvas,0x50);
-        invoke(0x4a4cfa,canvas,rest);
+        invoke(gameEntry::drawCanvasRectangle,canvas,rest);
     }
 }
 
@@ -152,7 +152,7 @@ extern "C" void __fastcall AppendWrappedRows(P self, void *, const char *text, u
             unsigned n = ch=='\t' ? 5 : 1;
             if (used+n>255) break;
             memset(row+used,ch=='\t'?' ':ch,n);
-            if (invoke<int>(0x4b41fc,font,row)>width && used) {
+            if (invoke<int>(gameEntry::smoothTextWidth,font,row)>width && used) {
                 if (ch==' ') {
                     while (*text==' ') ++text;
                 } else if (resume) {
@@ -169,6 +169,6 @@ extern "C" void __fastcall AppendWrappedRows(P self, void *, const char *text, u
             }
         }
         row[used] = 0;
-        invoke(0x4e4a26,list,row,value);
+        invoke(gameEntry::addListRow,list,row,value);
     }
 }

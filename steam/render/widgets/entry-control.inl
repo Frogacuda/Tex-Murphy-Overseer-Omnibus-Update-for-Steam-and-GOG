@@ -13,21 +13,21 @@ extern "C" void __fastcall PaintEntryField(P self, void *)
 {
     auto& field = state(self);
     P canvas = field.canvas;
-    P manager = *game<P *>(0x53e83c);
+    P manager = gameAbi::slot(gameSlot::windows);
     Region& clip = at<Region>(canvas, 0x20);
     Region box = clip;
     bool disabled = (self[0x2c] & 8) != 0;
     at<int>(canvas, 0x58) = 1;
     controlPaint::pen(self, canvas, disabled ? 0x6e : 0x50);
-    invoke(0x4a4cfa, canvas, box);
-    invoke(at<P>(manager, 8) == self ? 0x4bfecb : 0x4bfcfe, self, canvas, box);
+    invoke(gameEntry::drawCanvasRectangle, canvas, box);
+    invoke(at<P>(manager, 8) == self ? gameEntry::raiseBorder : gameEntry::lowerBorder, self, canvas, box);
     Region inner{box.left+1, box.top+1, box.right-1, box.bottom-1};
     clip = intersectInclusive(inner, at<Region>(canvas, 0x30));
     if (field.anchor != field.caret) {
         int start = width(self, std::min(field.anchor, field.caret)) - field.scroll + 3;
         int end = width(self, std::max(field.anchor, field.caret)) - field.scroll + 3;
         controlPaint::pen(self, canvas, 0x71);
-        invoke(0x4a4cfa, canvas, start, inner.top+1, end, inner.bottom-1);
+        invoke(gameEntry::drawCanvasRectangle, canvas, start, inner.top+1, end, inner.bottom-1);
     }
     controlPaint::position(canvas, 4 - field.scroll, 2);
     P font = at<P>(at<P>(manager, 0x1c), 0x68);
@@ -49,7 +49,7 @@ extern "C" P __fastcall CreateEntryField(P self, void *, int x, int y, int w, in
     field = {};
     field.capacity = 256;
     Region box = at<Region>(self, 0x14);
-    P screen = at<P>(*game<P *>(0x53e83c), 0x1c);
+    P screen = at<P>(gameAbi::slot(gameSlot::windows), 0x1c);
     field.canvas = dispatch<P>(screen, 0x1c, std::abs(box.right-box.left)+1, std::abs(box.bottom-box.top)+1);
     P text = views::allocate(field.capacity + 1);
     *text = 0;
@@ -62,16 +62,16 @@ extern "C" void __fastcall DrawEntryCaret(P self, void *)
 {
     auto& field = state(self);
     if (field.anchor != field.caret) return;
-    P manager = *game<P *>(0x53e83c);
-    P canvas = invoke<P>(0x4c76b4, manager, self);
+    P manager = gameAbi::slot(gameSlot::windows);
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, self);
     at<unsigned>(canvas, 0x90) = *game<unsigned *>(0x594058);
     Region box = at<Region>(self, 0x14);
     int x = box.left + width(self, field.anchor) - field.scroll + 4;
     for (int i = 0; i < 2; ++i) {
         controlPaint::position(canvas, x-i, box.top+2);
-        invoke(0x4aebe7, canvas, x-i, box.bottom-2);
+        invoke(gameEntry::canvasLineTo, canvas, x-i, box.bottom-2);
     }
-    invoke(0x4c7a2b, manager);
+    invoke(gameEntry::finishWindowPaint, manager);
     field.visible = 1;
 }
 

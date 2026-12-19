@@ -3,9 +3,9 @@ extern "C" void __cdecl ShowConfiguration()
     alignas(4) unsigned char owner[0x78]{};
     InitConfigurationMenu(owner, nullptr, 1);
     if (!owner[0x74]) {
-        P screen = at<P>(*game<P *>(0x53e83c), 0x1c);
+        P screen = at<P>(gameAbi::slot(gameSlot::windows), 0x1c);
         game<void(__cdecl *)(P, P)>(0x4ad590)(
-            at<P>(*game<P *>(0x564f14), 0x1a9e), at<P>(screen, 0x44));
+            at<P>(gameAbi::slot(gameSlot::video), 0x1a9e), at<P>(screen, 0x44));
         MenuSession(owner);
     }
     views::invoke(0x443fa0, owner);
@@ -29,15 +29,15 @@ extern "C" int __fastcall ShowItemDetails(P dialog, void *, int item, int a, int
 extern "C" void __fastcall PanelFunctionKey(P panel, void *, int key)
 {
     if (key == VK_F1) views::dispatch(panel, 0x14);
-    else if (key == VK_F4) game<void(__cdecl *)()>(0x40d810)();
+    else if (key == VK_F4) game<void(__cdecl *)()>(gameEntry::showHintPrompt)();
     else views::invoke(0x4bf3d2, panel, key);
 }
 
 extern "C" void __fastcall CheckTravelUnlock(P, void *)
 {
     if (*game<P>(0x567c89) && *game<P>(0x567c87) && !(*game<P>(0x5686e6) & 2)) {
-        views::invoke(0x44692f, game<P>(0x567630), 59, 1);
-        views::invoke(0x4275e2, *game<P *>(0x53b118), 0, -1);
+        views::invoke(0x44692f, game<P>(gameSlot::profile), 59, 1);
+        views::invoke(gameEntry::refreshTravelView, *game<P *>(0x53b118), 0, -1);
     }
 }
 
@@ -55,8 +55,8 @@ extern "C" unsigned *__fastcall SetSurfaceColor(P surface, void *, unsigned *res
 extern "C" void __fastcall LoadPanelRange(P panel, void *, P path, const char *format,
                                          int count, int first)
 {
-    P reader = *game<P *>(0x53e838);
-    char *archive = views::invoke<char *>(0x49eacb, reader, path, 0);
+    P reader = gameAbi::slot(gameSlot::packReader);
+    char *archive = views::invoke<char *>(gameEntry::openGameArchive, reader, path, 0);
     if (!archive) return;
     for (int i = 0; i < count; ++i) {
         char name[64];
@@ -64,7 +64,7 @@ extern "C" void __fastcall LoadPanelRange(P panel, void *, P path, const char *f
         if (length >= 0 && length < int(sizeof name))
             LoadPanelCue(panel, nullptr, archive, name, first + i);
     }
-    views::invoke(0x49ef6d, reader, archive);
+    views::invoke(gameEntry::closeStream, reader, archive);
 }
 
 static P configurationPage(P owner, unsigned tab)
@@ -80,7 +80,7 @@ static P configurationPage(P owner, unsigned tab)
     case 2: return InitBindingDialog(storage, nullptr, owner, canvas);
     case 3: return InitProfileMenu(storage, nullptr, reinterpret_cast<int>(owner), canvas);
     default:
-        int id = at<int>(*game<P *>(0x53e850), 0x1cc) ? 0x3ff : 0x41f;
+        int id = at<int>(gameAbi::slot(gameSlot::settings), 0x1cc) ? 0x3ff : 0x41f;
         return InitImageMenu(storage, nullptr, reinterpret_cast<int>(owner), canvas, id);
     }
 }
@@ -106,22 +106,22 @@ extern "C" int __cdecl ShowHintPrompt()
     alignas(4) unsigned char dialog[0x3bc]{};
     invoke(0x40da3f, dialog);
     *game<int *>(0x569636) = 1;
-    if (P movie = *game<P *>(0x53e9dc)) invoke(0x49736e, movie, 0);
+    if (P movie = gameAbi::slot(gameSlot::movies)) invoke(gameEntry::closeMovie, movie, 0);
     auto prompt = [](int id, int buttons) {
         char title[80]{}, text[400]{};
-        P resources = *game<P *>(0x53e844);
-        views::invoke(0x4d986a, resources, 84, title, 80);
-        views::invoke(0x4d986a, resources, id, text, 400);
+        P resources = gameAbi::slot(gameSlot::resources);
+        views::invoke(gameEntry::getString, resources, 84, title, 80);
+        views::invoke(gameEntry::getString, resources, id, text, 400);
         return WindowMessageDialog(at<P>(puzzle::manager(), 4), nullptr, text, title, buttons);
     };
     int result = 0;
-    int &enabled = at<int>(*game<P *>(0x53e850), 0x16d);
+    int &enabled = at<int>(gameAbi::slot(gameSlot::settings), 0x16d);
     bool cancelled = false;
     if (*game<P>(0x567691) == 1) {
         cancelled = prompt(86, 4) != IDYES;
         if (!cancelled) {
             *game<P>(0x567691) = *game<P>(0x5677f8) = 0;
-            invoke(0x491c7f, game<P>(0x567630));
+            invoke(0x491c7f, game<P>(gameSlot::profile));
             enabled = 1;
         }
     }
@@ -140,7 +140,7 @@ namespace drivePage
 {
 static P control(P page, int id)
 {
-    return views::invoke<P>(0x4c4845, page, id);
+    return views::invoke<P>(gameEntry::dialogItem, page, id);
 }
 
 static void setLabel(P field, char letter)
@@ -181,7 +181,7 @@ extern "C" void __fastcall DrivePageCommand(P page, void *, P sender, int)
             }
         }
         MenuFinish(at<P>(page, 0x109), nullptr, id == IDCANCEL);
-        views::invoke(0x4c2390, page, 0);
+        views::invoke(gameEntry::endDialog, page, 0);
         return;
     }
     if (id == 9) {
@@ -210,14 +210,14 @@ static void applyRoomAudio(P owner, P settings, int oldMode)
         ShutdownScore();
         InitializeScore();
     }
-    P &mixer = *game<P *>(0x53e9d0);
+    P &mixer = gameAbi::slot(gameSlot::mixer);
     int mode = *game<int *>(0x53e9fc);
     if (oldMode != mode) {
         P storage = views::allocate(0x104);
         if (storage) {
             if (mixer) {
                 invoke(0x4f1bee, mixer);
-                game<void(__cdecl *)(P)>(0x424b8a)(mixer);
+                game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(mixer);
             }
             mixer = invoke<P>(0x4f15c0, storage, mode);
         }
@@ -243,18 +243,18 @@ static void applyGameSettings(P owner, int cancel)
     }
     if (cancel) return;
     int oldMode = *game<int *>(0x53e9fc);
-    P player = game<P>(0x567630);
+    P player = game<P>(gameSlot::profile);
     unsigned char keys[20];
     invoke(0x446526, player, keys);
     if (memcmp(keys, owner + 0x4c, sizeof keys)) {
         invoke(0x446e92, player, owner + 0x4c);
         invoke(0x491c7f, player);
     }
-    P view = *game<P *>(0x53e9cc);
+    P view = gameAbi::slot(gameSlot::scene);
     int x, y, width, height;
     ViewSize(settings, nullptr, &x, &y, &width, &height);
     invoke(0x4f6de2, view, x, y, height, width);
-    invoke(0x46a67a, settings);
+    invoke(gameEntry::saveGameOptions, settings);
     viewMotion::SetWalkPreset(view, nullptr, at<int>(settings, 0x175));
     *game<int *>(0x53e9f4) = at<int>(settings, 0x17d);
     *game<int *>(0x53e9e4) = at<int>(settings, 0x189);
@@ -274,10 +274,10 @@ static void applyGameSettings(P owner, int cancel)
         if (at<P>(view, 0x11c)) {
             invoke(0x4f5804, view);
             if (invoke<int>(0x4f585a, view)) {
-                invoke(0x491a41, player);
-                P strings = *game<P *>(0x53e844);
-                char *title = invoke<char *>(0x4d98e8, strings, 16015);
-                char *text = invoke<char *>(0x4d98e8, strings, 16016);
+                invoke(gameEntry::storeResumeSlot, player);
+                P strings = gameAbi::slot(gameSlot::resources);
+                char *title = invoke<char *>(gameEntry::lookupGameString, strings, 16015);
+                char *text = invoke<char *>(gameEntry::lookupGameString, strings, 16016);
                 WindowMessageDialog(at<P>(puzzle::manager(), 4), nullptr, text, title, 2);
                 game<void(__cdecl *)()>(0x461ca7)();
                 ExitProcess(UINT(-1));
@@ -294,5 +294,5 @@ static void showAdvancedPage(P dialog)
     P advanced = panelSetup::ConfigIconSetup(storage, nullptr, at<int>(dialog, 0x109), at<P>(dialog, 0x101));
     FilmMenuModal(advanced);
     views::dispatch(advanced, 0x9c, 1);
-    views::invoke(0x4c2390, dialog, 0);
+    views::invoke(gameEntry::endDialog, dialog, 0);
 }

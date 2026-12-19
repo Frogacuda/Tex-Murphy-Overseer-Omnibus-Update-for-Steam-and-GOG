@@ -16,7 +16,7 @@ static void refresh(P dialog)
 static void finish(P dialog, bool cancel)
 {
     MenuFinish(at<P>(dialog, 0x101), nullptr, cancel);
-    views::invoke(0x4c2390, dialog, 0);
+    views::invoke(gameEntry::endDialog, dialog, 0);
 }
 }
 
@@ -43,7 +43,7 @@ extern "C" void __fastcall ChangeBinding(P self, void *, int key)
 extern "C" void __fastcall ResetBindings(P self, void *)
 {
     P keys = bindings::keys(self);
-    views::invoke(0x446222, game<P>(0x567630), keys);
+    views::invoke(0x446222, game<P>(gameSlot::profile), keys);
     for (int i = 0; i < at<int>(self, 0x1f3); ++i) {
         P entry = bindings::row(self, i);
         if (keys[i] == at<int>(entry, 4)) continue;
@@ -65,7 +65,7 @@ extern "C" void __fastcall BindingCommand(P self, void *, P sender, int)
     case 2048: ResetBindings(self, nullptr); break;
     }
     if (views::dispatch<int>(sender, 0x98) == 4) {
-        if (sender[0x90]) views::invoke(0x4c0727, sender);
+        if (sender[0x90]) views::invoke(gameEntry::dropCapture, sender);
         views::dispatch(self, 0xac);
     }
 }

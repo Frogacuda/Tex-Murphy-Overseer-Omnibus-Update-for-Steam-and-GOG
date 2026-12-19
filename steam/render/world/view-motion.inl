@@ -12,7 +12,7 @@ extern "C" void __fastcall SetStandingHeight(P view, void *, short height)
 
 extern "C" int __fastcall CheckViewDisplay(P view, void *)
 {
-    int status = views::invoke<int>(0x4e7988, *game<P *>(0x564f14));
+    int status = views::invoke<int>(0x4e7988, gameAbi::slot(gameSlot::video));
     if (status) return status;
     if (views::dispatch<int>(at<P>(view, 0x114), 0x3c))
         views::invoke(0x4f585a, view);
@@ -128,7 +128,7 @@ extern "C" HRESULT __fastcall ApplyRoomPosition(P view, void *, P record)
         if (P floors = at<P>(scene,0xb4))
             at<P>(scene,0xb8) = invoke<P>(0x510fc1,floors,at<float>(view,0x940));
     }
-    P camera = at<P>(view,0x118), mixer = *game<P *>(0x53e9d0);
+    P camera = at<P>(view,0x118), mixer = gameAbi::slot(gameSlot::mixer);
     float position[] = {at<float>(view,0x928),at<float>(view,0x92c),at<float>(view,0x930)};
     float forward[] = {0,0,1}, up[] = {0,1,0};
     invoke(0x50d4ae,camera,position[0],position[1],position[2]);

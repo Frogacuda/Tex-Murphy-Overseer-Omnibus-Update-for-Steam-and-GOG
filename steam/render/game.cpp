@@ -1,5 +1,9 @@
 #include "settings/profile-value.h"
-// Steam build 478885. Adapter for the game's DDVideo and rasterizer methods.
+// Host entry points share the display lifetime. Keep these includes in
+// dependency order. The fixed-layout game methods have their own translation unit.
+#include "../game-abi.h"
+#include "../game-addresses.h"
+#include "canvas/canvas-record.h"
 #include "gpu.h"
 #include "images/gif-image.h"
 #include "images/jpeg-color.h"
@@ -24,15 +28,10 @@ using namespace native;
 static_assert(sizeof(void *) == 4);
 namespace
 {
-using P = unsigned char *;
-template <class T> T &at(void *p, unsigned offset)
-{
-    return *reinterpret_cast<T *>(static_cast<P>(p) + offset);
-}
-template <class T> T game(unsigned address)
-{
-    return reinterpret_cast<T>(reinterpret_cast<P>(GetModuleHandleW(nullptr)) + address - 0x400000);
-}
+using P = gameAbi::Record;
+using gameAbi::at;
+using gameAbi::game;
+
 void report(const char *fmt, ...)
 {
     char file[MAX_PATH];
@@ -63,12 +62,10 @@ constexpr Pixel transparent = 0x00111012;
 } // namespace
 
 #define METHOD extern "C" int __fastcall
-
 #include "session/scene-save.inl"
 #include "media/installed-media.inl"
 #include "settings/profile-paths.inl"
 #include "settings/profile-io.inl"
-
 #include "settings/preferences.inl"
 #include "input/controls.inl"
 #include "input/gameplay-pump.inl"
@@ -92,215 +89,111 @@ OV_FAILURE_VOID
 #include "puzzles/instruction-clock.inl"
 #include "puzzles/brain-motion.inl"
 #include "scripts/scene_clock.inl"
-
 #include "../ui/launch-dialog.inl"
-
 #include "../ui/surface-init.inl"
-
 #include "../ui/finish-views.inl"
-
 #include "images/gif-loader.inl"
-
 #include "images/jpeg-loader.inl"
-
 #include "world/pose.inl"
-
 #include "scripts/view-actions.inl"
-
 #include "world/view-construction.inl"
-
 #include "puzzles/puzzle-resources.inl"
-
 #include "session/session-actions.inl"
-
 #include "world/mesh-edges.inl"
-
 #include "session/game-heap.inl"
-
 #include "dialogs/dialog-actions.inl"
-
 #include "puzzles/puzzle-playback.inl"
-
 #include "panels/room-panels.inl"
-
 #include "scripts/script-panels.inl"
-
 #include "dialogs/selection-dialogs.inl"
-
 #include "puzzles/puzzle-construction.inl"
-
 #include "puzzles/board-labels.inl"
-
 #include "puzzles/circuit-panel.inl"
-
 #include "world/scene-maps.inl"
 #include "resources/archive-reader.inl"
-
 #include "canvas/canvas-raster.inl"
-
 #include "canvas/canvas-storage.inl"
-
 #include "widgets/bitmap-labels.inl"
-
 #include "canvas/canvas-lines.inl"
-
 #include "canvas/canvas-copy.inl"
 #include "widgets/control-paint.inl"
-
 #include "widgets/control-events.inl"
-
 #include "widgets/button-input.inl"
-
 #include "session/saved-profiles.inl"
-
 #include "session/load-profile.inl"
-
 #include "session/save-list.inl"
-
 #include "puzzles/magnetic-key.inl"
-
 #include "session/delete-save.inl"
-
 #include "images/flic-frames.inl"
-
 #include "images/flic-storage.inl"
-
 #include "canvas/canvas-overlay.inl"
-
 #include "panels/action-icons.inl"
-
 #include "panels/action-grid.inl"
-
 #include "widgets/strip-buttons.inl"
-
 #include "scripts/scene-progress.inl"
-
 #include "session/new-player.inl"
-
 #include "puzzles/puzzle-keypads.inl"
-
 #include "world/view-motion.inl"
 #include "panels/navigation-panel.inl"
-
 #include "media/video-chapters.inl"
-
 #include "conversation/choice-panel.inl"
-
 #include "conversation/choice-notes.inl"
-
 #include "conversation/choice-animation.inl"
-
 #include "settings/binding-events.inl"
-
 #include "settings/binding-layout.inl"
-
 #include "dialogs/dialog-focus.inl"
-
 #include "scripts/sound-dialog.inl"
-
 #include "scripts/score-startup.inl"
-
 #include "scripts/room-score.inl"
-
 #include "input/sequence-input.inl"
-
 #include "puzzles/brain-events.inl"
-
 #include "puzzles/brain-board.inl"
-
 #include "puzzles/pattern-layout.inl"
-
 #include "puzzles/pattern-labels.inl"
-
 #include "panels/panel-commands.inl"
-
 #include "media/panel-movies.inl"
-
 #include "panels/folding-pane.inl"
-
 #include "input/side-hover.inl"
-
 #include "panels/dock-layout.inl"
-
 #include "inventory/clue-display.inl"
-
 #include "panels/slide-open.inl"
-
 #include "panels/dock-paint.inl"
-
 #include "panels/top-panel.inl"
-
 #include "panels/travel-view.inl"
-
 #include "resources/help-resources.inl"
-
 #include "inventory/history-view.inl"
-
 #include "canvas/canvas-clipping.inl"
-
 #include "scripts/script-captions.inl"
-
 #include "media/media-lookups.inl"
-
 #include "puzzles/board-selections.inl"
-
 #include "world/camera-motion.inl"
-
 #include "world/camera-planes.inl"
-
 #include "world/project-and-slide.inl"
-
 #include "input/sweep-motion.inl"
-
 #include "input/height-path.inl"
-
 #include "world/visible-faces.inl"
-
 #include "world/polygon-clipping.inl"
-
 #include "widgets/horizontal-scroll.inl"
-
-
 #include "widgets/scroll-paint.inl"
-
 #include "dialogs/message-dialog.inl"
-
 #include "widgets/list-control.inl"
-
 #include "widgets/list-rows.inl"
-
 #include "widgets/list-input.inl"
-
 #include "widgets/list-paint.inl"
-
 #include "widgets/vertical-scroll.inl"
-
 #include "widgets/vertical-art.inl"
-
 #include "images/picture-files.inl"
-
 #include "resources/font-cache.inl"
-
 #include "widgets/radio-input.inl"
-
 #include "widgets/checkbox-paint.inl"
-
 #include "canvas/canvas-gradient.inl"
-
 #include "widgets/dropdown.inl"
-
 #include "widgets/label-paint.inl"
-
 #include "input/pointer-view.inl"
-
 #include "input/pointer-hide.inl"
-
 #include "dialogs/dialog-loop.inl"
-
 #include "dialogs/window-service.inl"
-
 #include "widgets/entry-control.inl"
-
 #include "widgets/button-artwork.inl"
 #include "widgets/aa-text.inl"
 #include "dialogs/dialog-panel.inl"
@@ -310,9 +203,7 @@ OV_FAILURE_VOID
 #include "inventory/inventory-pane.inl"
 #include "widgets/button-paint.inl"
 #include "widgets/button-tip.inl"
-
 #include "widgets/button-animation.inl"
-
 #include "panels/panel-artwork.inl"
 #include "inventory/menu-examination.inl"
 #include "puzzles/board-pieces.inl"
@@ -339,7 +230,6 @@ OV_FAILURE_VOID
 #include "widgets/owner-rows.inl"
 #include "puzzles/puzzle-meters.inl"
 #include "dialogs/window-lifecycle.inl"
-
 #include "resources/dialog-resources.inl"
 #include "scripts/scene-playback.inl"
 #include "media/movie-dialog.inl"

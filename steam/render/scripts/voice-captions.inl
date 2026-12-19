@@ -35,7 +35,7 @@ extern "C" int __cdecl ReadMovieText(const char *path, P *out, int *count, unsig
         pos += span;
     }
     if (!valid || !entry[1]) {
-        game<void(__cdecl *)(P)>(0x424b8a)(data);
+        game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(data);
         return 0;
     }
     *out = data;
@@ -49,10 +49,10 @@ using views::dispatch;
 
 extern "C" void __fastcall ClearVoiceCaption(P owner, void *)
 {
-    if (!*game<P *>(0x53e850)) return;
+    if (!gameAbi::slot(gameSlot::settings)) return;
     invoke(0x4c7f95, puzzle::manager(), owner, 0x154);
     VoiceReset(owner, nullptr, nullptr, 0);
-    if (P data = at<P>(owner, 0x11f)) game<void(__cdecl *)(P)>(0x424b8a)(data);
+    if (P data = at<P>(owner, 0x11f)) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(data);
     at<P>(owner, 0x11f) = at<P>(owner, 0x11b) = nullptr;
     at<int>(owner, 0x117) = at<int>(owner, 0x113) = 0;
     at<int>(owner, 0x123) = -1;
@@ -60,7 +60,7 @@ extern "C" void __fastcall ClearVoiceCaption(P owner, void *)
 
 extern "C" void __fastcall StartVoiceCaption(P owner, void *, const char *path, int)
 {
-    if (!at<int>(*game<P *>(0x53e850), 0x169)) return;
+    if (!at<int>(gameAbi::slot(gameSlot::settings), 0x169)) return;
     ClearVoiceCaption(owner, nullptr);
     P &data = at<P>(owner, 0x11f);
     if (!ReadMovieText(path, &data, &at<int>(owner, 0x117), 0)) return;
@@ -83,19 +83,19 @@ static void lines(P owner, P canvas, char *text, bool overlay)
     while (text && *text) {
         char line[512]{};
         int pixels = 0;
-        char *next = game<Wrap>(0x4b7088)(text, width, 3, line, &pixels, font, 1);
+        char *next = game<Wrap>(gameEntry::wrapMovieCaption)(text, width, 3, line, &pixels, font, 1);
         if (!next || next <= text) break;
         at<Pixel>(canvas, 0x90) = *game<Pixel *>(0x594058);
         at<int>(canvas, 0x4c) = x+9;
         at<int>(canvas, 0x50) = y+7;
         if (overlay) VoiceShadow(canvas, nullptr, line, 0);
-        else invoke(0x4a75eb, canvas, line, 0);
+        else invoke(gameEntry::drawText, canvas, line, 0);
         Pixel color{};
-        at<Pixel>(canvas, 0x90) = *invoke<Pixel *>(0x46b253, *game<P *>(0x53e84c), &color, at<int>(owner, 0x10b));
+        at<Pixel>(canvas, 0x90) = *invoke<Pixel *>(0x46b253, gameAbi::slot(gameSlot::chapter), &color, at<int>(owner, 0x10b));
         at<int>(canvas, 0x4c) = x+8;
         at<int>(canvas, 0x50) = y+6;
         if (overlay) VoiceText(canvas, nullptr, line, 0);
-        else invoke(0x4a75eb, canvas, line, 0);
+        else invoke(gameEntry::drawText, canvas, line, 0);
         y += 20;
         text = next;
     }
@@ -104,7 +104,7 @@ static void lines(P owner, P canvas, char *text, bool overlay)
 extern "C" void __fastcall DrawVoiceCaption(P owner, void *, int)
 {
     char *text = dispatch<char *>(owner, 0xcc);
-    if (!text || !*text || !at<int>(*game<P *>(0x53e850), 0x169)) return;
+    if (!text || !*text || !at<int>(gameAbi::slot(gameSlot::settings), 0x169)) return;
     controlPaint::Paint paint(nullptr);
     lines(owner, paint.canvas, text, true);
 }
@@ -112,7 +112,7 @@ extern "C" void __fastcall DrawVoiceCaption(P owner, void *, int)
 extern "C" void __fastcall DrawVoiceToCanvas(P owner, void *, int, P canvas)
 {
     char *text = dispatch<char *>(owner, 0xcc);
-    if (!text || !*text || !at<int>(*game<P *>(0x53e850), 0x169)) return;
+    if (!text || !*text || !at<int>(gameAbi::slot(gameSlot::settings), 0x169)) return;
     P manager = puzzle::manager();
     bool primary = at<P>(manager, 0x1c) == canvas;
     if (primary) invoke(0x4c6110, manager);
@@ -130,7 +130,7 @@ extern "C" void __fastcall AppendTranscript(P owner, void *, char *line, int spe
     invoke(0x4e9768, at<P>(owner, 0x105), line, 0);
     int end = invoke<int>(0x4e54fe, list);
     for (int i = first; i < end; ++i) invoke(0x4e5322, list, i, style);
-    invoke(0x4e48bd, list, end-1);
+    invoke(gameEntry::chooseRow, list, end-1);
     invoke(0x4e5dcd, list);
     dispatch(list, 0xb4);
 }

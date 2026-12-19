@@ -16,7 +16,7 @@ extern "C" void __fastcall RepaintDockPane(P self, void *, int redraw)
     } else {
         controlPaint::Paint paint(self);
         P canvas = paint.canvas;
-        game<void(__cdecl *)(P)>(0x484d02)(canvas);
+        game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(canvas);
         Region open = at<Region>(self, 0xd0);
         Region source = at<Region>(image, 0x20);
         Region dest = at<Region>(self, 0x14);

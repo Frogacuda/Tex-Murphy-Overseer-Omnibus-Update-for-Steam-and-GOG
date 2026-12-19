@@ -281,7 +281,7 @@ extern "C" P __fastcall SceneVariant(P view, void *, int id)
 
 extern "C" void __fastcall FreeSceneStorage(P view, void *)
 {
-    auto release = game<void(__cdecl *)(P)>(0x424b8a);
+    auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
     if (P data = at<P>(view, 0x118)) {
         views::invoke(0x50e38e, data);
         release(data);
@@ -312,7 +312,7 @@ extern "C" void __fastcall CloseSceneStream(P scene, void *, int reset)
     if (file) _lclose(file);
     file = 0;
     P &buffer = at<P>(scene, 0x1c);
-    if (buffer) game<void(__cdecl *)(P)>(0x424b8a)(buffer);
+    if (buffer) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(buffer);
     buffer = nullptr;
     if (!reset) return;
     P item = at<P>(scene, 0xa0);

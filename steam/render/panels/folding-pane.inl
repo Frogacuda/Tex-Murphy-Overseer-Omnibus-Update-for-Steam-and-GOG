@@ -13,10 +13,10 @@ static void releaseBackground(P self, bool restore)
 {
     P &image = at<P>(self, 0x10);
     if (restore && image) {
-        P canvas = views::invoke<P>(0x4c76b4, puzzle::manager(), self);
-        game<void(__cdecl *)(P)>(0x484d02)(canvas);
+        P canvas = views::invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), self);
+        game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(canvas);
         BlitCanvas(canvas, nullptr, at<int>(self, 0xd0), at<int>(self, 0xd4), image);
-        views::invoke(0x4c7a2b, puzzle::manager());
+        views::invoke(gameEntry::finishWindowPaint, puzzle::manager());
     }
     puzzle::dispose(image);
     image = nullptr;
@@ -33,7 +33,7 @@ extern "C" void __fastcall FoldPane(P self, void *, int animate)
     invoke(0x4073f8, self);
     dispatch(self, 0xf0);
     state = panes::Folding;
-    invoke(0x4c85b7, puzzle::manager(), 5);
+    invoke(gameEntry::setCursor, puzzle::manager(), 5);
     if (at<int>(self, 0x94)) {
         if (state != panes::Docked) {
             dispatch(self, 0xe8);
@@ -60,9 +60,9 @@ extern "C" void __fastcall StartPanePreview(P self, void *)
     if (state == panes::Preview) return;
     P manager = puzzle::manager();
     if (*game<P>(0x567735) || at<int>(panelCommands::mainPanel(), 0x108)) {
-        P canvas = invoke<P>(0x4c76b4, manager, P{});
-        at<P>(self, 0x10) = invoke<P>(0x4a7a36, canvas, at<raster::Region>(self, 0xd0));
-        invoke(0x4c7a2b, manager);
+        P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, P{});
+        at<P>(self, 0x10) = invoke<P>(gameEntry::extractCanvasRegion, canvas, at<raster::Region>(self, 0xd0));
+        invoke(gameEntry::finishWindowPaint, manager);
         at<int>(self, 12) = 1;
     }
     if (state == panes::Closed) panes::move(self, 0xb0);
@@ -83,7 +83,7 @@ extern "C" void __fastcall StopPanePreview(P self, void *, int restore)
         if (restore) panes::releaseBackground(self, true);
     }
     at<int>(self, 0xe4) = 0;
-    views::invoke(0x4c80ad, puzzle::manager(), 0xa00, self);
+    views::invoke(gameEntry::killTimer, puzzle::manager(), 0xa00, self);
 }
 
 namespace panes
@@ -93,8 +93,8 @@ static int updateHover(P self, int hit)
     int &hover = at<int>(self, 0x98);
     if (hit && !hover) {
         hover = 1;
-        views::invoke(0x4c85b7, puzzle::manager(), 5);
-        at<int>(*game<P *>(0x53e848), 0xa4) = 0xabcd;
+        views::invoke(gameEntry::setCursor, puzzle::manager(), 5);
+        at<int>(gameAbi::slot(gameSlot::rootView), 0xa4) = 0xabcd;
     }
     hover = hit;
     return hit;

@@ -34,8 +34,8 @@ extern "C" void __fastcall StartBrainPuzzle(P self, void *)
 {
     using views::invoke;
     using raster::Region;
-    invoke(0x441351, self);
-    P button = invoke<P>(0x4c4845, self, 1);
+    invoke(gameEntry::startPatternDialog, self);
+    P button = invoke<P>(gameEntry::dialogItem, self, 1);
     P strip = at<P>(button, 0x8c);
     int height = at<int>(strip, 12);
     int count = std::max(1, at<int>(button, 0xc7));
@@ -53,10 +53,10 @@ extern "C" void __fastcall StartBrainPuzzle(P self, void *)
     sheet(0x151, 0x598, 0x5a0, 10);
     Region backing = at<Region>(self, 0x5a0);
     backing.bottom = 15 * backing.height() - 1;
-    at<P>(self, 0x59c) = invoke<P>(0x4a7a36, canvas, backing);
+    at<P>(self, 0x59c) = invoke<P>(gameEntry::extractCanvasRegion, canvas, backing);
 
     invoke(0x4d4eb4, puzzle::cursor(), Region{x + 15, y + 15, x + 625, y + 465});
-    invoke(0x4d2973, puzzle::cursor(), x + 600, y + 400);
+    invoke(gameEntry::positionGamePointer, puzzle::cursor(), x + 600, y + 400);
     at<int>(self, 0x574) = 600;
     at<int>(self, 0x578) = 400;
     invoke(0x4c801f, puzzle::manager(), self, 1, 52);
@@ -71,11 +71,11 @@ extern "C" void __fastcall StartBrainPuzzle(P self, void *)
     if (!(self[0x249] & 1)) {
         views::dispatch(self, 0xa4);
         int savedX{}, savedY{};
-        invoke(0x4d398f, puzzle::cursor(), &savedX, &savedY);
-        invoke(0x442992, self, 73, 36, 1);
+        invoke(gameEntry::readCursorPosition, puzzle::cursor(), &savedX, &savedY);
+        invoke(gameEntry::speechInstructions, self, 73, 36, 1);
         self[0x24a] = 1;
-        game<void(__cdecl *)(int,int)>(0x41f39e)(100, 0);
-        invoke(0x4d2973, puzzle::cursor(), savedX, savedY);
+        game<void(__cdecl *)(int,int)>(gameEntry::waitPuzzleInput)(100, 0);
+        invoke(gameEntry::positionGamePointer, puzzle::cursor(), savedX, savedY);
     }
     if (P indicator = at<P>(self, 0x1b9)) indicator[0xcc] &= ~8;
 }

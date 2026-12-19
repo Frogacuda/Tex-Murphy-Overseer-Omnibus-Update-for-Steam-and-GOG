@@ -13,23 +13,23 @@ extern "C" P __cdecl CreateDisplayCanvas(P surface, int)
 extern "C" void __cdecl InitializeGameTheme()
 {
     P screen = itemResources::screen();
-    *game<P *>(0x53e860) = invoke<P>(0x4da235, *game<P *>(0x53e844), game<P>(0x53f2f0), game<P>(0x53f2e4));
-    *game<P *>(0x53e864) = invoke<P>(0x4da235, *game<P *>(0x53e844), game<P>(0x53f308), game<P>(0x53f2fc));
+    *game<P *>(0x53e860) = invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources), game<P>(0x53f2f0), game<P>(0x53f2e4));
+    *game<P *>(0x53e864) = invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources), game<P>(0x53f308), game<P>(0x53f2fc));
     at<P>(screen, 0x68) = *game<P *>(0x53e860);
-    invoke(0x4c6ce6, *game<P *>(0x53e83c), *game<P *>(0x53e860));
-    at<P>(*game<P *>(0x53e83c), 0xa0) = *game<P *>(0x53e864);
+    invoke(0x4c6ce6, gameAbi::slot(gameSlot::windows), *game<P *>(0x53e860));
+    at<P>(gameAbi::slot(gameSlot::windows), 0xa0) = *game<P *>(0x53e864);
     alignas(4) unsigned char art[48]{};
     invoke(0x4daa7b, art, game<P>(0x53f314), 0);
-    P source = invoke<P>(0x4dbb56, art, 1, at<int>(screen, 0x10)), tile = nullptr;
+    P source = invoke<P>(gameEntry::tgaCanvas, art, 1, at<int>(screen, 0x10)), tile = nullptr;
     if (source)
     {
         tile = dispatch<P>(screen, 0x1c, at<int>(source, 0x8), at<int>(source, 0xc));
         if (tile)
             StretchCanvasRegion(tile, nullptr, at<Region>(tile, 0x20), source, at<Region>(source, 0x20));
     }
-    invoke(0x4db11d, art);
+    invoke(gameEntry::destroyTga, art);
     if (tile)
-        invoke(0x4c821c, *game<P *>(0x53e83c), tile);
+        invoke(0x4c821c, gameAbi::slot(gameSlot::windows), tile);
     game<void(__cdecl *)(P)>(0x4c1883)(game<P>(0x53edd0));
     constexpr unsigned keys[] = {0x53f334, 0x53f33c, 0x53f348, 0x53f354, 0x53f35c,
                                  0x53f364, 0x53f36c, 0x53f374, 0x53f37c};
@@ -99,9 +99,9 @@ static void filename(char *name, int n)
 extern "C" int __fastcall SelectGameChapter(P s, void *, int id, short *data)
 {
     invoke(0x415149, s);
-    invoke(0x4f2984, *game<P *>(0x53e9d0));
-    P caption = at<P>(*game<P *>(0x53e848), 0xc4);
-    invoke(0x49ac17, caption);
+    invoke(0x4f2984, gameAbi::slot(gameSlot::mixer));
+    P caption = at<P>(gameAbi::slot(gameSlot::rootView), 0xc4);
+    invoke(gameEntry::clearVoiceCaption, caption);
     bool large = at<int>(itemResources::screen(), 12) == 600;
     CaptionMove(caption, nullptr, large ? 75 : 15, large ? 500 : 420, 580, large ? 100 : 80);
     caption[0x127] = 1;
@@ -114,20 +114,20 @@ extern "C" int __fastcall SelectGameChapter(P s, void *, int id, short *data)
         }
     char name[] = "c00.dat";
     filename(name, *data++);
-    if (!invoke<int>(0x41461f, *game<P *>(0x53e85c), game<P>(0x53f95c), name))
+    if (!invoke<int>(0x41461f, gameAbi::slot(gameSlot::script), game<P>(0x53f95c), name))
         return 0;
     for (int offset : {0x34a, 0x66a})
     {
         for (int j = 0; j < 200; ++j)
         {
             short key = *data++;
-            at<short>(*game<P *>(0x53e85c), offset + j * 2) = key;
+            at<short>(gameAbi::slot(gameSlot::script), offset + j * 2) = key;
             if (key == -1)
                 break;
-            at<short>(*game<P *>(0x53e85c), offset + 400 + j * 2) = *data++;
+            at<short>(gameAbi::slot(gameSlot::script), offset + 400 + j * 2) = *data++;
         }
     }
-    invoke(0x4465d1, game<P>(0x567630), id, s + 0x120);
+    invoke(0x4465d1, game<P>(gameSlot::profile), id, s + 0x120);
     return 1;
 }
 
@@ -137,23 +137,23 @@ extern "C" int __fastcall LoadGameChapter(P s, void *, int id, int entry, int)
     filename(name, id);
     if (!invoke<int>(0x46b55c, s, game<P>(0x53f96c), name) || !at<P>(s, 0))
         return 0;
-    invoke(0x49736e, *game<P *>(0x53e9dc), 0);
+    invoke(gameEntry::closeMovie, gameAbi::slot(gameSlot::movies), 0);
     auto panels = [](int enabled) {
         for (int offset : {0xb4, 0xb8, 0xc0, 0xbc, 0xac})
-            at<int>(at<P>(*game<P *>(0x53e848), offset), 12) = enabled;
+            at<int>(at<P>(gameAbi::slot(gameSlot::rootView), offset), 12) = enabled;
     };
     panels(0);
     for (int offset : {0xc0, 0xb8, 0xbc})
-        invoke(0x407451, at<P>(*game<P *>(0x53e848), offset), 0);
+        invoke(0x407451, at<P>(gameAbi::slot(gameSlot::rootView), offset), 0);
     SelectGameChapter(s, nullptr, id, at<short *>(s, 0));
-    invoke(0x4147f1, *game<P *>(0x53e85c), entry, 1);
-    **game<P *>(0x53e85c) = 1;
+    invoke(0x4147f1, gameAbi::slot(gameSlot::script), entry, 1);
+    *gameAbi::slot(gameSlot::script) = 1;
     *game<short *>(0x567739) = short(entry);
     *game<P>(0x567735) = *game<P>(0x569630) = *game<P>(0x569631) = 1;
-    at<BYTE>(*game<P *>(0x53e85c), 0x25) = 0;
-    invoke(0x414943, *game<P *>(0x53e85c), 0);
+    at<BYTE>(gameAbi::slot(gameSlot::script), 0x25) = 0;
+    invoke(0x414943, gameAbi::slot(gameSlot::script), 0);
     if (!entry)
-        invoke(0x41491e, *game<P *>(0x53e85c), 100);
+        invoke(0x41491e, gameAbi::slot(gameSlot::script), 100);
     panels(1);
     return 1;
 }

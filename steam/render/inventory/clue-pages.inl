@@ -4,11 +4,11 @@ using views::dispatch;
 
 extern "C" P __fastcall InitHintBook(P self,void *)
 {
-    invoke(0x4c1fb0,self,1032,0,0);
+    invoke(gameEntry::initGameDialog,self,1032,0,0);
     at<P>(self,0) = game<P>(0x52a5b8);
     at<int>(self,0x225) = 1;
     at<P>(self,0x105) = nullptr;
-    auto load = game<P(__cdecl *)(P,P)>(0x4848e0);
+    auto load = game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt);
     P page = at<P>(self,0x101) = load(game<P>(0x53a654),game<P>(0x53a648));
     if (!page) return self;
     P mark = at<P>(self,0x105) = load(game<P>(0x53a66c),game<P>(0x53a660));
@@ -20,34 +20,34 @@ extern "C" P __fastcall InitHintBook(P self,void *)
     }
     --*game<short *>(0x56773d);
     *game<P>(0x569631) = 1;
-    invoke(0x4c224d,self,page,0,0,8,16,0,0,640,480);
+    invoke(gameEntry::customizeDialog,self,page,0,0,8,16,0,0,640,480);
     at<P>(page,0x68) = at<P>(self,0x109) = *game<P *>(0x53e860);
     return self;
 }
 
 static void enable(P self,int control,bool active)
 {
-    if (P child = invoke<P>(0x4c4845,self,control)) dispatch(child,active ? 0xd0 : 0xd4);
+    if (P child = invoke<P>(gameEntry::dialogItem,self,control)) dispatch(child,active ? 0xd0 : 0xd4);
 }
 
 static void wrap(P self,int clue,int &row,P canvas)
 {
-    char *text = invoke<char *>(0x4d98e8,*game<P *>(0x53e844),13000+clue);
+    char *text = invoke<char *>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),13000+clue);
     using Wrap = char *(__cdecl *)(char *,int,int,char *,int *,P,int);
     int left = at<int>(self,0x14), top = at<int>(self,0x18)+144;
     if (canvas) {
-        game<void(__cdecl *)(P)>(0x484d02)(canvas);
+        game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(canvas);
         BlitCanvas(canvas,nullptr,left+34,top+24*row,at<P>(self,0x105));
     }
     do {
         char line[512]{};
         int pixels = 0;
-        char *next = text ? game<Wrap>(0x4b7088)(text,515,0,line,&pixels,at<P>(self,0x109),1) : nullptr;
+        char *next = text ? game<Wrap>(gameEntry::wrapMovieCaption)(text,515,0,line,&pixels,at<P>(self,0x109),1) : nullptr;
         if (canvas) {
             at<int>(canvas,0x4c) = left+78;
             at<int>(canvas,0x50) = top+24*row;
             actionIcons::rgb(canvas,0,255,0);
-            invoke(0x4a75eb,canvas,line,0);
+            invoke(gameEntry::drawText,canvas,line,0);
         }
         ++row;
         if (!next || next<=text) break;
@@ -69,11 +69,11 @@ extern "C" void __fastcall PaintCluePage(P self,void *,int index)
         int clue = clues[index];
         BYTE flags = game<P>(0x56822b)[clue];
         if (flags&1) {
-            invoke(0x40f0a6,self,row);
+            invoke(gameEntry::clearPanelMark,self,row);
             controlPaint::Paint paint(nullptr);
             wrap(self,clue,row,paint.canvas);
         } else if (flags&2) {
-            invoke(0x40f0a6,self,row);
+            invoke(gameEntry::clearPanelMark,self,row);
             PaintPanelAnswer(self,nullptr,&index,&row);
             at<int>(self,0x219) = at<int>(self,0x211) = 1;
             continue;
@@ -84,7 +84,7 @@ extern "C" void __fastcall PaintCluePage(P self,void *,int index)
                 at<int>(self,0x215) = row;
                 at<int>(self,0x20d) = index;
                 enable(self,2201+row,true);
-            } else invoke(0x40f0a6,self,row);
+            } else invoke(gameEntry::clearPanelMark,self,row);
             wrap(self,clue,row,nullptr);
         }
         ++index;
@@ -98,7 +98,7 @@ extern "C" void __fastcall SelectClueControl(P self,void *,P child,int)
     int id = at<int>(child,0x24);
     int &groups = at<int>(self,0x1d9);
     if (id==1 || id==2) {
-        invoke(0x4c2390,self,0);
+        invoke(gameEntry::endDialog,self,0);
         return;
     }
     if (id==9) dispatch(self,0x14);
@@ -117,7 +117,7 @@ extern "C" void __fastcall SelectClueControl(P self,void *,P child,int)
             DrawClueScore(self,nullptr,1);
             int &row = at<int>(self,0x215);
             enable(self,2201+row,false);
-            invoke(0x40f0a6,self,row);
+            invoke(gameEntry::clearPanelMark,self,row);
             PaintPanelAnswer(self,nullptr,&index,&row);
         }
     } else if (id==2093 && !groups) {

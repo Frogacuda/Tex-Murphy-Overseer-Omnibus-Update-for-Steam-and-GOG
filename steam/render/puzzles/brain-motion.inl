@@ -53,8 +53,8 @@ try
     auto dirs = game<POINT *>(0x53a680);
     auto direction = game<void(__thiscall *)(P, int, int, int *, int *)>(0x4134ea);
     auto enter = game<int(__thiscall *)(P, int, int, int *, char *)>(0x413135);
-    auto record = game<void(__thiscall *)(P, int, int)>(0x4106b0);
-    auto paint = game<void(__thiscall *)(P, int, int, int)>(0x4119f6);
+    auto record = game<gameAbi::Method<void, int, int>>(0x4106b0);
+    auto paint = game<gameAbi::Method<void, int, int, int>>(0x4119f6);
     int startX = *x, startY = *y;
     int blocked = brain::travel(*x, *y, tx, ty,
         [&](int dx, int dy, int *heading, int *side) { direction(dlg, dx, dy, heading, side); },
@@ -69,7 +69,7 @@ try
         [&](int px, int py) { record(dlg, px, py); },
         [&](int px, int py) {
             paint(dlg, px, py, 3);
-            at<void(__thiscall *)(P)>(at<P>(dlg, 0), 0xf4)(dlg);
+            at<gameAbi::Method<void>>(at<P>(dlg, 0), 0xf4)(dlg);
         });
     at<unsigned>(dlg, 0xb74) += blocked;
     if (std::abs(tx - startX) > 50 || std::abs(ty - startY) > 50)

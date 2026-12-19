@@ -24,7 +24,7 @@ extern "C" P __fastcall InitRadio(P self, void *, P label, int x, int y, P paren
     views::invoke(0x4bedc8, self, label, x, y, width, height + 3, parent, id, flags);
     at<P>(self, 0) = game<P>(0x52e6e8);
     at<int>(self, 0x84) = at<int>(self, 0x88) = at<int>(self, 0x8c) = 0;
-    views::invoke(0x4c0ee8, self);
+    views::invoke(gameEntry::setRestore, self);
     at<P>(self, 0x90) = views::invoke<P>(0x4c82a7, puzzle::manager());
     return self;
 }
@@ -32,10 +32,10 @@ extern "C" P __fastcall InitRadio(P self, void *, P label, int x, int y, P paren
 extern "C" void __fastcall ReleaseRadio(P self, void *, int x, int y)
 {
     using views::invoke;
-    if (!at<int>(self, 0x88) || !invoke<int>(0x4c0f18, self) || (self[0x2c] & 8)) return;
+    if (!at<int>(self, 0x88) || !invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 8)) return;
     views::dispatch(self, 0x5c, x, y);
     at<int>(self, 0x88) = 0;
-    invoke(0x4c0727, self);
+    invoke(gameEntry::dropCapture, self);
     if (!at<int>(self, 0x8c)) {
         invoke(0x4d61fe, self);
         return;
@@ -75,7 +75,7 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
 {
     using namespace controlPaint;
     using views::invoke;
-    if (!invoke<int>(0x4c0f18,self)) return;
+    if (!invoke<int>(gameEntry::isVisible,self)) return;
     bool focus=at<P>(puzzle::manager(),8)==self;
     bool disabled=(self[0x2c]&8)!=0;
     Region box=at<Region>(self,0x14);
@@ -136,7 +136,7 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
     auto caption=[&](int offset,int shift) {
         pen(self,canvas,offset);
         position(canvas,box.left+size+pad/4+shift,box.top+2+shift);
-        invoke(0x4a75eb,canvas,text,1);
+        invoke(gameEntry::drawText,canvas,text,1);
     };
     if (invoke<int>(0x4c82c6,puzzle::manager(),1)) caption(0x62,1);
     caption(active?0x7d:disabled?0x6b:0x59,0);

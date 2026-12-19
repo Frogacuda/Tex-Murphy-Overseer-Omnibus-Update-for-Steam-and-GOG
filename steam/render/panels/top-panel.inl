@@ -33,7 +33,7 @@ extern "C" P __fastcall InitTopPanel(P self, void *, P parent)
     at<int>(self, 0xe8) = 0;
     if (last) {
         views::dispatch(last, 0xd4);
-        views::invoke(0x4c1102, last);
+        views::invoke(gameEntry::disableWindow, last);
     }
     return self;
 }

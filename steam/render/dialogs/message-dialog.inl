@@ -16,7 +16,7 @@ extern "C" P __fastcall InitGameDialog(P self, void *, int id, P resources, P pa
     at<int>(self, 0xf9) = 5;
     at<int>(self, 12) = 1;
     at<int>(self, 0x84) = at<int>(self, 0x98) = at<int>(self, 0x90) = 0;
-    at<P>(self, 0x94) = resources ? resources : *game<P *>(0x53e844);
+    at<P>(self, 0x94) = resources ? resources : gameAbi::slot(gameSlot::resources);
     at<int>(self, 0x8c) = id;
     at<int>(self, 0x88) = -1;
     at<int>(self, 0xbc) = 0;
@@ -47,7 +47,7 @@ extern "C" void __fastcall LayoutGameMessage(P self, void *)
     using views::invoke;
     using views::dispatch;
     P manager = puzzle::manager();
-    if (P label = invoke<P>(0x4c4845, self, 0xffff)) {
+    if (P label = invoke<P>(gameEntry::dialogItem, self, 0xffff)) {
         if (P title = at<P>(self, 0x105)) dispatch(self, 0xc8, title, 0);
         if (P text = at<P>(self, 0x101)) dispatch(label, 0xc8, text, 0);
         int required = invoke<int>(0x4ea2b5, label, -1);
@@ -62,7 +62,7 @@ extern "C" void __fastcall LayoutGameMessage(P self, void *)
             dispatch(self, 0xc0, dialog.right, dialog.bottom + extra, 1);
             dispatch(self, 0xbc, dialog.left, dialog.top - extra / 2);
             for (int id : {IDOK, IDYES, IDNO, IDCANCEL}) {
-                if (P button = invoke<P>(0x4c4845, self, id))
+                if (P button = invoke<P>(gameEntry::dialogItem, self, id))
                     dispatch(button, 0xbc, at<int>(button, 0x14), at<int>(button, 0x18) + extra);
             }
         }

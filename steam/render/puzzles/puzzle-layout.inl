@@ -10,7 +10,7 @@ try
     if ((!palette && depth != 32) || at<int>(dst, 16) != 32 ||
         (at<unsigned short>(dst, 0x5e) & 0xf8) != 8 ||
         x < 0 || y < 0 || w > at<int>(dst, 8) - x || h > at<int>(dst, 12) - y)
-        return game<void(__thiscall *)(P, int, int, P)>(0x4a7d7c)(dst, x, y, src);
+        return game<gameAbi::Method<void, int, int, P>>(gameEntry::blitCanvas)(dst, x, y, src);
 
     Pixel key = at<Pixel>(dst, 0xd4);
     for (int j = 0; j < h; ++j)
@@ -40,7 +40,7 @@ try
     if (run == game<Module>(0x41424c))
         return run(first, second);
     auto d = display.get();
-    P manager = *game<P *>(0x53e83c);
+    P manager = gameAbi::slot(gameSlot::windows);
     P canvas = manager ? at<P>(manager, 0x1c) : nullptr;
     if (!d || !canvas || d->puzzle || d->w < 640 || d->h < 480)
         return run(first, second);
@@ -48,7 +48,7 @@ try
     const bool previousClient = d->clipClient;
     const int width = at<int>(canvas, 8), height = at<int>(canvas, 12);
     auto validCanvas = [&] {
-        return *game<P *>(0x53e83c) == manager && at<P>(manager,0x1c) == canvas;
+        return gameAbi::slot(gameSlot::windows) == manager && at<P>(manager,0x1c) == canvas;
     };
     auto restore = [&] {
         if (validCanvas())
@@ -81,11 +81,11 @@ try
         // on the restored canvas so its save-under follows the new layout.
         P cursor = at<P>(manager, 0xd4);
         bool visible = cursor && at<int>(cursor, 0x38) == 0x82 && at<int>(cursor, 0x34) == 1;
-        if (visible) game<void(__thiscall *)(P, int)>(0x4d4373)(cursor, 1);
+        if (visible) game<gameAbi::Method<void, int>>(gameEntry::hidePointerView)(cursor, 1);
         d->retainArtwork([&](unsigned line) { return d->primary.data() + line * d->w; }, 0, 0, true);
         restore();
         scope.pending = false;
-        if (visible) game<void(__fastcall *)(P)>(0x4d39c1)(cursor);
+        if (visible) game<void(__fastcall *)(P)>(gameEntry::showGamePointer)(cursor);
     }
 }
 OV_FAILURE_VOID

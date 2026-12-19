@@ -5,9 +5,9 @@ static void palettePackets(P self, P p, P end, int shift)
     int packets = at<short>(p, 0);
     p += 2;
     P canvas = at<P>(self, 0x9c);
-    int bits = at<int>(canvas, 16);
-    bool rgb = at<int>(canvas, 0xc4) != 0;
-    bool padFirst = at<int>(canvas, 0xc8) != 0;
+    int bits = raster::state(canvas).bits;
+    bool rgb = raster::state(canvas).swapChannels != 0;
+    bool padFirst = raster::state(canvas).padFirst != 0;
     int first = 0;
     Pixel table[256]{};
     for (int packet = 0; packet < packets; ++packet) {
@@ -108,7 +108,7 @@ static void drawRuns(P self, P p, P end, bool zoom, bool delta)
     P canvas = at<P>(self, 0x9c), source = at<P>(self, 0x98), background = at<P>(self, 0xa4);
     int left = at<int>(self, 0x90), top = at<int>(self, 0x94);
     int width = at<unsigned short>(self, 12), height = at<unsigned short>(self, 14);
-    int limit = at<int>(canvas, 8) - left;
+    int limit = raster::state(canvas).width - left;
     constexpr unsigned unit = 65536;
     unsigned dx = zoom ? at<unsigned>(self, 0x3c8) : unit;
     unsigned dy = zoom ? at<unsigned>(self, 0x3cc) : unit;
@@ -119,14 +119,14 @@ static void drawRuns(P self, P p, P end, bool zoom, bool delta)
         lines = at<unsigned short>(p,0);
         p += 2;
     }
-    P saved = at<P>(canvas, 0x98);
+    P saved = raster::state(canvas).source;
     BindCanvasSource(canvas, nullptr, nullptr);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     if (zoom) raster::scale(canvas, dx, dy);
     unsigned vertical = 0;
     int threshold = at<int>(self, 0x3e0);
     int skipped = 0;
-    for (int y = 0; lines && height && y < at<int>(canvas,12)-top; ++y) {
+    for (int y = 0; lines && height && y < raster::state(canvas).height-top; ++y) {
         if (delta && !skipped && end-p >= 2 && (p[1]&0xc0) == 0xc0) {
             skipped = -int(at<short>(p,0));
             p += 2;
@@ -164,10 +164,10 @@ static void drawRuns(P self, P p, P end, bool zoom, bool delta)
                 }
             } else {
                 P input = indices ? source : nullptr;
-                if (at<P>(canvas, 0x98) != input) BindCanvasSource(canvas, nullptr, input);
+                if (raster::state(canvas).source != input) BindCanvasSource(canvas, nullptr, input);
                 if (zoom) {
                     at<unsigned>(canvas, 0xa8) = start;
-                    at<unsigned>(canvas, 0xe4) = start << 16;
+                    raster::state(canvas).phase = start << 16;
                 }
                 SpriteScan(canvas, nullptr, &dst, indices ? reinterpret_cast<Pixel *>(indices) : dst, dst, count);
             }
@@ -177,9 +177,9 @@ static void drawRuns(P self, P p, P end, bool zoom, bool delta)
             if (!literal) {
                 int color = *data;
                 if ((!color && (!delta || background)) || (background && color == 1)) return span(nullptr, n, color);
-                if (at<P>(canvas, 0x98)) BindCanvasSource(canvas, nullptr, nullptr);
-                if (at<int>(canvas, 16) == 8) views::dispatch(canvas, 0x24, color);
-                else at<Pixel>(canvas, 0x90) = at<Pixel *>(source, 0x94)[color];
+                if (raster::state(canvas).source) BindCanvasSource(canvas, nullptr, nullptr);
+                if (raster::state(canvas).bits == 8) views::dispatch(canvas, 0x24, color);
+                else raster::state(canvas).ink = at<Pixel *>(source, 0x94)[color];
                 return span(nullptr, n, -1);
             }
             if (!background || raw) return span(data, n, -1);

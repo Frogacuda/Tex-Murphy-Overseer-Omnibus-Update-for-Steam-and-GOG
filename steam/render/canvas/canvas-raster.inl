@@ -5,16 +5,16 @@ static Pixel *point(P canvas, int x, int y)
 {
     Pixel *pixel{};
     using Address = Pixel **(__thiscall *)(P, Pixel **, int, int);
-    return *at<Address>(at<P>(canvas, 0), 4)(canvas, &pixel, x, y);
+    return *at<Address>(raster::state(canvas).methods, 4)(canvas, &pixel, x, y);
 }
 }
 
 extern "C" Pixel **__fastcall RunCanvasProgram(P canvas, void *, Pixel **out, Pixel *src, Pixel *dst, unsigned count)
 {
-    if (count && (dst || at<int>(canvas,16)==1)) {
+    if (count && (dst || raster::state(canvas).bits==1)) {
         raster::drawSpan(canvas,src,dst,count);
-        at<Pixel *>(canvas, 0xec) = src;
-        at<int>(canvas, 0xa8) = at<int>(canvas, 0xe4) >> 16;
+        raster::state(canvas).nextSource = src;
+        raster::state(canvas).phaseX = at<int>(canvas, 0xe4) >> 16;
     }
     *out = dst;
     return out;
@@ -22,7 +22,7 @@ extern "C" Pixel **__fastcall RunCanvasProgram(P canvas, void *, Pixel **out, Pi
 
 extern "C" int __fastcall SelectCanvasRaster(P self, void *, int mode, int amount)
 {
-    auto &flags = at<unsigned short>(self, 0x5e);
+    auto &flags = raster::state(self).flags;
     int previous = (flags >> 4) & 15;
     if (amount >= 0 && (mode == 5 || mode == 13 || mode == 7 || mode == 10 || mode == 14))
         at<int>(self, 0xe8) = amount;
@@ -35,14 +35,14 @@ extern "C" void __fastcall BindCanvasSource(P self, void *, P source)
 {
     int kind = 0;
     if (source) {
-        int bits = at<int>(source, 16);
-        P palette = at<P>(source, 0x94);
-        if (bits == 8 || (bits == 16 && palette)) at<P>(self, 0xf0) = palette;
-        at<P>(self, 0xf4) = at<P>(source, 0x44);
+        int bits = raster::state(source).bits;
+        P palette = raster::state(source).palette;
+        if (bits == 8 || (bits == 16 && palette)) raster::state(self).sourcePalette = palette;
+        raster::state(self).sourcePixels = raster::state(source).pixels;
         unsigned w = at<unsigned>(source, 8), h = at<unsigned>(source, 12);
-        at<unsigned>(self, 0xbc) = (w & (w - 1)) ? ~0u : w - 1;
-        if (!(h & (h - 1))) at<unsigned>(self, 0xc0) = h - 1;
-        else at<unsigned>(self, 0xbc) = ~0u;
+        raster::state(self).wrapX = (w & (w - 1)) ? ~0u : w - 1;
+        if (!(h & (h - 1))) raster::state(self).wrapY = h - 1;
+        else raster::state(self).wrapX = ~0u;
         switch (bits) {
         case 1: kind = 1; break;
         case 8: kind = 2; break;
@@ -52,43 +52,43 @@ extern "C" void __fastcall BindCanvasSource(P self, void *, P source)
         case 32: kind = 7; break;
         }
     }
-    auto &flags = at<unsigned short>(self, 0x5e);
+    auto &flags = raster::state(self).flags;
     flags = static_cast<unsigned short>((flags & ~7) | kind);
     SelectCanvasRaster(self, nullptr, (flags >> 4) & 15, -1);
-    at<P>(self, 0x98) = source;
+    raster::state(self).source = source;
 }
 
 extern "C" void __fastcall ClearCanvasPixels(P self, void *)
 {
     Pixel *row = raster::point(self, 0, 0);
-    unsigned pen = at<unsigned>(self, 0x90);
+    unsigned pen = raster::state(self).ink;
     int previous = SelectCanvasRaster(self, nullptr, 0, -1);
-    P source = at<P>(self, 0x98);
+    P source = raster::state(self).source;
     BindCanvasSource(self, nullptr, nullptr);
-    at<unsigned>(self, 0x90) = 0;
-    int width = at<int>(self, 8);
+    raster::state(self).ink = 0;
+    int width = raster::state(self).width;
     using Advance = Pixel **(__thiscall *)(P, Pixel **, Pixel *, int);
-    for (int y = 0; y < at<int>(self, 12); ++y) {
+    for (int y = 0; y < raster::state(self).height; ++y) {
         Pixel *end = row;
         Scan(self, nullptr, &end, row, row, width);
-        row = *at<Advance>(at<P>(self, 0), 16)(self, &row, end, width);
+        row = *at<Advance>(raster::state(self).methods, 16)(self, &row, end, width);
     }
-    at<unsigned>(self, 0x90) = pen;
+    raster::state(self).ink = pen;
     SelectCanvasRaster(self, nullptr, previous, -1);
     BindCanvasSource(self, nullptr, source);
 }
 
 static unsigned *plotPixel(P self, unsigned *out, int x, int y, bool readPrevious)
 {
-    x += at<int>(self, 0x18);
-    y += at<int>(self, 0x1c);
+    x += raster::state(self).originX;
+    y += raster::state(self).originY;
     RECT &clip = at<RECT>(self, 0x20);
     *out = ~0u;
-    if (at<P>(self, 0x44) && x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom) {
+    if (raster::state(self).pixels && x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom) {
         Pixel *pixel = raster::point(self, x, y);
         if (readPrevious) {
             using Read = unsigned *(__thiscall *)(P, unsigned *, Pixel *);
-            *out = *at<Read>(at<P>(self, 0), 0x14)(self, out, pixel);
+            *out = *at<Read>(raster::state(self).methods, 0x14)(self, out, pixel);
         }
         Pixel *end = pixel;
         Scan(self, nullptr, &end, pixel, pixel, 1);
@@ -98,7 +98,7 @@ static unsigned *plotPixel(P self, unsigned *out, int x, int y, bool readPreviou
 
 extern "C" unsigned *__fastcall DrawPenPixel(P self, void *, unsigned *out)
 {
-    return plotPixel(self, out, at<int>(self, 0x4c), at<int>(self, 0x50), true);
+    return plotPixel(self, out, raster::state(self).penX, raster::state(self).penY, true);
 }
 extern "C" unsigned *__fastcall DrawCanvasPixel(P self, void *, unsigned *out, int x, int y)
 {

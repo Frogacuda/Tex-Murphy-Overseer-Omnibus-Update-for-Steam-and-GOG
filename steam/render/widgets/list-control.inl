@@ -29,7 +29,7 @@ void initStorage(P self)
 
 void stopTimer(P self)
 {
-    views::invoke(0x4c80ad, puzzle::manager(), 0, self);
+    views::invoke(gameEntry::killTimer, puzzle::manager(), 0, self);
     state(self).repeatTimer = 0;
 }
 }
@@ -51,7 +51,7 @@ extern "C" P __fastcall InitListControl(P self, void *, int x, int y, int w, int
     s.rowHeight = (*at<P *>(screen, 0x68))[9] + 2;
     s.visible = (h - 2) / s.rowHeight;
     h = s.visible * s.rowHeight + 2;
-    invoke(0x4bf9c9, self, x + w - 1, y + h - 1, 1);
+    invoke(gameEntry::windowSize, self, x + w - 1, y + h - 1, 1);
     s.sortLength = 99999;
     int width = 2 * *game<int *>(0x55ea98);
     P bar = views::allocate(0xf1);
@@ -70,19 +70,19 @@ extern "C" int __fastcall ResetListControl(P self, void *, int release)
 {
     using views::invoke;
     auto &s = listControl::state(self);
-    if (invoke<int>(0x4c0f18, self)) {
-        P canvas = invoke<P>(0x4c76b4, puzzle::manager(), self);
+    if (invoke<int>(gameEntry::isVisible, self)) {
+        P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), self);
         auto bounds = at<raster::Region>(self, 0x14);
         if (!s.hideScrollBar) bounds.right -= 2 * *game<int *>(0x55ea98);
         at<int>(canvas, 0x58) = 1;
         Pixel color{};
         views::dispatch<Pixel *>(canvas, 0x2c, &color, at<unsigned>(self, 0x50) & 0xffffff);
-        invoke(0x4a4cfa, canvas, bounds.left + 1, bounds.top + 1, bounds.right - 1, bounds.bottom - 1);
-        invoke(0x4c7a2b, puzzle::manager());
+        invoke(gameEntry::drawCanvasRectangle, canvas, bounds.left + 1, bounds.top + 1, bounds.right - 1, bounds.bottom - 1);
+        invoke(gameEntry::finishWindowPaint, puzzle::manager());
     }
     listControl::empty(s);
     if (release) {
-        auto freeBuffer = game<void(__cdecl *)(void *)>(0x424b8a);
+        auto freeBuffer = game<void(__cdecl *)(void *)>(gameEntry::freeGameObject);
         if (s.items) freeBuffer(s.items);
         if (s.offsets) freeBuffer(s.offsets);
         listControl::initStorage(self);
@@ -99,11 +99,11 @@ extern "C" void __fastcall ReleaseListControl(P self, void *, int x, int y)
     bool combo = (self[0x2f] & 0x80) != 0;
     if (combo && !s.comboCaptured && !buttonInput::inside(at<raster::Region>(self, 0x14), x, y)) {
         s.comboCaptured = 1;
-        invoke(0x4c0727, self);
-        invoke(0x4c06af, self, 0);
+        invoke(gameEntry::dropCapture, self);
+        invoke(gameEntry::takeCapture, self, 0);
         return;
     }
-    if (s.captured) invoke(0x4c0727, self);
+    if (s.captured) invoke(gameEntry::dropCapture, self);
     s.captured = 0;
     if (combo) {
         views::dispatch(self, 0xd4);
@@ -133,7 +133,7 @@ extern "C" void __fastcall ScrollListTimer(P self, void *, int)
     if (s.top > s.count - s.visible) s.top = s.count - s.visible;
     if (s.top < 0) s.top = 0;
     if (oldTop == s.top && oldSelection == s.selection) return;
-    views::invoke(0x4e34fe, self, oldSelection, oldTop);
+    views::invoke(gameEntry::updateListRows, self, oldSelection, oldTop);
     views::invoke(0x4e5827, self);
     if (self[0x2c] & 1) views::dispatch(at<P>(self, 0x30), 0x18, self, 500);
 }

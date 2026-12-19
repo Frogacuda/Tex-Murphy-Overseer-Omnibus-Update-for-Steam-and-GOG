@@ -9,7 +9,7 @@ OV_FAILURE(0)
 METHOD BasicDefaults(P dialog)
 try
 {
-    auto defaults = *game<P *>(0x53e854);
+    auto defaults = gameAbi::slot(gameSlot::defaults);
     for (unsigned offset : {0x169u, 0x16du, 0x175u})
     {
         auto value = at<int>(defaults, offset);
@@ -40,7 +40,7 @@ try
     {
         if (id != 2777)
             MenuFinish(at<P>(dialog, 0x101), nullptr, id == 2);
-        game<void(__thiscall *)(P, int)>(0x4c2390)(dialog, 0);
+        game<gameAbi::Method<void, int>>(gameEntry::endDialog)(dialog, 0);
     }
     else if (id == 9)
         AdvancedHelp(dialog);

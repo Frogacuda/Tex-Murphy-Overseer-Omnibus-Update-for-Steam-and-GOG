@@ -33,12 +33,12 @@ extern "C" void __fastcall DragListSelection(P self, void *, int x, int y)
         P item = invoke<P>(0x4e3bef, self, index);
         at<int>(item, 4) ^= 1;
         s.selected += (item[4] & 1) ? 1 : -1;
-        invoke(0x4e34fe, self, index, -1);
+        invoke(gameEntry::updateListRows, self, index, -1);
     } else {
         int previous = s.selection;
         s.selection = index >= s.count ? s.count - 1 : index;
         if (previous == s.selection) return;
-        invoke(0x4e34fe, self, previous, -1);
+        invoke(gameEntry::updateListRows, self, previous, -1);
     }
     listControl::notify(self);
 }
@@ -49,10 +49,10 @@ extern "C" void __fastcall PressListControl(P self, void *, int x, int y)
     using views::dispatch;
     auto bounds = at<raster::Region>(self, 0x14);
     if ((self[0x2f] & 0x80) && !buttonInput::inside(bounds, x, y)) {
-        invoke(0x4c0727, self);
+        invoke(gameEntry::dropCapture, self);
         dispatch(self, 0xd4);
         P manager = puzzle::manager();
-        P target = invoke<P>(0x4c7601, manager, at<P>(manager, 4), x, y);
+        P target = invoke<P>(gameEntry::findWindowAtPoint, manager, at<P>(manager, 4), x, y);
         if (!target) return;
         bool forward = target != at<P>(self, 0x30);
         dispatch(target, 0xac);
@@ -62,7 +62,7 @@ extern "C" void __fastcall PressListControl(P self, void *, int x, int y)
     if (self[0x2c] & 8) return;
     auto &s = listControl::state(self);
     if (!(self[0x2f] & 0x40)) {
-        invoke(0x4c06af, self, 1);
+        invoke(gameEntry::takeCapture, self, 1);
         s.captured = s.selectOnMove = 1;
         dispatch(self, 0x5c, x, y);
         s.selectOnMove = 0;
@@ -97,7 +97,7 @@ extern "C" void __fastcall ListNavigationKey(P self, void *, int key)
     int oldSelection = selected, oldTop = top;
     int count = at<int>(self, 0x84), rows = at<int>(self, 0x90);
     if ((key == VK_ESCAPE || key == VK_RETURN) && (self[0x2f] & 0x80)) {
-        invoke(0x4c0727, self);
+        invoke(gameEntry::dropCapture, self);
         at<int>(self, 0xc4) = 0;
         dispatch(self, 0xd4);
         dispatch(at<P>(self, 0x30), 0x18, self, 501);
@@ -118,7 +118,7 @@ extern "C" void __fastcall ListNavigationKey(P self, void *, int key)
     default:
         dispatch(at<P>(self, 0x30), 0x28, key);
         if (key == VK_ESCAPE && at<P>(puzzle::manager(), 0x10) == self)
-            invoke(0x4c0727, self);
+            invoke(gameEntry::dropCapture, self);
         return;
     }
     if (selected < 0) selected = 0;
@@ -128,7 +128,7 @@ extern "C" void __fastcall ListNavigationKey(P self, void *, int key)
     if (top > count-rows) top = count-rows;
     if (top < 0) top = 0;
     if (selected == oldSelection && top == oldTop) return;
-    invoke(0x4e34fe, self, oldSelection, oldTop);
+    invoke(gameEntry::updateListRows, self, oldSelection, oldTop);
     invoke(0x4e5827, self);
     if ((self[0x2c] & 1) && !(self[0x2d] & 0x40))
         dispatch(at<P>(self, 0x30), 0x18, self, 500);

@@ -88,7 +88,7 @@ bool Display::syncCaptions()
         player->mode() != 0x20e || at<int>(movieDialog, 0x27a))
         return false;
     P sequence = movieDialog + 0x105;
-    P settings = *game<P *>(0x53e850);
+    P settings = gameAbi::slot(gameSlot::settings);
     if (!settings || !at<int>(settings, 0x169) || !at<int>(sequence, 0) ||
         !at<P>(sequence, 0x90) || at<int>(sequence, 0x98) <= 0)
         return false;
@@ -102,7 +102,7 @@ bool Display::syncCaptions()
     drawingCaptions = true;
     bool changed = advanceCaptions(sequence, time, [&](P seq, int t) {
         subtitles.clear();
-        game<void(__thiscall *)(P, int)>(0x48e66e)(seq, t);
+        game<gameAbi::Method<void, int>>(0x48e66e)(seq, t);
     });
     drawingCaptions = false;
     if (changed)
@@ -124,7 +124,7 @@ try
         std::swap(previousText, owner->subtitles);
         owner->movieDialog = dialog;
     }
-    int result = game<int(__thiscall *)(P)>(0x4c33d8)(dialog);
+    int result = game<gameAbi::Method<int>>(gameEntry::runModalDialog)(dialog);
     if (owner && display.get() == owner)
     {
         owner->movieDialog = previous;

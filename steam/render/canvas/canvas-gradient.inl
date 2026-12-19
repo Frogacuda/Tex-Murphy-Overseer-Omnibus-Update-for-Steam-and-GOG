@@ -36,14 +36,14 @@ extern "C" void __fastcall FillCanvasGradient(P canvas, void *, raster::Region b
                                               unsigned first, unsigned last, int flags)
 {
     using namespace gradients;
-    int depth = at<int>(canvas, 16);
+    int depth = raster::state(canvas).bits;
     bool swap = *game<unsigned char *>(0x585180) != 0;
     Color a(first, swap), b(last, swap);
     if (depth == 8) {
         SelectCanvasRaster(canvas, nullptr, 0, -1);
         actionIcons::rgb(canvas, (a.r+b.r)/2, (a.g+b.g)/2, (a.b+b.b)/2);
-        at<int>(canvas, 0x58) = 1;
-        views::invoke(0x4a4cfa, canvas, box);
+        raster::state(canvas).filled = 1;
+        views::invoke(gameEntry::drawCanvasRectangle, canvas, box);
         return;
     }
     if (box.right < box.left || box.bottom < box.top || !(flags & 15)) return;
@@ -56,7 +56,7 @@ extern "C" void __fastcall FillCanvasGradient(P canvas, void *, raster::Region b
     Channel red(a.r, b.r, span, low), green(a.g, b.g, span, depth == 16 ? 3 : low),
             blue(a.b, b.b, span, low);
     if (vertical) {
-        if (box.left < 0 || box.top < 0 || box.right >= at<int>(canvas, 8) || box.bottom >= at<int>(canvas, 12)) return;
+        if (box.left < 0 || box.top < 0 || box.right >= raster::state(canvas).width || box.bottom >= raster::state(canvas).height) return;
         Pixel *dst = raster::point(canvas, box.left, box.top);
         for (int y = 0; y < height && dst; ++y) {
             actionIcons::rgb(canvas, int(red.value), int(green.value), int(blue.value));

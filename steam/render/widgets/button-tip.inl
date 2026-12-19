@@ -21,8 +21,8 @@ try
     P font = at<P>(screen, 0x68);
     if (!font || !at<P>(font, 0)) return;
     int line = at<P>(font, 0)[9];
-    int label = invoke<int>(0x4b41fc, font, text);
-    int width = label + invoke<int>(0x4b41fc, font, game<P>(0x55eabc));
+    int label = invoke<int>(gameEntry::smoothTextWidth, font, text);
+    int width = label + invoke<int>(gameEntry::smoothTextWidth, font, game<P>(0x55eabc));
     int height = line + line / 2;
     if (width < 2 || height < 2 || width > at<int>(screen, 8) || height > at<int>(screen, 12)) return;
     Region button = at<Region>(self, 0x14);

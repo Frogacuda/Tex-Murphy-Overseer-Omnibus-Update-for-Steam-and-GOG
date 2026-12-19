@@ -1,7 +1,7 @@
 extern "C" void __fastcall Painted(P cursor, P)
 try
 {
-    game<void(__fastcall *)(P)>(0x4d39c1)(cursor);
+    game<void(__fastcall *)(P)>(gameEntry::showGamePointer)(cursor);
     if (!display)
         return;
     if (display->inFrame || display->busy || !display->window ||
@@ -36,7 +36,7 @@ try
 {
     if (display)
         x += display->screen().inset();
-    return game<P(__thiscall *)(P, int, int, int, int, P)>(0x49a940)(button, x, y, width, height, owner);
+    return game<gameAbi::Method<P, int, int, int, int, P>>(0x49a940)(button, x, y, width, height, owner);
 }
 OV_FAILURE(nullptr)
 extern "C" void __fastcall CaptionMove(P button, void *, int x, int y, int width, int height)
@@ -44,6 +44,6 @@ try
 {
     if (display)
         x += display->screen().inset();
-    game<void(__thiscall *)(P, int, int, int, int)>(0x49b8be)(button, x, y, width, height);
+    game<gameAbi::Method<void, int, int, int, int>>(0x49b8be)(button, x, y, width, height);
 }
 OV_FAILURE_VOID

@@ -16,7 +16,7 @@ extern "C" void __fastcall ClickSequenceKey(P self, void *, P sender, int event)
 {
     int id = at<int>(sender, 0x24);
     if (id == 1 || id == 2) {
-        if (event == 100) views::invoke(0x4c2390, self, 0);
+        if (event == 100) views::invoke(gameEntry::endDialog, self, 0);
         return;
     }
     int &length = at<int>(self, 0x4e3);
@@ -26,7 +26,7 @@ extern "C" void __fastcall ClickSequenceKey(P self, void *, P sender, int event)
     entered[length] = 0;
     if (!memcmp(entered, self + 0x111, length + 1)) {
         *game<P>(0x5677f7) = 1;
-        views::invoke(0x4c2390, self, 0);
+        views::invoke(gameEntry::endDialog, self, 0);
         return;
     }
     KeepSequencePrefix(self, nullptr);
@@ -44,10 +44,10 @@ extern "C" P __fastcall InitConfigurationDialog(P self, void *, P owner, P image
     image[0x5e] |= 8;
     SelectCanvasRaster(image, nullptr, image[0x5e] >> 4, -1);
     alignas(4) unsigned char tga[48]{};
-    invoke(0x4dac7b, tga, game<P>(0x53aa10), game<P>(0x53aa04), 0);
+    invoke(gameEntry::initArchivePicture, tga, game<P>(0x53aa10), game<P>(0x53aa04), 0);
     int depth = at<int>(at<P>(puzzle::manager(), 0x1c), 16);
-    at<P>(self, 0x10d) = invoke<P>(0x4dbb56, tga, 2, depth);
-    invoke(0x4c224d, self, image, 0, palette, 8, 16, 0, 0, 640, 480);
-    invoke(0x4db11d, tga);
+    at<P>(self, 0x10d) = invoke<P>(gameEntry::tgaCanvas, tga, 2, depth);
+    invoke(gameEntry::customizeDialog, self, image, 0, palette, 8, 16, 0, 0, 640, 480);
+    invoke(gameEntry::destroyTga, tga);
     return self;
 }

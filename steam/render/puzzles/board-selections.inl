@@ -8,10 +8,10 @@ extern "C" void __fastcall SelectGridLetter(P self, void *, int x, int y)
     if (row >= 5 || col >= 20) return;
     unsigned char letter = self[0x4df + row * 21 + col];
     if (!letter || letter == ' ') return;
-    views::invoke(0x497d0b, self, 0);
+    views::invoke(gameEntry::flashGridLetter, self, 0);
     at<int>(self, 0x5b7) = row;
     at<int>(self, 0x5bb) = col;
-    views::invoke(0x497d0b, self, 1);
+    views::invoke(gameEntry::flashGridLetter, self, 1);
 }
 
 namespace boardPieces {
@@ -32,7 +32,7 @@ extern "C" void __fastcall PickUpBoardTile(P self, void *, P tile, int x, int y)
     dispatch(self, 0xe4, tile);
     boardPieces::drawAll(self, tile);
     invoke(0x431c7b, self, at<raster::Region>(tile, 8));
-    invoke(0x4d4373, puzzle::cursor(), 1);
+    invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     dispatch(self, 0xe8, tile, at<P>(self, 0x105), 1);
     at<P>(self, 0x544) = tile;
     at<int>(self, 0x10d) = x;
@@ -56,8 +56,8 @@ extern "C" int __fastcall MatchGridTarget(P self, void *)
     }
     if (found != 0x3ff) return 0;
     *game<P>(0x5677f7) = 1;
-    views::invoke(0x44672e, game<P>(0x567630), 111, 2);
-    views::invoke(0x44672e, game<P>(0x567630), 114, 1);
+    views::invoke(0x44672e, game<P>(gameSlot::profile), 111, 2);
+    views::invoke(0x44672e, game<P>(gameSlot::profile), 114, 1);
     return 1;
 }
 
@@ -72,7 +72,7 @@ extern "C" void __fastcall ReleaseLargeSlots(P self, void *)
         at<int>(list, 0x94) = at<int>(self, 0);
         puzzle::dispose(list);
     }
-    auto release = game<void(__cdecl *)(P)>(0x424b8a);
+    auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
     release(at<P>(self, 0x1c));
     release(at<P>(self, 0x18));
 }
@@ -96,7 +96,7 @@ static void paintLetter(P s,P canvas,P font,int row,int col,int x,int y)
     at<int>(canvas,0x50) = y;
     char letter[] = {char(s[0x549+21*row+col]),0};
     dispatch(canvas,0x28,&color,8,8,8);
-    invoke(0x4a75eb,canvas,letter,0);
+    invoke(gameEntry::drawText,canvas,letter,0);
     at<P>(canvas,0x68) = nullptr;
 }
 
@@ -115,7 +115,7 @@ extern "C" void __fastcall PaintLetterGrid(P s, void *, int present)
     auto &flags = at<unsigned short>(dst, 0x5e);
     flags |= 8;
     SelectCanvasRaster(dst, nullptr, (flags >> 4) & 15, -1);
-    invoke(0x4a820e, dst, at<int>(s, 0x14)+311, at<int>(s, 0x18)+162, canvas, bounds());
+    invoke(gameEntry::copyCanvasRegion, dst, at<int>(s, 0x14)+311, at<int>(s, 0x18)+162, canvas, bounds());
 }
 
 extern "C" void __fastcall FlashGridLetter(P s, void *, int mode)
@@ -131,21 +131,21 @@ extern "C" void __fastcall FlashGridLetter(P s, void *, int mode)
     flags &= ~8u;
     SelectCanvasRaster(canvas, nullptr, (flags >> 4) & 15, -1);
     at<int>(canvas, 0x58) = 1;
-    invoke(0x4a4cfa, canvas, x, y, x+11, y+1);
+    invoke(gameEntry::drawCanvasRectangle, canvas, x, y, x+11, y+1);
     flags |= 8;
     SelectCanvasRaster(canvas, nullptr, (flags >> 4) & 15, -1);
 }
 
 extern "C" void __fastcall OpenLetterGrid(P s, void *)
 {
-    invoke(0x441351, s);
-    at<P>(s, 0x4db) = invoke<P>(0x4a7a36, at<P>(s, 0x101), bounds());
+    invoke(gameEntry::startPatternDialog, s);
+    at<P>(s, 0x4db) = invoke<P>(gameEntry::extractCanvasRegion, at<P>(s, 0x101), bounds());
     if (!s[0x549]) {
         memset(s+0x549, ' ', 105);
         s[0x5b2] = 0;
     }
     PaintLetterGrid(s, nullptr, 0);
-    invoke(0x4c7e0d, puzzle::manager(), s, 1);
+    invoke(gameEntry::setFocusCapture, puzzle::manager(), s, 1);
     dispatch(s, 0xac);
     invoke(0x4c801f, puzzle::manager(), s, 0, 250);
     if (invoke<int>(0x498dfa, s)) *game<BYTE *>(0x5677f7) = 1;
@@ -177,13 +177,13 @@ extern "C" void __fastcall TypeGridLetter(P s,void *,int key)
         }
         if (invoke<int>(0x498dfa,s)) {
             if (result!=3) result = 1;
-            invoke(0x4c2390,s,0);
+            invoke(gameEntry::endDialog,s,0);
         } else if (at<int>(s,0x5d7)) {
             invoke(0x4978c1,s);
             if (!at<int>(s,0x5bb)) invoke(0x4977ac,s);
         }
     }
-    invoke(0x4418a3,s,key);
+    invoke(gameEntry::sequenceDialogKey,s,key);
     if (!s[0x5db] && result==3) {
         at<int>(s,0x98) = at<int>(s,0x84) = 0;
         s[0x5db] = 1;

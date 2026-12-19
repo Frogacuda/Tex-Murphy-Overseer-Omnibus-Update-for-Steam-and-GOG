@@ -46,20 +46,20 @@ extern "C" void __fastcall PauseAllCues(Record mixer, void *)
 try
 {
     PlaybackLock guard(mixer);
-    cues::all(cues::pause, [&](unsigned i) { client<Control>(0x4f26ed)(mixer, i); });
+    cues::all(cues::pause, [&](unsigned i) { game<Control>(audioEntry::pause)(mixer, i); });
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall ResumeAllCues(Record mixer, void *)
 try
 {
     PlaybackLock guard(mixer);
-    cues::all(cues::resume, [&](unsigned i) { client<Control>(0x4f27da)(mixer, i); });
+    cues::all(cues::resume, [&](unsigned i) { game<Control>(audioEntry::resume)(mixer, i); });
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall StopAllCues(Record mixer, void *)
 try
 {
     PlaybackLock guard(mixer);
-    cues::all(cues::stop, [&](unsigned i) { client<Control>(0x4f258e)(mixer, i); });
+    cues::all(cues::stop, [&](unsigned i) { game<Control>(audioEntry::stop)(mixer, i); });
 }
 OV_FAILURE_VOID

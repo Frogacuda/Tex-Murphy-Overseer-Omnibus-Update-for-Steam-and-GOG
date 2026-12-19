@@ -2,16 +2,16 @@ namespace savedProfiles
 {
 static P profileItem(P dialog, int id)
 {
-    return views::invoke<P>(0x4c4845, dialog, id);
+    return views::invoke<P>(gameEntry::dialogItem, dialog, id);
 }
 
 static int confirm(int message, int buttons)
 {
     char title[100]{}, body[200]{};
-    P resources = *game<P *>(0x53e844);
-    char *caption = views::invoke<char *>(0x4d986a, resources, 15, title, 100);
-    char *text = views::invoke<char *>(0x4d986a, resources, message, body, 200);
-    return views::invoke<int>(0x4c0d51, at<P>(puzzle::manager(), 4), text, caption, buttons);
+    P resources = gameAbi::slot(gameSlot::resources);
+    char *caption = views::invoke<char *>(gameEntry::getString, resources, 15, title, 100);
+    char *text = views::invoke<char *>(gameEntry::getString, resources, message, body, 200);
+    return views::invoke<int>(gameEntry::windowMessageDialog, at<P>(puzzle::manager(), 4), text, caption, buttons);
 }
 static bool confirmRemoval(const char *name, const char *saved)
 {
@@ -37,7 +37,7 @@ extern "C" int __cdecl PickSavedProfile()
     int result = FilmMenuModal(dialog);
     game<void(__cdecl *)()>(result ? 0x4092dd : 0x409285)();
     if (result) {
-        P settings = *game<P *>(0x53e850);
+        P settings = gameAbi::slot(gameSlot::settings);
         std::snprintf(reinterpret_cast<char *>(settings + 0xd9), 33, "%.32s", game<char *>(0x567631));
     }
     views::invoke(0x46d360, dialog);
@@ -48,13 +48,13 @@ extern "C" void __fastcall ShowSavedDetails(P self, void *, P data)
 {
     auto set = [self](int id, P text) {
         P field = savedProfiles::profileItem(at<P>(self, 0), id);
-        at<void(__thiscall *)(P, P, int)>(at<P>(field, 0), 0xc8)(field, text, 0);
+        at<gameAbi::Method<void, P, int>>(at<P>(field, 0), 0xc8)(field, text, 0);
     };
     if (!data) {
         for (int id : {2032, 2022, 2021, 2020}) set(id, nullptr);
         return;
     }
-    views::invoke(0x4c76b4, puzzle::manager(), P{});
+    views::invoke(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     views::invoke(0x46d15c, self, data);
     char name[37]{};
     std::snprintf(name, sizeof(name), "%.32s.%.3s", game<char *>(0x567631),
@@ -63,7 +63,7 @@ extern "C" void __fastcall ShowSavedDetails(P self, void *, P data)
     set(2022, data + 0x41);
     set(2021, data + 0x22);
     set(2020, data + 0x8b);
-    views::invoke(0x4c7a2b, puzzle::manager());
+    views::invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }
 
 namespace savedProfiles
@@ -85,9 +85,9 @@ extern "C" void __fastcall RemoveSavedProfile(P self, void *)
     if (index != -1) invoke(0x4e08dd, combo, index, name);
     auto saved = reinterpret_cast<char *>(self + 0x106);
     if (!confirmRemoval(name, saved)) return;
-    invoke(0x490fcd, game<P>(0x567630), name);
+    invoke(0x490fcd, game<P>(gameSlot::profile), name);
     invoke(0x4e084d, combo, index);
-    at<void(__thiscall *)(P)>(at<P>(combo, 0), 0xb4)(combo);
+    at<gameAbi::Method<void>>(at<P>(combo, 0), 0xb4)(combo);
     *game<P>(0x567631) = 0;
     clearDetails(self);
     if (!std::strcmp(name, saved)) {
@@ -98,7 +98,7 @@ extern "C" void __fastcall RemoveSavedProfile(P self, void *)
     int restore = invoke<int>(0x4e07f9, combo, saved);
     if (restore == -1) return;
     invoke(0x4e078d, combo, restore);
-    at<void(__thiscall *)(P, P, int)>(at<P>(self, 0), 0x18)(self, combo, 700);
+    at<gameAbi::Method<void, P, int>>(at<P>(self, 0), 0x18)(self, combo, 700);
 }
 
 extern "C" void __fastcall SavedProfileEvent(P self, void *, P widget, int event)
@@ -109,10 +109,10 @@ extern "C" void __fastcall SavedProfileEvent(P self, void *, P widget, int event
     switch (at<int>(widget, 0x24)) {
     case 1: invoke(0x46de6b, self); break;
     case 2:
-        std::memcpy(game<P>(0x567630), self + 0x105, 256);
-        invoke(0x4c2390, self, 0);
+        std::memcpy(game<P>(gameSlot::profile), self + 0x105, 256);
+        invoke(gameEntry::endDialog, self, 0);
         break;
-    case 9: at<void(__thiscall *)(P)>(at<P>(self, 0), 0x14)(self); break;
+    case 9: at<gameAbi::Method<void>>(at<P>(self, 0), 0x14)(self); break;
     case 2041: invoke(0x46e156, self); break;
     case 2004: invoke(0x46beac, at<P>(self, 0x101)); break;
     case 2003: RemoveSavedProfile(self, nullptr); break;
@@ -126,14 +126,14 @@ extern "C" void __fastcall SavedProfileEvent(P self, void *, P widget, int event
             break;
         }
         invoke(0x4e08dd, combo, index, game<P>(0x567631));
-        invoke(0x4c7e0d, puzzle::manager(), self, 1);
-        at<void(__thiscall *)(P)>(at<P>(self, 0), 0xac)(self);
+        invoke(gameEntry::setFocusCapture, puzzle::manager(), self, 1);
+        at<gameAbi::Method<void>>(at<P>(self, 0), 0xac)(self);
         invoke(0x46c666, at<P>(self, 0x101));
-        invoke(0x4c7e0d, puzzle::manager(), P{}, 0);
+        invoke(gameEntry::setFocusCapture, puzzle::manager(), P{}, 0);
         P list = profileItem(self, 2002);
-        at<void(__thiscall *)(P)>(at<P>(list, 0), 0xb4)(list);
+        at<gameAbi::Method<void>>(at<P>(list, 0), 0xb4)(list);
         break;
     }
     }
-    if (focus) at<void(__thiscall *)(P)>(at<P>(focus, 0), 0xac)(focus);
+    if (focus) at<gameAbi::Method<void>>(at<P>(focus, 0), 0xac)(focus);
 }

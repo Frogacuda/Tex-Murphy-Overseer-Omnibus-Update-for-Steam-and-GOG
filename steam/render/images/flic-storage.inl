@@ -5,10 +5,10 @@ static void release(P self)
     if (at<int>(self, 0xa0)) puzzle::dispose(at<P>(self, 0x9c));
     puzzle::dispose(at<P>(self, 0x98));
     if (!at<int>(self, 0x3ac)) {
-        if (P buffer = at<P>(self, 0x3a8)) game<void(__cdecl *)(P)>(0x424b8a)(buffer);
+        if (P buffer = at<P>(self, 0x3a8)) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(buffer);
         if (!at<int>(self, 0x3d0))
             if (auto file = at<ArchiveRecord *>(self, 0x84))
-                CloseArchive(*game<P *>(0x53e838), nullptr, file);
+                CloseArchive(gameAbi::slot(gameSlot::packReader), nullptr, file);
     }
     if (at<int>(self, 0x3e0) == 8) game<void(__cdecl *)(int)>(0x4b3fcc)(0);
     at<int>(self, 0x3ec) = 0;
@@ -23,12 +23,12 @@ static P indexed(int width, int height)
 static void selectWriters(P self, P canvas)
 {
     unsigned span = 0x486beb, pixel = 0x487215;
-    switch (at<int>(canvas, 16)) {
+    switch (raster::state(canvas).bits) {
     case 15: span = 0x486c18; pixel = 0x4870ed; break;
     case 16: span = 0x486d75; pixel = 0x487124; break;
     case 24: span = 0x486ece; pixel = 0x48717d; break;
     case 32:
-        if (at<int>(canvas, 0xc8)) {
+        if (raster::state(canvas).padFirst) {
             span = 0x486fe0;
             pixel = 0x4871e8;
         } else {
@@ -54,7 +54,7 @@ static P open(P self, const char *name, ArchiveRecord *member, P memory, P canva
     std::memset(self + 0xa8, 0, 768);
     at<P>(self, 0x98) = nullptr;
     at<P>(self, 0x3a8) = memory;
-    P files = *game<P *>(0x53e838);
+    P files = gameAbi::slot(gameSlot::packReader);
     auto file = member;
     if (memory) std::memcpy(self + 4, memory, 128);
     else {
@@ -62,7 +62,7 @@ static P open(P self, const char *name, ArchiveRecord *member, P memory, P canva
         at<ArchiveRecord *>(self, 0x84) = file;
         if (!file) return self;
         if (member) at<int>(self, 0x3b4) = invoke<int>(0x49f694, files, file);
-        if (invoke<int>(0x49f269, files, file, self + 4, 128) != 128) {
+        if (invoke<int>(gameEntry::readStream, files, file, self + 4, 128) != 128) {
             release(self);
             return self;
         }
@@ -95,13 +95,13 @@ static P open(P self, const char *name, ArchiveRecord *member, P memory, P canva
     if (memory) at<int>(self, 0x3b0) = first;
     else {
         if (member) first += at<int>(self, 0x3b4);
-        if (flc) invoke(0x49f57a, files, file, first, 0);
+        if (flc) invoke(gameEntry::seekStream, files, file, first, 0);
         if (member) at<int>(self, 0x3b8) = invoke<int>(0x49f694, files, file);
     }
     at<int>(self, 0x88) = 0;
     at<int>(self, 0x3ec) = 1;
     NextFlicPalette(self, nullptr);
-    at<void(__thiscall *)(P, int)>(at<P>(self, 0), 12)(self, 0);
+    at<gameAbi::Method<void, int>>(at<P>(self, 0), 12)(self, 0);
     return self;
 }
 }

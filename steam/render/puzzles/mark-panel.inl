@@ -12,30 +12,30 @@ static void panelNarration(P self, int base, int bank, int id, int flags)
 {
     using views::invoke;
     P &sample = at<P>(self,base);
-    if (sample) invoke(0x49ef6d,*game<P *>(0x53e838),sample);
-    sample = game<P(__cdecl *)(int,int)>(0x45aa70)(bank,id);
+    if (sample) invoke(gameEntry::closeStream,gameAbi::slot(gameSlot::packReader),sample);
+    sample = game<P(__cdecl *)(int,int)>(gameEntry::openSceneResource)(bank,id);
     if (!sample) return;
-    P mixer = *game<P *>(0x53e9d0);
+    P mixer = gameAbi::slot(gameSlot::mixer);
     int channel = at<int>(self,base+4) = AttachNarration(mixer,nullptr,sample);
     if (channel < 0 || channel >= 31) {
-        invoke(0x49ef6d,*game<P *>(0x53e838),sample);
+        invoke(gameEntry::closeStream,gameAbi::slot(gameSlot::packReader),sample);
         sample = nullptr;
         return;
     }
     at<unsigned>(self,base+10) |= 1u << channel;
     P &panel = at<P>(self,base+14);
     if (flags & 3) {
-        invoke(0x4d4373,puzzle::cursor(),1);
+        invoke(gameEntry::hidePointerView,puzzle::cursor(),1);
         P canvas = at<P>(puzzle::manager(),0x1c);
         P storage = views::allocate(0x128);
         if (storage) {
             panel = invoke<P>(0x49a940,storage,0,at<int>(canvas,12)-76,at<int>(canvas,8),76,self);
-            invoke(0x4c0ee8,panel);
+            invoke(gameEntry::setRestore,panel);
             panel[0x127] = 3;
             invoke(0x49b7d7,panel,at<unsigned>(self,base+18)&0xffffff);
             char caption[256]{};
-            game<int(__cdecl *)(int,int,char *,int)>(0x45ab7e)(bank,id,caption,0);
-            invoke(0x49aad8,panel,caption,0);
+            game<int(__cdecl *)(int,int,char *,int)>(gameEntry::locateSceneResource)(bank,id,caption,0);
+            invoke(gameEntry::startVoiceCaption,panel,caption,0);
             views::dispatch(panel,0xa4);
         }
     }
@@ -54,7 +54,7 @@ static void panelNarration(P self, int base, int bank, int id, int flags)
         }
         closePuzzleCaption(self,base);
     }
-    if (flags & 3) invoke(0x4d39c1,puzzle::cursor());
+    if (flags & 3) invoke(gameEntry::showGamePointer,puzzle::cursor());
 }
 
 
@@ -85,23 +85,23 @@ extern "C" void __fastcall ShowPanelMarks(P self, void *, int alternate)
     for (int offset : {0x582,0x66a,0x6a4}) {
         int x = at<int>(self,0x14)+at<int>(self,offset+8)-15;
         int y = at<int>(self,0x18)+at<int>(self,offset+12);
-        views::invoke(0x4a820e,canvas,x,y,at<P>(self,0x120b),source);
+        views::invoke(gameEntry::copyCanvasRegion,canvas,x,y,at<P>(self,0x120b),source);
     }
 }
 
 extern "C" void __fastcall RunMarkPanel(P self, void *)
 {
     using views::invoke;
-    invoke(0x4c33d8,self);
+    invoke(gameEntry::runModalDialog,self);
     if (P child = at<P>(self,0x10c8)) invoke(0x41c25c,child);
     if (*game<P>(0x5677f7) == 3) invoke(0x44bf49,self);
     invoke(0x435e20,self);
     views::dispatch(self,0x100);
     if (!(*game<P>(0x5677f7) & 1)) return;
-    auto wait = game<void(__cdecl *)(int,int)>(0x41f39e);
+    auto wait = game<void(__cdecl *)(int,int)>(gameEntry::waitPuzzleInput);
     for (int frame = 1; frame <= 11; ++frame) {
         ShowPanelMarks(self,nullptr,frame&1);
-        if (frame == 3) invoke(0x4359d2,self,96,5,2);
+        if (frame == 3) invoke(gameEntry::playPuzzleNarration,self,96,5,2);
         wait(500,0);
     }
     while (at<int>(self,0x11f5)) wait(250,0);

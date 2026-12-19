@@ -13,7 +13,7 @@ static_assert(sizeof(Surface) == 0xf8, "Canvas layout");
 #ifndef TEST_PIXEL_INIT
 static unsigned char* address(unsigned va)
 {
-    return reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr)) + (va - 0x400000);
+    return gameAbi::game<gameAbi::Record>(va);
 }
 
 template<class Result = void, class... Args>

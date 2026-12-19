@@ -9,13 +9,13 @@ extern "C" P __fastcall InitConfigurationMenu(P self, void *, int mode)
     at<raster::Region>(self, 0x3c) = {x, y, x + 640, y + 480};
     invoke(0x444bae, self);
     self[0x74] = 1;
-    P page = at<P>(self, 0) = game<P(__cdecl *)(P,P)>(0x4848e0)(game<P>(0x53d384), game<P>(0x53d37c));
+    P page = at<P>(self, 0) = game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(game<P>(0x53d384), game<P>(0x53d37c));
     if (!page) return self;
     puzzle::keyArtwork(page);
     alignas(4) unsigned char image[48]{};
-    invoke(0x4dac7b, image, game<P>(0x53d39c), game<P>(0x53d390), 0);
-    P tabs = at<P>(self, 4) = invoke<P>(0x4dbb56, image, 2, at<int>(screen, 16));
-    invoke(0x4db11d, image);
+    invoke(gameEntry::initArchivePicture, image, game<P>(0x53d39c), game<P>(0x53d390), 0);
+    P tabs = at<P>(self, 4) = invoke<P>(gameEntry::tgaCanvas, image, 2, at<int>(screen, 16));
+    invoke(gameEntry::destroyTga, image);
     if (!tabs) return self;
     puzzle::keyArtwork(tabs);
     at<int>(self, 0x20) = at<int>(self, 0x24) = at<int>(self, 0x70) = 0;
@@ -27,13 +27,13 @@ extern "C" P __fastcall InitConfigurationMenu(P self, void *, int mode)
         P tab = at<P>(self, 12 + 4*i) = invoke<P>(0x4470ac, storage, game<P>(shapes[i]));
         invoke(0x447304, tab, x, y);
     }
-    invoke(0x446526, game<P>(0x567630), self + 0x4c);
+    invoke(0x446526, game<P>(gameSlot::profile), self + 0x4c);
     at<int>(self, 0x60) = *game<int *>(0x53e9f0);
     at<int>(self, 0x64) = *game<int *>(0x53e9ec);
-    P settings = *game<P *>(0x53e850);
+    P settings = gameAbi::slot(gameSlot::settings);
     at<int>(self, 0x68) = at<int>(settings, 0x85);
     at<int>(self, 0x6c) = 0;
-    invoke(0x46a67a, settings);
+    invoke(gameEntry::saveGameOptions, settings);
     self[0x74] = 0;
     return self;
 }
@@ -65,7 +65,7 @@ static bool load(P self, char *path)
     controlPaint::Paint paint(nullptr);
     int x = at<int>(self, 0x272), y = at<int>(self, 0x276);
     raster::Region bounds{x, y, x + 640, y + 480};
-    image = invoke<P>(0x4a7a36, paint.canvas, bounds);
+    image = invoke<P>(gameEntry::extractCanvasRegion, paint.canvas, bounds);
     if (!image) return false;
     image[0x5e] &= ~8;
     SelectCanvasRaster(image, nullptr, image[0x5e] >> 4, -1);
@@ -73,9 +73,9 @@ static bool load(P self, char *path)
     at<int>(image, 0x58) = 1;
     DrawCanvasRectangle(image, nullptr, x, y, bounds.right, bounds.bottom);
     at<P>(image, 0x68) = at<P>(self, 0xd9);
-    if (!invoke<int>(0x472ab4, animation, archive ? archive : path, archive ? member : nullptr,
+    if (!invoke<int>(gameEntry::loadPuzzleAnimation, animation, archive ? archive : path, archive ? member : nullptr,
                      image, 0, 0, 256, 0)) return false;
-    invoke(0x472fa6, animation, 1);
+    invoke(gameEntry::saveAnimationBackground, animation, 1);
     return true;
 }
 }
@@ -91,7 +91,7 @@ extern "C" void __fastcall BeginItemExamination(P self, void *)
         std::snprintf(message, sizeof(message), "Examine item file not found: %.127s", path);
         diagnostics::log("%s", message);
         WindowMessageDialog(self, nullptr, game<char *>(0x53d4c4), path, 2);
-        invoke(0x4c2390, self, -1);
+        invoke(gameEntry::endDialog, self, -1);
         return;
     }
     invoke(0x4c80db, puzzle::manager(), 60, 10, self);

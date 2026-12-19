@@ -4,7 +4,7 @@ static void label(P self, P control, int id, P font, P ink, int flags, bool smoo
 {
     using views::invoke;
     P manager = puzzle::manager();
-    P screen = invoke<P>(0x4c76b4, manager, P{});
+    P screen = invoke<P>(gameEntry::beginWindowPaint, manager, P{});
     if (!(flags & 1)) invoke(0x440c9f, self, control);
     Pixel color{};
     unsigned rgb = ink[0] | (ink[1] << 8) | (ink[2] << 16);
@@ -15,26 +15,26 @@ static void label(P self, P control, int id, P font, P ink, int flags, bool smoo
     int y = bounds.top + (abs(bounds.bottom - bounds.top) + 1 - height) / 2;
     int width = abs(bounds.right - bounds.left) + 1;
     char text[102]{};
-    char *cursor = invoke<char *>(0x4d986a, *game<P *>(0x53e844), id, text, 100);
+    char *cursor = invoke<char *>(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, text, 100);
     using Wrap = char *(__cdecl *)(char *,int,int,char *,int *,P,int);
     bool first = true;
     while (cursor && *cursor) {
         char line[104]{};
         int pixels = 0;
-        char *next = game<Wrap>(0x4b7088)(cursor, width, 0, line, &pixels, font, smooth);
+        char *next = game<Wrap>(gameEntry::wrapMovieCaption)(cursor, width, 0, line, &pixels, font, smooth);
         if (!next || next <= cursor) break;
         if (first && *next) y -= 7;
         int x = bounds.left + (width - pixels) / 2;
         if (smooth) {
             at<int>(screen, 0x4c) = x;
             at<int>(screen, 0x50) = y;
-            invoke(0x4a75eb, screen, line, 0);
-        } else invoke(0x4a766d, screen, x, y, line);
+            invoke(gameEntry::drawText, screen, line, 0);
+        } else invoke(gameEntry::copyBitmapText, screen, x, y, line);
         cursor = next;
         first = false;
         y += 14;
     }
-    invoke(0x4c7a2b, manager);
+    invoke(gameEntry::finishWindowPaint, manager);
 }
 }
 
@@ -60,18 +60,18 @@ extern "C" void __fastcall PatternShortcut(P self, void *, int key)
     int level = invoke<int>(0x4d4cd2, puzzle::cursor());
     int x{}, y{};
     if (level < 1) {
-        invoke(0x4d398f, puzzle::cursor(), &x, &y);
+        invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
         invoke(0x4d4c88, puzzle::cursor(), 1);
     }
     P focus = at<P>(puzzle::manager(), 8);
     invoke(0x4c7ff1, puzzle::manager(), P{}, -1);
-    if (key == VK_F1) invoke(0x4212c0, *game<P *>(0x53e840), self, topic);
-    else game<void(__cdecl *)()>(0x40d810)();
+    if (key == VK_F1) invoke(gameEntry::showHelpRecord, gameAbi::slot(gameSlot::helpHistory), self, topic);
+    else game<void(__cdecl *)()>(gameEntry::showHintPrompt)();
     invoke(0x4c807f, puzzle::manager(), P{}, -1);
     at<P>(puzzle::manager(), 8) = focus;
     if (level < 1) {
         invoke(0x4d4c3a, puzzle::cursor(), level, 1);
-        invoke(0x4d2973, puzzle::cursor(), x, y);
+        invoke(gameEntry::positionGamePointer, puzzle::cursor(), x, y);
     }
 }
 
@@ -91,8 +91,8 @@ extern "C" void __fastcall RestorePatternDialog(P self, void *)
         at<int>(draw, 28) = at<int>(indicator, 0x24);
         views::dispatch(at<P>(indicator, 0x30), 0x80, draw);
     } else {
-        P screen = invoke<P>(0x4c76b4, manager, P{});
-        invoke(0x41c2a3, indicator, screen, 3);
-        invoke(0x4c7a2b, manager);
+        P screen = invoke<P>(gameEntry::beginWindowPaint, manager, P{});
+        invoke(gameEntry::paintPuzzleReadout, indicator, screen, 3);
+        invoke(gameEntry::finishWindowPaint, manager);
     }
 }

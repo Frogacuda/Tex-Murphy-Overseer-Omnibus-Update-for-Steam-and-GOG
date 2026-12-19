@@ -1,7 +1,7 @@
 namespace sceneFiles
 {
-static P reader() { return *game<P *>(0x53e838); }
-static P open(const char *path) { return views::invoke<P>(0x49eacb, reader(), path, 0); }
+static P reader() { return gameAbi::slot(gameSlot::packReader); }
+static P open(const char *path) { return views::invoke<P>(gameEntry::openGameArchive, reader(), path, 0); }
 
 // The game checks for an override beside the executable before trying
 // the installed folder. A number of -1 asks for the folder itself.
@@ -49,7 +49,7 @@ extern "C" int __cdecl LocateSceneResource(unsigned folder, int number, char *ou
     if (folder > 97) return 0;
     char path[96]{};
     P probe = installedOnly ? nullptr : OpenLooseResource(path, nullptr, folder, number);
-    if (probe) views::invoke(0x49ef6d, reader(), probe);
+    if (probe) views::invoke(gameEntry::closeStream, reader(), probe);
     else installed(path, folder, number);
     memcpy(out, path, strlen(path) + 1);
     return 1;

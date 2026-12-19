@@ -24,10 +24,10 @@ int run(P self, bool modal, bool wait)
     alignas(4) unsigned char saved[0x13c]{};
     invoke(0x4e1760, saved);
     invoke(0x4d294c, at<P>(manager, 0xd4), saved);
-    invoke(0x4c85b7, manager, 5);
+    invoke(gameEntry::setCursor, manager, 5);
     bool created = invoke<int>(0x4c2d8a, self) != 0;
     if (created) {
-        if (modal) invoke(0x4c06af, self, 0);
+        if (modal) invoke(gameEntry::takeCapture, self, 0);
         P child = at<P>(self, 0x34);
         P focus = at<P>(manager, 8);
         if (modal) dispatch(self, 0x8c);
@@ -37,17 +37,17 @@ int run(P self, bool modal, bool wait)
             break;
         }
         dispatch(self, 0xdc);
-        if (!at<int>(self, 0x98) && !invoke<int>(0x4c0f18, self)) {
-            invoke(0x4c76b4, manager, P{});
+        if (!at<int>(self, 0x98) && !invoke<int>(gameEntry::isVisible, self)) {
+            invoke(gameEntry::beginWindowPaint, manager, P{});
             if (modal || !(self[0x2c] & 2)) dispatch(self, 0xa4);
-            invoke(0x4c7a2b, manager);
+            invoke(gameEntry::finishWindowPaint, manager);
         }
         if (wait) {
-            if (!modal) invoke(0x4c7e0d, manager, P{}, P{});
+            if (!modal) invoke(gameEntry::setFocusCapture, manager, P{}, P{});
             while (!at<int>(self, 0x84) && (!modal || !at<int>(manager, 0x98)))
                 DialogDispatch(manager);
             dismiss(self);
-            if (modal) invoke(0x4c0727, self);
+            if (modal) invoke(gameEntry::dropCapture, self);
             dispatch(self, 0xa8, 1);
             if (modal && focus) dispatch(focus, 0xac);
         }
@@ -80,16 +80,16 @@ extern "C" void __fastcall BeginDialogDrag(P self, void *, int x, int y)
     if (x > title.left && x < title.right && y > title.top && y < title.bottom) {
         at<int>(self, 0xbc) = 1;
         bool captured = at<P>(manager, 16) == self;
-        if (captured) invoke(0x4c0727, self);
+        if (captured) invoke(gameEntry::dropCapture, self);
         at<int>(self, 0xcd) = captured;
-        invoke(0x4c06af, self, 1);
+        invoke(gameEntry::takeCapture, self, 1);
         at<int>(self, 0xc0) = x;
         at<int>(self, 0xc4) = y;
         at<Region>(self, 0xac) = at<Region>(self, 0x14);
         outline(self, at<Region>(self, 0xac));
     }
     if (!buttonInput::inside(at<Region>(self, 0x14), x, y) && at<int>(manager, 0xb0))
-        invoke(0x4c2390, self, 2);
+        invoke(gameEntry::endDialog, self, 2);
 }
 
 extern "C" void __fastcall MoveDialogOutline(P self, void *, int x, int y)

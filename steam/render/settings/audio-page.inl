@@ -1,7 +1,7 @@
 METHOD LoadOptions(P settings, void *, int defaults)
 try
 {
-    game<void(__thiscall *)(P, int)>(0x46985b)(settings, defaults);
+    game<gameAbi::Method<void, int>>(0x46985b)(settings, defaults);
     at<int>(settings, 0x1cc) = 0; // Local DVD assets regardless of legacy VIDTYPE.
     at<int>(settings, 0x191) = 3;
     at<int>(settings, 0x195) = 1;
@@ -15,7 +15,7 @@ OV_FAILURE(0)
 METHOD AudioInit(P dialog)
 try
 {
-    game<void(__thiscall *)(P)>(0x499407)(dialog);
+    game<gameAbi::Method<void>>(0x499407)(dialog);
     audioValues(dialog);
     return 0;
 }
@@ -24,7 +24,7 @@ METHOD AudioCommand(P dialog, void *, P sender, int event)
 try
 {
     auto id = at<int>(sender, 0x24);
-    game<void(__thiscall *)(P, P, int)>(0x499d51)(dialog, sender, event);
+    game<gameAbi::Method<void, P, int>>(0x499d51)(dialog, sender, event);
     if (id == 2502 && event == 500)
         menu.midi = reinterpret_cast<char *>(config() + 0x89);
     if (id == 2048)

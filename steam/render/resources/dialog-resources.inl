@@ -150,14 +150,14 @@ extern "C" void __fastcall CreateDialogControl(P self, void *, const wchar_t *fi
         if (!(style & 3)) flags |= 0x10;
         else if (style & 2) flags |= 0x4000;
         if (P label = create(0x8c, 0x4e9aa0, caption, x, y, w, h, self, id, flags | 0x80))
-            if (at<int>(self, 12)) invoke(0x4c0ee8, label);
+            if (at<int>(self, 12)) invoke(gameEntry::setRestore, label);
         break;
     case 0x83:
         if (style & 1) flags |= 1;
         if (style & 2) flags |= 4;
         if (style & 16) flags |= 0x200;
         if (style & 8) flags |= 0x40000000;
-        create(0xe4, 0x4e25b0, x, y, w, h, self, id, flags);
+        create(0xe4, gameEntry::initListControl, x, y, w, h, self, id, flags);
         break;
     case 0x84:
         if (style & SBS_VERT) create(0xf1, 0x4dc110, x, y, w, h, self, id, flags);
@@ -191,8 +191,8 @@ extern "C" int __fastcall CreateFormWindow(P self, void *)
     if (!form) {
         at<int>(self, 0x88) = -1;
         if (P message = views::allocate(0x115)) {
-            invoke(0x4e6060, message, game<P>(0x55ea6c), game<P>(0x55ea64), 2);
-            invoke(0x4c33d8, message);
+            invoke(gameEntry::initGameMessage, message, game<P>(0x55ea6c), game<P>(0x55ea64), 2);
+            invoke(gameEntry::runModalDialog, message);
             dispatch(message, 0x9c, 1);
         }
         return 0;

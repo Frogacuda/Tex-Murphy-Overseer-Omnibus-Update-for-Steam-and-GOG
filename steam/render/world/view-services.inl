@@ -16,7 +16,7 @@ extern "C" void __fastcall FinishCanvasState(P state, void *)
 
 extern "C" void __fastcall CopySceneSettings(P self, void *, P destination)
 {
-    memcpy(destination ? destination : self + 0x41, *game<P *>(0x53e854) + 0x218, 20);
+    memcpy(destination ? destination : self + 0x41, gameAbi::slot(gameSlot::defaults) + 0x218, 20);
 }
 
 extern "C" int __fastcall HasWindowAncestor(P window, void *, P target)
@@ -36,12 +36,12 @@ extern "C" int __fastcall VisibleListRow(P self, void *, int row)
 {
     int first = at<int>(self, 0x8c);
     if (row < first || row - first >= at<int>(self, 0x90)) return 0;
-    return views::invoke<int>(0x4c0f18, self);
+    return views::invoke<int>(gameEntry::isVisible, self);
 }
 
 extern "C" unsigned char __fastcall TravelVolumeMask(P, void *, int destination)
 {
-    if (at<int>(*game<P *>(0x53e850), 0x1cc) != 1) return 1;
+    if (at<int>(gameAbi::slot(gameSlot::settings), 0x1cc) != 1) return 1;
     unsigned scene = game<P>(0x53b138)[9 * destination + 8];
     return game<P>(0x53dace)[31 * scene];
 }
@@ -67,7 +67,7 @@ extern "C" void __fastcall ReplaceRowLabel(P list, void *, int row, const char *
 extern "C" HRESULT __fastcall RestoreViewCanvas(P view, void *)
 {
     if (!at<P>(view, 0x114)) return S_OK;
-    P video = *game<P *>(0x564f14);
+    P video = gameAbi::slot(gameSlot::video);
     HRESULT status = BindCanvas(video);
     if (FAILED(status)) return status;
     P screen = at<P>(puzzle::manager(), 0x1c);
@@ -101,12 +101,12 @@ extern "C" int __cdecl StartupWindowError(HWND window, const char *detail)
 extern "C" unsigned char __fastcall CaptionFitsPanel(P panel, void *, int index, int row, int width)
 {
     int textId = 13000 + at<int *>(panel, 0x221)[index];
-    char *text = views::invoke<char *>(0x4d98e8, *game<P *>(0x53e844), textId);
+    char *text = views::invoke<char *>(gameEntry::lookupGameString, gameAbi::slot(gameSlot::resources), textId);
     using Wrap = char *(__cdecl *)(char *, int, int, char *, int *, P, int);
     while (text && row < 12) {
         char line[256];
         int pixels;
-        char *next = game<Wrap>(0x4b7088)(text, width, 0, line, &pixels, at<P>(panel, 0x109), 1);
+        char *next = game<Wrap>(gameEntry::wrapMovieCaption)(text, width, 0, line, &pixels, at<P>(panel, 0x109), 1);
         if (!next || !*next) return 1;
         if (next == text) break;
         text = next;
@@ -121,7 +121,7 @@ extern "C" void __fastcall SuspendGameWindows(P manager, void *)
     auto allow = at<int(__cdecl *)()>(manager, 0x9c);
     if (!allow || allow()) views::dispatch(at<P>(manager, 4), 0x78);
     P cursor = at<P>(manager, 0xd4);
-    views::invoke(0x4d398f, cursor, manager + 0xb8, manager + 0xbc);
+    views::invoke(gameEntry::readCursorPosition, cursor, manager + 0xb8, manager + 0xbc);
     at<raster::Region>(manager, 0xc0) = at<raster::Region>(cursor, 0x24);
     Confine(nullptr);
 }
@@ -132,7 +132,7 @@ extern "C" void __fastcall ResumeGameWindows(P manager, void *)
     views::dispatch(at<P>(manager, 4), 0x7c);
     P cursor = at<P>(manager, 0xd4);
     views::invoke(0x4d4fc9, cursor, manager + 0xc0);
-    views::invoke(0x4d2973, cursor, at<int>(manager, 0xb8), at<int>(manager, 0xbc));
+    views::invoke(gameEntry::positionGamePointer, cursor, at<int>(manager, 0xb8), at<int>(manager, 0xbc));
     views::dispatch(at<P>(manager, 4), 0x74, 1);
 }
 
@@ -140,9 +140,9 @@ extern "C" void __fastcall ShowMoviePanel(P panel, void *)
 {
     P settings = config();
     if (at<int>(settings, 0x1cc) != 1) {
-        P movies = *game<P *>(0x53e9dc);
+        P movies = gameAbi::slot(gameSlot::movies);
         bool closed = (settings[0x1d4] & 0x81) == 1 && movies &&
-                      views::invoke<int>(0x49736e, movies, 0);
+                      views::invoke<int>(gameEntry::closeMovie, movies, 0);
         if (closed || (settings[0x1d6] & 8)) game<void(__cdecl *)()>(0x478428)();
     }
     views::invoke(0x4befb9, panel);
@@ -177,7 +177,7 @@ static void syncProjection(P view, P displayView)
     int bounds[4]{};
     views::invoke(0x50e519, projection, bounds, bounds+1, bounds+2, bounds+3);
     views::dispatch(displayView, 0x68, bounds[0], bounds[1], bounds[2], bounds[3]);
-    int filter = at<int>(*game<P *>(0x53e850), 0x19d);
+    int filter = at<int>(gameAbi::slot(gameSlot::settings), 0x19d);
     views::dispatch(displayView, 0x60, int(filter == 2));
     views::dispatch(displayView, 0x64, int(filter == 1));
 }
@@ -191,7 +191,7 @@ extern "C" HRESULT __fastcall ResizeSceneView(P view, void *, int x, int y, int 
     at<int>(view, 0x988) = width;
     float fov = float(width)/height > 1.4f ? 1.309f : 1.0472f;
     P projection = at<P>(view, 0x118);
-    if (at<int>(*game<P *>(0x53e850), 0x19d) == 2)
+    if (at<int>(gameAbi::slot(gameSlot::settings), 0x19d) == 2)
         Camera(projection, nullptr, width/2.f-1, height/2.f-1, x+width/4.f, y+height/4.f, fov);
     else
         Camera(projection, nullptr, float(width), float(height), float(x), float(y), fov);
@@ -215,8 +215,8 @@ extern "C" HRESULT __fastcall CloseSceneView(P view, void *)
     HRESULT result = ReleaseViewDisplay(view, nullptr);
     if (FAILED(result)) return result;
     if (P scene = at<P>(view, 0x11c)) {
-        views::invoke(0x4f2984, *game<P *>(0x53e9d0));
-        auto release = game<void(__cdecl *)(P)>(0x424b8a);
+        views::invoke(0x4f2984, gameAbi::slot(gameSlot::mixer));
+        auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
         release(at<P>(view, 0x120));
         at<P>(view, 0x120) = nullptr;
         views::invoke(0x50c088, scene);

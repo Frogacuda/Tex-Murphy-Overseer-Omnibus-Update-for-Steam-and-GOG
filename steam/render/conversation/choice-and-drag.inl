@@ -14,11 +14,11 @@ extern "C" P __fastcall InitResponsePanel(P self,void *,P parent)
     at<int>(self,0x292) = 250;
     at<int>(self,0x29e) = -1;
     at<P>(self,0x222) = LoadPanelArt(nullptr,game<char *>(0x53b890));
-    P font = at<P>(self,0x22a) = invoke<P>(0x4da235,*game<P *>(0x53e844),game<P>(0x53b8b0),game<P>(0x53b8a0));
+    P font = at<P>(self,0x22a) = invoke<P>(gameEntry::readSmoothFont,gameAbi::slot(gameSlot::resources),game<P>(0x53b8b0),game<P>(0x53b8a0));
     int height = at<P>(font,0)[9];
     at<int>(self,0x29a) = height/8;
     at<int>(self,0x296) = height+2*(height/8);
-    P settings = *game<P *>(0x53e850);
+    P settings = gameAbi::slot(gameSlot::settings);
     at<int>(self,0x2ae) = at<int>(settings,0x169);
     if (settings[0x1d4]&1) {
         *game<int *>(0x53b888) = 2;
@@ -28,7 +28,7 @@ extern "C" P __fastcall InitResponsePanel(P self,void *,P parent)
     int x = at<int>(self,0x2a6) = at<int>(screen,8)-252;
     int y = at<int>(self,0x2aa) = at<int>(screen,12)-5*at<int>(self,0x296)-2* *game<int *>(0x53b888);
     invoke(0x4bf8c0,self,x,y);
-    invoke(0x4c0ee8,self);
+    invoke(gameEntry::setRestore,self);
     return self;
 }
 
@@ -37,7 +37,7 @@ extern "C" void __fastcall ChooseDialogRow(P self,void *,int x,int y)
     Region bounds = at<Region>(self,0x14);
     for (int i=0;i<at<int>(self,0x28e) && i<5;++i) {
         Region hit = at<Region>(self,0x22e+16*i);
-        if (!((*game<P *>(0x53e850))[0x1d4]&1)) {
+        if (!((gameAbi::slot(gameSlot::settings))[0x1d4]&1)) {
             int height = at<int>(self,0x296);
             int top = bounds.top+height*i+3;
             hit = {bounds.left+*game<int *>(0x53b888)+3,top,bounds.left+bounds.width(),top+height-6};
@@ -83,7 +83,7 @@ extern "C" void __fastcall ConstrainDraggedPiece(P self,void *,int fromX,int fro
             break;
         }
     }
-    invoke(0x4d2973,puzzle::cursor(),*x,*y);
+    invoke(gameEntry::positionGamePointer,puzzle::cursor(),*x,*y);
 }
 
 extern "C" void __fastcall AvoidPuzzleReadout(P self,void *,P piece)
@@ -108,14 +108,14 @@ extern "C" void __fastcall MovePickedPiece(P self,void *,int x,int y)
     P piece = at<P>(self,0x544);
     if (!piece) {
         P manager = puzzle::manager();
-        invoke(0x4c7e0d,manager,0,0);
-        P child = invoke<P>(0x4c7601,manager,self,x,y);
+        invoke(gameEntry::setFocusCapture,manager,0,0);
+        P child = invoke<P>(gameEntry::findWindowAtPoint,manager,self,x,y);
         if (child && child!=self) {
             forwarding = 1;
             dispatch(child,0x5c,x,y);
             forwarding = 0;
         }
-        invoke(0x4c7e0d,manager,self,1);
+        invoke(gameEntry::setFocusCapture,manager,self,1);
         dispatch(self,0xac);
         return;
     }
@@ -138,19 +138,19 @@ extern "C" void __fastcall AddResponseChoice(P self, void *, const char *text, i
     row[81]=static_cast<char>(style);
     int padding=*game<int *>(0x53b888), line=at<int>(self,0x296);
     int &width=at<int>(self,0x292);
-    int measured=views::invoke<int>(0x4b41fc,at<P>(self,0x22a),row);
+    int measured=views::invoke<int>(gameEntry::smoothTextWidth,at<P>(self,0x22a),row);
     width=(std::max)(width,at<int>(at<P>(self,0x222),8)+2*padding+measured+13);
     ++count;
     P screen=at<P>(puzzle::manager(),0x1c);
     int right=at<int>(screen,8)-2, height=count*line+2*padding;
     int top=at<int>(self,0x18);
-    if ((*game<P *>(0x53e850))[0x1d4]&1) {
+    if ((gameAbi::slot(gameSlot::settings))[0x1d4]&1) {
         top=at<int>(screen,12)-height;
         for (int i=0;i<count;++i) {
             int y=top+padding+i*line;
             at<Region>(self,0x22e+16*i)={right-width+padding,y,right-padding,y+line};
         }
-        if (count>=4) views::invoke(0x49736e,*game<P *>(0x53e9dc),1);
+        if (count>=4) views::invoke(gameEntry::closeMovie,gameAbi::slot(gameSlot::movies),1);
     }
     at<Region>(self,0x14)={right-width,top,right,top+height};
 }

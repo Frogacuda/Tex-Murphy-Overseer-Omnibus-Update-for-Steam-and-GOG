@@ -34,7 +34,7 @@ try
 {
     if (!at<int>(manager,0x98) && !at<int>(manager,0) && !at<int>(manager,0xb0))
         awaitInput(idleInterval());
-    return game<int(__thiscall *)(P)>(0x4c6d7e)(manager);
+    return game<gameAbi::Method<int>>(0x4c6d7e)(manager);
 }
 OV_FAILURE(0)
 extern "C" void WINAPI PanelIdle(DWORD)
@@ -51,12 +51,12 @@ static void moveLockedCursor(const MSG &msg)
     if (!d || msg.message != WM_MOUSEMOVE || !d->window || msg.hwnd != d->window ||
         d->inactive || d->changingFocus || d->busy || d->inFrame)
         return;
-    P manager = *game<P *>(0x53e83c);
+    P manager = gameAbi::slot(gameSlot::windows);
     P cursor = manager ? at<P>(manager, 0xd4) : nullptr;
     if (!cursor || at<int>(cursor, 0x38) != 0x82 || at<int>(cursor, 0x34) <= 0)
         return;
     auto p = d->logical({GET_X_LPARAM(msg.lParam), GET_Y_LPARAM(msg.lParam)});
-    game<void(__thiscall *)(P, int, int)>(0x4d3166)(cursor, p.x, p.y);
+    game<gameAbi::Method<void, int, int>>(0x4d3166)(cursor, p.x, p.y);
     if (display.get() == d)
         d->paintUI(true);
 }

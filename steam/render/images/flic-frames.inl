@@ -3,7 +3,7 @@
 extern "C" void __fastcall CopyFlicPixels(P self, void *, P pixels)
 {
     P canvas = at<P>(self, 0x9c);
-    P saved = at<P>(canvas, 0x98);
+    P saved = raster::state(canvas).source;
     BindCanvasSource(canvas, nullptr, at<P>(self, 0x98));
     Pixel *to = raster::point(canvas, at<int>(self, 0x90), at<int>(self, 0x94));
     int width = at<unsigned short>(self, 12);
@@ -23,8 +23,8 @@ static void decode(P self, P frame, P target, bool paletteOnly)
     P canvas = at<P>(self, 0x9c);
     P saved = nullptr;
     if (target) {
-        saved = at<P>(canvas, 0x44);
-        at<P>(canvas, 0x44) = at<P>(target, 0x44);
+        saved = raster::state(canvas).pixels;
+        raster::state(canvas).pixels = at<P>(target, 0x44);
     }
     unsigned length = at<unsigned>(frame, 0);
     unsigned offset = 16;
@@ -57,7 +57,7 @@ static void decode(P self, P frame, P target, bool paletteOnly)
             break;
         }
     }
-    if (target) at<P>(canvas, 0x44) = saved;
+    if (target) raster::state(canvas).pixels = saved;
 }
 
 static void next(P self, bool paletteOnly)
@@ -66,10 +66,10 @@ static void next(P self, bool paletteOnly)
     bool memory = at<int>(self, 0x3ac) != 0;
     bool embedded = at<int>(self, 0x3d0) != 0;
     P frame = at<P>(self, 0x3a8);
-    P files = *game<P *>(0x53e838);
+    P files = gameAbi::slot(gameSlot::packReader);
     P file = at<P>(self, 0x84);
     auto read = [&](P out, int size) {
-        return views::invoke<int>(0x49f269, files, file, out, size) == size;
+        return views::invoke<int>(gameEntry::readStream, files, file, out, size) == size;
     };
     unsigned capacity = unsigned(at<unsigned short>(self, 12)) * at<unsigned short>(self, 14) + 0x1bbe;
     if (memory) {
@@ -80,7 +80,7 @@ static void next(P self, bool paletteOnly)
         frame += offset;
     }
     else {
-        if (embedded) views::invoke(0x49f57a, files, file, at<int>(self, 0x3b8), 0);
+        if (embedded) views::invoke(gameEntry::seekStream, files, file, at<int>(self, 0x3b8), 0);
         if (!read(frame, 16)) return;
     }
     int size = at<int>(frame, 0);
@@ -125,18 +125,18 @@ extern "C" P __fastcall SeekFlicFrame(P self, void *, int index)
         int first = at<unsigned short>(self, 8) == 0xaf12 ? at<int>(self, 0x54) : 128;
         if (at<int>(self, 0x3ac)) at<int>(self, 0x3b0) = first;
         else {
-            P files = *game<P *>(0x53e838);
+            P files = gameAbi::slot(gameSlot::packReader);
             P file = at<P>(self, 0x84);
             bool embedded = at<int>(self, 0x3d0) != 0;
             if (embedded) first += at<int>(self, 0x3b4);
-            views::invoke(0x49f57a, files, file, first, 0);
+            views::invoke(gameEntry::seekStream, files, file, first, 0);
             if (embedded) at<int>(self, 0x3b8) = views::invoke<int>(0x49f694, files, file);
         }
         current = 0;
     }
     while (current < index) {
         int before = current;
-        at<void(__thiscall *)(P, int)>(at<P>(self, 0), 4)(self, 0);
+        at<gameAbi::Method<void, int>>(at<P>(self, 0), 4)(self, 0);
         if (current <= before) break; // Truncated frames cannot advance a seek.
     }
     return self;

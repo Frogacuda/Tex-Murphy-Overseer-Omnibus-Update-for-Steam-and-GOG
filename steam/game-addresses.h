@@ -1,0 +1,124 @@
+#pragma once
+
+// Shared Win32 addresses, before module rebasing. These are addresses
+// of slots, not cached object pointers. Sessions replace their contents.
+namespace gameSlot {
+constexpr unsigned packReader = 0x53e838;
+constexpr unsigned windows = 0x53e83c;
+constexpr unsigned helpHistory = 0x53e840;
+constexpr unsigned resources = 0x53e844;
+constexpr unsigned rootView = 0x53e848;
+constexpr unsigned chapter = 0x53e84c;
+constexpr unsigned settings = 0x53e850;
+constexpr unsigned defaults = 0x53e854;
+constexpr unsigned script = 0x53e85c;
+constexpr unsigned scene = 0x53e9cc;
+constexpr unsigned mixer = 0x53e9d0;
+constexpr unsigned renderer = 0x53e9d4;
+constexpr unsigned movies = 0x53e9dc;
+constexpr unsigned video = 0x564f14;
+constexpr unsigned profile = 0x567630;
+}
+
+// Frequently used game entry points. Addresses refer to the public
+// game call boundary, including any host redirects in tools/Bindings.inc.
+namespace gameEntry {
+constexpr unsigned resumePanelTransition = 0x40487e;
+constexpr unsigned foldPane = 0x405fe8;
+constexpr unsigned showHintPrompt = 0x40d810;
+constexpr unsigned clearPanelMark = 0x40f0a6;
+constexpr unsigned highlightDomino = 0x4174b0;
+constexpr unsigned updateAtmButtons = 0x419d6f;
+constexpr unsigned paintPuzzleReadout = 0x41c2a3;
+constexpr unsigned showChapterArtwork = 0x41ea3b;
+constexpr unsigned waitPuzzleInput = 0x41f39e;
+constexpr unsigned showHelpRecord = 0x4212c0;
+constexpr unsigned freeGameObject = 0x424b8a;
+constexpr unsigned refreshTravelView = 0x4275e2;
+constexpr unsigned initializeBoardPieces = 0x431d51;
+constexpr unsigned showBoardStatus = 0x432605;
+constexpr unsigned playPuzzleNarration = 0x4359d2;
+constexpr unsigned inventoryScrollBounds = 0x43ec23;
+constexpr unsigned restoreInventorySlider = 0x43ef59;
+constexpr unsigned finishInventoryDrag = 0x43ff49;
+constexpr unsigned startPatternDialog = 0x441351;
+constexpr unsigned sequenceDialogKey = 0x4418a3;
+constexpr unsigned playPatternCue = 0x44273c;
+constexpr unsigned speechInstructions = 0x442992;
+constexpr unsigned clearPageArea = 0x4547a4;
+constexpr unsigned paintAnswerPage = 0x45499e;
+constexpr unsigned openSceneResource = 0x45aa70;
+constexpr unsigned locateSceneResource = 0x45ab7e;
+constexpr unsigned refreshInventorySlots = 0x46841b;
+constexpr unsigned saveGameOptions = 0x46a67a;
+constexpr unsigned loadGameChapter = 0x46b5c4;
+constexpr unsigned loadPuzzleAnimation = 0x472ab4;
+constexpr unsigned saveAnimationBackground = 0x472fa6;
+constexpr unsigned loadPanelArt = 0x4848e0;
+constexpr unsigned enableDrawingKey = 0x484d02;
+constexpr unsigned storeResumeSlot = 0x491a41;
+constexpr unsigned fireRailShot = 0x496384;
+constexpr unsigned closeMovie = 0x49736e;
+constexpr unsigned flashGridLetter = 0x497d0b;
+constexpr unsigned startVoiceCaption = 0x49aad8;
+constexpr unsigned clearVoiceCaption = 0x49ac17;
+constexpr unsigned openGameArchive = 0x49eacb;
+constexpr unsigned closeStream = 0x49ef6d;
+constexpr unsigned readStream = 0x49f269;
+constexpr unsigned seekStream = 0x49f57a;
+constexpr unsigned readArchiveMember = 0x49f8cf;
+constexpr unsigned selectCanvasRaster = 0x4a3d76;
+constexpr unsigned drawCanvasPixel = 0x4a4c0e;
+constexpr unsigned drawCanvasRectangle = 0x4a4cfa;
+constexpr unsigned drawText = 0x4a75eb;
+constexpr unsigned copyBitmapText = 0x4a766d;
+constexpr unsigned extractCanvasRegion = 0x4a7a36;
+constexpr unsigned blitCanvas = 0x4a7d7c;
+constexpr unsigned copyCanvasRegion = 0x4a820e;
+constexpr unsigned canvasLineTo = 0x4aebe7;
+constexpr unsigned smoothTextWidth = 0x4b41fc;
+constexpr unsigned bitmapTextWidth = 0x4b6f91;
+constexpr unsigned wrapMovieCaption = 0x4b7088;
+constexpr unsigned windowSize = 0x4bf9c9;
+constexpr unsigned lowerBorder = 0x4bfcfe;
+constexpr unsigned raiseBorder = 0x4bfecb;
+constexpr unsigned shadeViewBorder = 0x4c0098;
+constexpr unsigned takeCapture = 0x4c06af;
+constexpr unsigned dropCapture = 0x4c0727;
+constexpr unsigned windowMessageDialog = 0x4c0d51;
+constexpr unsigned setRestore = 0x4c0ee8;
+constexpr unsigned isVisible = 0x4c0f18;
+constexpr unsigned enableWindow = 0x4c1081;
+constexpr unsigned disableWindow = 0x4c1102;
+constexpr unsigned initGameDialog = 0x4c1fb0;
+constexpr unsigned customizeDialog = 0x4c224d;
+constexpr unsigned endDialog = 0x4c2390;
+constexpr unsigned runModalDialog = 0x4c33d8;
+constexpr unsigned dialogItem = 0x4c4845;
+constexpr unsigned findWindowAtPoint = 0x4c7601;
+constexpr unsigned beginWindowPaint = 0x4c76b4;
+constexpr unsigned finishWindowPaint = 0x4c7a2b;
+constexpr unsigned setFocusCapture = 0x4c7e0d;
+constexpr unsigned killTimer = 0x4c80ad;
+constexpr unsigned setCursor = 0x4c85b7;
+constexpr unsigned drawPressButton = 0x4cae03;
+constexpr unsigned selectPointerStyle = 0x4d0656;
+constexpr unsigned positionGamePointer = 0x4d2973;
+constexpr unsigned readCursorPosition = 0x4d398f;
+constexpr unsigned showGamePointer = 0x4d39c1;
+constexpr unsigned hidePointerView = 0x4d4373;
+constexpr unsigned getString = 0x4d986a;
+constexpr unsigned lookupGameString = 0x4d98e8;
+constexpr unsigned findBitmapFont = 0x4d9af6;
+constexpr unsigned readSmoothFont = 0x4da235;
+constexpr unsigned initArchivePicture = 0x4dac7b;
+constexpr unsigned destroyTga = 0x4db11d;
+constexpr unsigned tgaCanvas = 0x4dbb56;
+constexpr unsigned initListControl = 0x4e25b0;
+constexpr unsigned updateListRows = 0x4e34fe;
+constexpr unsigned currentSelection = 0x4e4882;
+constexpr unsigned chooseRow = 0x4e48bd;
+constexpr unsigned addListRow = 0x4e4a26;
+constexpr unsigned initGameMessage = 0x4e6060;
+constexpr unsigned closeSceneView = 0x4f572e;
+}

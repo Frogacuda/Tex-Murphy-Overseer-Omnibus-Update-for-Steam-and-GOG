@@ -26,7 +26,7 @@ static void paintSlice(P self, P image, int extent, const controlPaint::MovingAr
         src.bottom = extent - 1;
     }
     controlPaint::Paint paint(self);
-    game<void(__cdecl *)(P)>(0x484d02)(paint.canvas);
+    game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(paint.canvas);
     if (background) {
         CopyCanvasRegion(paint.canvas, nullptr, open.left, open.top, background,
                          {0, 0, open.right-open.left, open.bottom-open.top});
@@ -46,7 +46,7 @@ extern "C" void __fastcall SlidePaneOpen(P self, void *, int animate)
     P &background = at<P>(self, 0x10);
     if (!at<int>(self, 4) && !background && at<int>(self, 12)) {
         controlPaint::Paint paint(nullptr);
-        background = invoke<P>(0x4a7a36, paint.canvas, open);
+        background = invoke<P>(gameEntry::extractCanvasRegion, paint.canvas, open);
     }
     P image = at<P>(self, 0x88);
     if (!image) return;

@@ -14,7 +14,7 @@ static void limitPaint(P canvas, const Region &area)
 extern "C" void __fastcall PaintDialogInterior(P self, void *)
 {
     using namespace controlPaint;
-    if (!invoke<int>(0x4c0f18, self)) return;
+    if (!invoke<int>(gameEntry::isVisible, self)) return;
     Paint paint(self);
     limitPaint(paint.canvas, at<Region>(self, 0x9c));
     dispatch(self, 0xb4);
@@ -23,7 +23,7 @@ extern "C" void __fastcall PaintDialogInterior(P self, void *)
 extern "C" void __fastcall RepaintWindowArea(P self, void *, const raster::Region *area)
 {
     using namespace controlPaint;
-    if (!area || !invoke<int>(0x4c0f18, self)) return;
+    if (!area || !invoke<int>(gameEntry::isVisible, self)) return;
     Paint paint(nullptr);
     limitPaint(paint.canvas, *area);
     dispatch(self, 0xb4);
@@ -71,7 +71,7 @@ extern "C" void __fastcall CloseGameWindow(P self, void *)
         child = next;
     }
     P manager = puzzle::manager();
-    if (at<P>(manager, 16) == self) invoke(0x4c0727, self);
+    if (at<P>(manager, 16) == self) invoke(gameEntry::dropCapture, self);
     P &focus = at<P>(manager, 8);
     if (focus == self) {
         P parent = at<P>(self, 0x30);
@@ -94,7 +94,7 @@ extern "C" void __fastcall GameWindowCharacter(P self, void *, int key)
         for (P child = at<P>(self, 0x34); child; child = at<P>(child, 0x3c)) {
             if ((child[0x2c] & 8) || invoke<unsigned char>(0x4c120b, child) != key) continue;
             for (P target = child; target; target = at<P>(target, 0x3c)) {
-                if (!(target[0x2d] & 4) || !invoke<int>(0x4c0f18, self) || (target[0x2c] & 10)) continue;
+                if (!(target[0x2d] & 4) || !invoke<int>(gameEntry::isVisible, self) || (target[0x2c] & 10)) continue;
                 dispatch(target, 0xac);
                 if (target == child) dispatch(target, 0x34);
                 return;
@@ -139,9 +139,9 @@ extern "C" void __fastcall LoadPictureFrame(P self, void *, P resource, int)
     if (!frame) return;
     alignas(4) unsigned char image[48]{};
     invoke(0x4dafc2, image, resource);
-    if (P source = invoke<P>(0x4dbb56, image, 1, at<int>(frame, 16)))
+    if (P source = invoke<P>(gameEntry::tgaCanvas, image, 1, at<int>(frame, 16)))
         StretchCanvasRegion(frame, nullptr, box, source, at<Region>(source, 0x20));
-    invoke(0x4db11d, image);
+    invoke(gameEntry::destroyTga, image);
 }
 
 extern "C" void __fastcall PaintPuzzlePiece(P self, void *, P piece, P panel, int flags)

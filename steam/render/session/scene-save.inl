@@ -30,7 +30,7 @@ METHOD ReadScene(P state, void *, char *name, P header, int flags)
 try
 {
     return readScene(state, flags, [&](P staged, int mode) {
-        return game<int(__thiscall *)(P, char *, P, int)>(0x4917d6)(staged, name, header, mode);
+        return game<gameAbi::Method<int, char *, P, int>>(0x4917d6)(staged, name, header, mode);
     });
 }
 OV_FAILURE(-1)
@@ -39,6 +39,6 @@ try
 {
     if (!hasSaveScene(state))
         return -1;
-    return game<int(__thiscall *)(P, char *, char *)>(0x491a9a)(state, name, description);
+    return game<gameAbi::Method<int, char *, char *>>(0x491a9a)(state, name, description);
 }
 OV_FAILURE(-1)

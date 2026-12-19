@@ -83,7 +83,7 @@ extern "C" void __fastcall PaintBrainPointer(P self,void *,int x,int y,int flags
     views::dispatch(self,0xf0,area);
     if (x>=216 && x<=230 && y>=176 && y<=190) {
         *game<P>(0x5677f7) = 1;
-        views::invoke(0x4c2390,self,0);
+        views::invoke(gameEntry::endDialog,self,0);
     }
 }
 }

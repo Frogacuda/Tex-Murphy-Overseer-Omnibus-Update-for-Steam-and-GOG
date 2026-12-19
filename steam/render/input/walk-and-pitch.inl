@@ -93,7 +93,7 @@ void pitchStep(P scene, unsigned ms, float &remaining, Tick tick)
 extern "C" void __fastcall WheelTick(P scene, void *, unsigned ms)
 try
 {
-    auto tick = game<void(__thiscall *)(P, unsigned)>(0x4f8614);
+    auto tick = game<gameAbi::Method<void, unsigned>>(0x4f8614);
     auto d = display.get();
     if (d && controls::current().modern) controls::tick(scene,ms,*d);
     if (!d || !d->wheelDegrees)
@@ -110,13 +110,13 @@ try
     {
         x = display->w / 2;
         y = display->h / 2;
-        P root = *game<P *>(0x53e848);
+        P root = gameAbi::slot(gameSlot::rootView);
         if (root)
         {
             at<int>(root, 0x90) = x;
             at<int>(root, 0x94) = y;
         }
     }
-    if (!controls::current().modern) game<void(__thiscall *)(P, int, int)>(0x4d2973)(cursor, x, y);
+    if (!controls::current().modern) game<gameAbi::Method<void, int, int>>(gameEntry::positionGamePointer)(cursor, x, y);
 }
 OV_FAILURE_VOID

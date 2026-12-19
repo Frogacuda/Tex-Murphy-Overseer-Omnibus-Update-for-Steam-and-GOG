@@ -112,10 +112,10 @@ try
         for (int id : {2903, 2090})
             if (P c = item(dialog, id))
             {
-                game<void(__thiscall *)(P)>(0x4c1020)(c); // MakeUnhidden
-                game<void(__thiscall *)(P)>(0x4c1081)(c); // Enable
+                game<gameAbi::Method<void>>(0x4c1020)(c); // MakeUnhidden
+                game<gameAbi::Method<void>>(gameEntry::enableWindow)(c); // Enable
             }
-    game<void(__thiscall *)(P)>(0x45999b)(dialog);
+    game<gameAbi::Method<void>>(0x45999b)(dialog);
     controls::labels(dialog);
     return 0;
 }
@@ -134,10 +134,10 @@ try
         else memcpy(owner+0x4c,controls::editorKeys(controls::defaults).data(),controls::defaults.size());
         // Reopen this tab so transparent text gets a fresh background.
         at<int>(owner,0x24)=at<int>(owner,0x20);
-        game<void(__thiscall *)(P,int)>(0x4c2390)(dialog,0);
+        game<gameAbi::Method<void,int>>(gameEntry::endDialog)(dialog,0);
         return 0;
     }
-    game<void(__thiscall *)(P,P,int)>(0x459d51)(dialog,sender,event);
+    game<gameAbi::Method<void,P,int>>(0x459d51)(dialog,sender,event);
     return 0;
 }
 OV_FAILURE(0)

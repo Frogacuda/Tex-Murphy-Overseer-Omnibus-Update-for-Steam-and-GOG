@@ -23,14 +23,14 @@ static P allocate(unsigned size)
 
 static void init(P self, int id, unsigned table)
 {
-    invoke<P>(0x4c1fb0, self, id, P{}, P{});
+    invoke<P>(gameEntry::initGameDialog, self, id, P{}, P{});
     at<P>(self, 0) = game<P>(table);
 }
 
 static void sizeToParent(P self)
 {
-    P parent = at<P>(*game<P *>(0x53e83c), 4);
-    invoke(0x4bf9c9, self, at<int>(parent, 0x1c), at<int>(parent, 0x20), 1);
+    P parent = at<P>(gameAbi::slot(gameSlot::windows), 4);
+    invoke(gameEntry::windowSize, self, at<int>(parent, 0x1c), at<int>(parent, 0x20), 1);
 }
 
 static P menu(P self, int selection, P canvas, int id, unsigned table)
@@ -48,8 +48,8 @@ static P menu(P self, int selection, P canvas, int id, unsigned table)
     at<unsigned>(canvas, 0xd4) = *map(canvas, &key, 252, 0, 252);
     auto &flags = at<unsigned short>(canvas, 0x5e);
     flags |= 8;
-    invoke<int>(0x4a3d76, canvas, (flags >> 4) & 15, -1);
-    invoke(0x4c224d, self, canvas, 0, font, 8, 16, 0, 0, 640, 480);
+    invoke<int>(gameEntry::selectCanvasRaster, canvas, (flags >> 4) & 15, -1);
+    invoke(gameEntry::customizeDialog, self, canvas, 0, font, 8, 16, 0, 0, 640, 480);
     return self;
 }
 
@@ -57,7 +57,7 @@ static P indexed(P self)
 {
     at<P>(self, 0) = game<P>(0x52e3d8);
     at<P>(self, 0x88) = nullptr;
-    invoke<int>(0x4a3d76, self, 0, -1);
+    invoke<int>(gameEntry::selectCanvasRaster, self, 0, -1);
     return self;
 }
 }
@@ -65,7 +65,7 @@ static P indexed(P self)
 extern "C" P __fastcall InitDialog1010(P self, void *, int)
 {
     views::init(self, 1010, 0x52af38);
-    views::invoke(0x4c0ee8, self);
+    views::invoke(gameEntry::setRestore, self);
     at<int>(self, 0x10d) = -1;
     return self;
 }
@@ -73,7 +73,7 @@ extern "C" P __fastcall InitDialog1010(P self, void *, int)
 extern "C" P __fastcall InitDialog1009(P self, void *, int)
 {
     views::init(self, 1009, 0x52b018);
-    views::invoke(0x4c0ee8, self);
+    views::invoke(gameEntry::setRestore, self);
     at<int>(self, 0x105) = -1;
     return self;
 }
@@ -88,12 +88,12 @@ extern "C" P __fastcall InitFixedDialog(P self, void *)
 extern "C" P __fastcall InitHelpView(P self, void *, P, int, P text, P heading)
 {
     views::init(self, 1008, 0x52b0f8);
-    views::invoke(0x4c0ee8, self);
+    views::invoke(gameEntry::setRestore, self);
     at<unsigned>(self, 0x112) = 0;
     self[0x111] = 0;
     at<P>(self, 0x109) = heading;
     at<P>(self, 0x10d) = text;
-    at<P>(self, 0x11a) = views::invoke<P>(0x4da235, *game<P *>(0x53e844),
+    at<P>(self, 0x11a) = views::invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources),
                                         game<P>(0x53af8c), game<P>(0x53af80));
     return self;
 }
@@ -103,7 +103,7 @@ extern "C" P __fastcall InitOptionsView(P self, void *)
     views::init(self, 1005, 0x52b4a8);
     views::sizeToParent(self);
     views::invoke(0x4c4cb4, self);
-    views::invoke(0x4c224d, self, P{}, 1, P{}, 8, 16, 0, 130, 490, -1);
+    views::invoke(gameEntry::customizeDialog, self, P{}, 1, P{}, 8, 16, 0, 130, 490, -1);
     return self;
 }
 
@@ -111,7 +111,7 @@ extern "C" P __fastcall InitFullView(P self, void *)
 {
     views::init(self, 1007, 0x52dfe8);
     views::sizeToParent(self);
-    views::invoke(0x4c224d, self, P{}, 1, P{}, -1, -1, -1, 1, -1, -1);
+    views::invoke(gameEntry::customizeDialog, self, P{}, 1, P{}, -1, -1, -1, 1, -1, -1);
     views::invoke(0x4c2350, self, 1);
     return self;
 }
@@ -165,6 +165,6 @@ extern "C" void __fastcall FinishMovieDialog(P self, void *)
 extern "C" P __fastcall DeleteDialog(P self, void *, unsigned flags)
 {
     views::invoke(0x4c21e5, self);
-    if (flags & 1) game<void(__cdecl *)(P)>(0x424b8a)(self);
+    if (flags & 1) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(self);
     return self;
 }

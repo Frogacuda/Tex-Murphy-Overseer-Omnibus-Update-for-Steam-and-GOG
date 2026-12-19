@@ -38,7 +38,7 @@ static void diagnostics(P view,P camera,P scene,Vec position) {
                 line(19,0x55f36c,total,total-*game<int *>(0x55f190));
             }
         } else line(at<int>(itemResources::screen(),12)-20,0x55f390,
-                    invoke<P>(0x4d98e8,*game<P *>(0x53e844),16000),fps);
+                    invoke<P>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),16000),fps);
     }
     if (debug && mode>=3 && mode!=5) {
         line(35,0x55f39c,*game<int *>(0x55f194),*game<int *>(0x55f198));
@@ -56,16 +56,16 @@ using Callback=int(__cdecl *)(int);
 extern "C" int __fastcall DrawRoomFrame(P view,void *,Callback callback,int arg) {
     auto &active=*game<int *>(0x564efc), &abortFrame=*game<int *>(0x53ea1c);
     if (!active || !at<P>(view,0x11c)) return 0;
-    invoke(0x49736e,*game<P *>(0x53e9dc),0);
+    invoke(gameEntry::closeMovie,gameAbi::slot(gameSlot::movies),0);
     if (at<int>(view,0x950)) invoke(0x4f80a3,view);
-    invoke(0x41d612,*game<P *>(0x53e848),0);
+    invoke(0x41d612,gameAbi::slot(gameSlot::rootView),0);
     abortFrame=0;
-    P video=*game<P *>(0x564f14);
+    P video=gameAbi::slot(gameSlot::video);
     if (at<int>(video,0x1ac6)&8) {
         int busy=invoke<int>(0x4e6c09,video,17);
         if (!busy) invoke(0x4f942d,view);
         if (*game<int *>(0x53ea10)==4)
-            invoke(0x4c0d51,at<P>(puzzle::manager(),4),game<P>(busy?0x55f320:0x55f2f4),
+            invoke(gameEntry::windowMessageDialog,at<P>(puzzle::manager(),4),game<P>(busy?0x55f320:0x55f2f4),
                    game<P>(busy?0x55f30c:0x55f2e0),2);
     }
     if (view[8] && !at<int>(view,0x110)) {
@@ -95,7 +95,7 @@ extern "C" int __fastcall DrawRoomFrame(P view,void *,Callback callback,int arg)
     walking::position(camera,position);
     invoke(0x50d9b8,camera,&up);
     invoke(0x50d9f3,camera,&forward);
-    P mixer=*game<P *>(0x53e9d0);
+    P mixer=gameAbi::slot(gameSlot::mixer);
     invoke(0x4f2a74,mixer,&position,&forward,&up);
     invoke(0x4f1e1d,mixer,scene);
     int result=dispatch<int>(renderer,0x2c,at<P>(camera,0x3b4),at<P>(camera,0x3bc),
@@ -108,7 +108,7 @@ extern "C" int __fastcall DrawRoomFrame(P view,void *,Callback callback,int arg)
     HidePointerView(puzzle::cursor(),nullptr,0);
     dispatch(at<P>(puzzle::manager(),4),0x74,1);
     if (callback && callback(arg)) dispatch(at<P>(puzzle::manager(),4),0x74,1);
-    invoke(0x43fff1,at<P>(*game<P *>(0x53e848),0xb8));
+    invoke(0x43fff1,at<P>(gameAbi::slot(gameSlot::rootView),0xb8));
     diagnostics(view,camera,scene,position);
     dispatch(renderer,0x30);
     P front=nullptr;

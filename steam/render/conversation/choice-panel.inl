@@ -29,8 +29,8 @@ extern "C" void __fastcall ClickChoicePanel(P self, void *, int x, int y)
     }
     if (contains(0xf4)) {
         invoke(0x477677, self, 1);
-        (*game<P *>(0x53e85c))[0x21] = 0;
-        views::dispatch(at<P>(*game<P *>(0x53e848), 0xb0), 0xd0);
+        (gameAbi::slot(gameSlot::script))[0x21] = 0;
+        views::dispatch(at<P>(gameAbi::slot(gameSlot::rootView), 0xb0), 0xd0);
         return;
     }
     for (int row = 0; row < 14; ++row) {
@@ -39,9 +39,9 @@ extern "C" void __fastcall ClickChoicePanel(P self, void *, int x, int y)
         if (index >= 128 || int(index) >= at<int>(self, 0x134) || !at<P>(self, 0x144 + index * 4)) continue;
         int &selection = at<int>(self, 0x140);
         selection = at<int>(self, 0x344 + index * 4);
-        invoke(0x46b854, *game<P *>(0x53e84c), selection);
+        invoke(0x46b854, gameAbi::slot(gameSlot::chapter), selection);
         views::dispatch(self, 0xa8, 1);
-        P conversation = *game<P *>(0x53e85c);
+        P conversation = gameAbi::slot(gameSlot::script);
         at<int>(conversation, 11) = selection;
         conversation[0x20] = 1;
     }

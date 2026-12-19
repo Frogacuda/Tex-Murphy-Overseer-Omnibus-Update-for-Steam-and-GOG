@@ -65,7 +65,7 @@ extern "C" void __fastcall RefreshInventorySlots(P self, void *, int present)
                 at<int>(panel, 8)-1, at<int>(panel, 12)-1};
     invoke(0x468184, self);
     invoke(0x467e1e, self);
-    P root = *game<P *>(0x53e848);
+    P root = gameAbi::slot(gameSlot::rootView);
     if (!present || !root || !at<P>(root, 0xb8) || (at<P>(root, 0xb8)[0x2c] & 2)) return;
     P owner = at<P>(self, 0x14);
     SelectCanvasRaster(panel, nullptr, 0, -1);
@@ -92,7 +92,7 @@ extern "C" void __fastcall PaintInventoryHeader(P self, void *)
     bool large = at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 600;
     P art = at<P>(self, 0x84), panel = at<P>(self, 0x88);
     raster::Region header{0, 0, at<int>(art, 8)-1, large ? 135 : 108};
-    auto key = game<void(__cdecl *)(P)>(0x484d02);
+    auto key = game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey);
     key(panel);
     CopyCanvasRegion(panel, nullptr, 0, 0, art, header);
     if (!at<int>(self, 0x130) && at<P>(self, 0x134))
@@ -116,7 +116,7 @@ extern "C" void __fastcall InventoryHintTimer(P self, void *, int timer)
     bool header = InventoryHit(self, nullptr, x, y) != 0;
     if (!header && id == -1) return;
     char text[61]{};
-    invoke(0x4d986a, *game<P *>(0x53e844), header ? 3223 : 4000 + id, text, 60);
+    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), header ? 3223 : 4000 + id, text, 60);
     raster::Region box{x-8, y+24, x+16, y+24};
     P storage = allocate(0x90);
     at<P>(self, 0x118) = storage ? invoke<P>(0x447500, storage, self, box, text) : nullptr;
@@ -152,15 +152,15 @@ static void drawResponseRows(P self, P panel)
     at<Pixel>(panel, 0x90) = *game<Pixel *>(0x594058);
     at<int>(panel, 0x58) = 1;
     DrawCanvasRectangle(panel, nullptr, 0, 0, bounds.right, bounds.bottom);
-    invoke(0x4c0098, self, panel, bounds, border, 1);
+    invoke(gameEntry::shadeViewBorder, self, panel, bounds, border, 1);
     SelectCanvasRaster(panel, nullptr, 0, -1);
     P icon = at<P>(self, 0x222), font = at<P>(self, 0x22a);
     int height = at<int>(self, 0x296);
     for (int i = 0; i < at<int>(self, 0x28e); ++i) {
         int top = margin + i * height;
-        game<void(__cdecl *)(P)>(0x484d02)(panel);
+        game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(panel);
         Region row{margin+3, top+3, at<int>(panel, 8)-margin-3, top+height-3};
-        invoke(0x4c0098, self, panel, row, 1, 0);
+        invoke(gameEntry::shadeViewBorder, self, panel, row, 1, 0);
         SelectCanvasRaster(panel, nullptr, 0, -1);
         BlitCanvas(panel, nullptr, margin + border, top + (height-at<int>(icon, 12))/2, icon);
         panel[0x5e] &= ~8;
@@ -178,7 +178,7 @@ static void drawResponseRows(P self, P panel)
 extern "C" void __fastcall PaintResponsePanel(P self, void *)
 {
     using namespace controlPaint;
-    if (!invoke<int>(0x4c0f18, self) || (self[0x2c] & 2)) return;
+    if (!invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 2)) return;
     P backdrop = at<P>(self, 0x21e);
     if (backdrop && at<int>(self, 0x2a2)) {
         Paint paint(nullptr);
@@ -188,7 +188,7 @@ extern "C" void __fastcall PaintResponsePanel(P self, void *)
     P saved = at<P>(self, 0x10);
     if (!saved) return;
     Region source{0, 0, at<int>(saved, 8), at<int>(saved, 12)};
-    P panel = at<P>(self, 0x226) = invoke<P>(0x4a7a36, saved, source);
+    P panel = at<P>(self, 0x226) = invoke<P>(gameEntry::extractCanvasRegion, saved, source);
     if (!panel) return;
     drawResponseRows(self, panel);
     CaptureSceneBackdrop(self, nullptr);
@@ -203,16 +203,16 @@ extern "C" void __fastcall PaintResponsePanel(P self, void *)
 extern "C" void __fastcall SelectResponseRow(P self, void *, int index)
 {
     using namespace views;
-    P *conversation = game<P *>(0x53e85c);
+    P *conversation = game<P *>(gameSlot::script);
     at<int>(*conversation, 7) = index+1;
     int action = self[0xd5 + index*82];
     if (action == 1 || action == 2) {
-        P panel = at<P>(*game<P *>(0x53e848), action == 1 ? 0xac : 0xb8);
+        P panel = at<P>(gameAbi::slot(gameSlot::rootView), action == 1 ? 0xac : 0xb8);
         dispatch(panel, 0xa8, 1);
-        invoke(0x4c0ee8, panel);
+        invoke(gameEntry::setRestore, panel);
         dispatch(panel, 0xa4);
-        invoke(0x4c1081, panel);
-        invoke(0x40487e, panel, 1, 1);
+        invoke(gameEntry::enableWindow, panel);
+        invoke(gameEntry::resumePanelTransition, panel, 1, 1);
         (*conversation)[0x20 + action] = 1;
     } else {
         (*conversation)[0x20] = 1;

@@ -74,11 +74,11 @@ void drag(P self, P canvas, int y)
     advance(s, Outside);
     dispatch(self, 0xb4);
     if (!self[0xe4]) {
-        int previous = invoke<int>(0x4a3d76, canvas, 1, -1);
+        int previous = invoke<int>(gameEntry::selectCanvasRaster, canvas, 1, -1);
         at<unsigned>(canvas, 0x90) = *game<unsigned *>(0x594008);
         at<int>(canvas, 0x58) = 0;
-        invoke(0x4a4cfa, canvas, box.left + 1, y - half - 1, box.right - 1, y + half);
-        invoke(0x4a3d76, canvas, previous, -1);
+        invoke(gameEntry::drawCanvasRectangle, canvas, box.left + 1, y - half - 1, box.right - 1, y + half);
+        invoke(gameEntry::selectCanvasRaster, canvas, previous, -1);
     }
     changed(self, before);
 }
@@ -94,7 +94,7 @@ extern "C" P __fastcall InitVerticalScroll(P self, void *, int x, int y, int wid
     at<raster::Region>(self, 0x94) = {};
     at<raster::Region>(self, 0xa4) = {};
     at<P>(self, 0) = game<P>(0x52e8b0);
-    if (width) views::invoke(0x4bf9c9, self, x + width - 1, y + height - 1, 1);
+    if (width) views::invoke(gameEntry::windowSize, self, x + width - 1, y + height - 1, 1);
     auto &s = vscroll::state(self);
     s.pressed = s.minimum = s.maximum = s.value = s.original = 0;
     s.top = s.bottom = -1;
@@ -114,11 +114,11 @@ extern "C" void __fastcall PressVerticalScroll(P self, void *, int x, int y)
 {
     using namespace vscroll;
     if (self[0x2c] & 8) return;
-    invoke(0x4c06af, self, 0);
+    invoke(gameEntry::takeCapture, self, 0);
     auto &s = state(self);
     s.pressed = hit(self, x, y);
     P manager = puzzle::manager();
-    P canvas = invoke<P>(0x4c76b4, manager, self);
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, self);
     arrow(self, canvas, s.pressed, 0);
     if (s.pressed == Thumb) {
         s.original = s.value;
@@ -127,7 +127,7 @@ extern "C" void __fastcall PressVerticalScroll(P self, void *, int x, int y)
         invoke(0x4c80db, manager, 250, 0, self);
         at<int>(self, 0xed) = at<int>(self, 0xe9) = 1;
     }
-    invoke(0x4c7a2b, manager);
+    invoke(gameEntry::finishWindowPaint, manager);
 }
 
 extern "C" void __fastcall DragVerticalScroll(P self, void *, int x, int y)
@@ -136,10 +136,10 @@ extern "C" void __fastcall DragVerticalScroll(P self, void *, int x, int y)
     auto &s = state(self);
     if (!s.pressed) return;
     int part = hit(self, x, y);
-    P canvas = invoke<P>(0x4c76b4, puzzle::manager(), self);
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), self);
     if (s.pressed == Thumb) drag(self, canvas, y);
     else arrow(self, canvas, s.pressed, part && part != s.pressed);
-    invoke(0x4c7a2b, puzzle::manager());
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }
 
 extern "C" void __fastcall ReleaseVerticalScroll(P self, void *, int x, int y)
@@ -149,14 +149,14 @@ extern "C" void __fastcall ReleaseVerticalScroll(P self, void *, int x, int y)
     int before = s.value;
     P manager = puzzle::manager();
     if (at<int>(self, 0xe9)) {
-        invoke(0x4c80ad, manager, 0, self);
+        invoke(gameEntry::killTimer, manager, 0, self);
         at<int>(self, 0xe9) = 0;
     }
-    if (at<P>(manager, 16) == self) invoke(0x4c0727, self);
+    if (at<P>(manager, 16) == self) invoke(gameEntry::dropCapture, self);
     int part = hit(self, x, y);
-    P canvas = invoke<P>(0x4c76b4, manager, self);
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, self);
     arrow(self, canvas, part, 1);
-    invoke(0x4c7a2b, manager);
+    invoke(gameEntry::finishWindowPaint, manager);
     advance(s, part == s.pressed ? part : Outside);
     if (before != s.value || s.pressed == Thumb) dispatch(self, 0xb4);
     changed(self, before);
@@ -170,7 +170,7 @@ extern "C" void __fastcall RepeatVerticalScroll(P self, void *, int)
     int before = s.value;
     P manager = puzzle::manager();
     if (at<int>(self, 0xed)) {
-        invoke(0x4c80ad, manager, 0, self);
+        invoke(gameEntry::killTimer, manager, 0, self);
         at<int>(self, 0xed) = 0;
         invoke(0x4c80db, manager, 100, 0, self);
     }
@@ -181,9 +181,9 @@ extern "C" void __fastcall RepeatVerticalScroll(P self, void *, int)
     advance(s, part);
     if (before != s.value) dispatch(self, 0xb4);
     if (part == Up || part == Down) {
-        P canvas = invoke<P>(0x4c76b4, manager, self);
+        P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, self);
         arrow(self, canvas, part, 0);
-        invoke(0x4c7a2b, manager);
+        invoke(gameEntry::finishWindowPaint, manager);
     }
     changed(self, before);
 }

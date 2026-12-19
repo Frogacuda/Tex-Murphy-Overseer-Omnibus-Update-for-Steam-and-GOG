@@ -53,7 +53,7 @@ extern "C" void __fastcall LoadSceneTextureIndex(P scene, void *, const char *pa
     P buffer = valid && conversion ? views::allocate(scratch) : nullptr;
     if (!valid || (conversion && !buffer)) {
         for (P data : {images,groups,order,offsets})
-            if (data) game<void(__cdecl *)(P)>(0x424b8a)(data);
+            if (data) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(data);
         _lclose(stream);
         return;
     }
@@ -128,7 +128,7 @@ static void loadCollision(P scene, const char *path)
     P work = views::allocate(12*segments);
     if (!data || !levels || !paths || !work) {
         for (P block : {data,levels,paths,work})
-            if (block) game<void(__cdecl *)(P)>(0x424b8a)(block);
+            if (block) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(block);
         return;
     }
     memcpy(data,h,16);
@@ -227,8 +227,8 @@ static void loadGeometry(P scene, const char *path)
     P objects = views::allocate(4*(fixed+moving));
     P tracks = views::allocate(4+44*moving);
     if (!objects || !tracks) {
-        if (objects) game<void(__cdecl *)(P)>(0x424b8a)(objects);
-        if (tracks) game<void(__cdecl *)(P)>(0x424b8a)(tracks);
+        if (objects) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(objects);
+        if (tracks) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(tracks);
         return;
     }
     at<unsigned>(tracks,0) = moving;

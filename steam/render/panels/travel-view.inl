@@ -5,16 +5,16 @@ extern "C" void __fastcall RefreshTravelView(P self, void *, int redraw, int des
     invoke(0x4271de, self);
     invoke(0x425e31, self);
     invoke(0x42683b, self);
-    P panel = at<P>(*game<P *>(0x53e848), 0xc0);
+    P panel = at<P>(gameAbi::slot(gameSlot::rootView), 0xc0);
     if (!redraw || (panel[0x2c] & 2)) return;
     P canvas = at<P>(self, 12);
-    invoke<int>(0x4a3d76, canvas, 0, -1);
-    P target = invoke<P>(0x4c76b4, puzzle::manager(), P{});
+    invoke<int>(gameEntry::selectCanvasRaster, canvas, 0, -1);
+    P target = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     P parent = at<P>(self, 0x10);
     auto bounds = at<raster::Region>(self, 0xea);
     CopyCanvasRegion(target, nullptr, at<int>(parent, 0x14) + bounds.left,
                      at<int>(parent, 0x18) + bounds.top, canvas, bounds);
-    invoke(0x4c7a2b, puzzle::manager());
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }
 
 extern "C" int __fastcall CheckTravelMedia(P self, void *)
@@ -32,6 +32,6 @@ extern "C" void __fastcall MarkTravelTab(P self, void *, int index)
     raster::Region bounds{x, 141, x + 34, 150};
     at<int>(canvas, 0x58) = 1;
     actionIcons::rgb(canvas, 255, 0, 0);
-    views::invoke(0x4a4cfa, canvas, bounds);
+    views::invoke(gameEntry::drawCanvasRectangle, canvas, bounds);
     views::dispatch(self, 0xf0, bounds);
 }

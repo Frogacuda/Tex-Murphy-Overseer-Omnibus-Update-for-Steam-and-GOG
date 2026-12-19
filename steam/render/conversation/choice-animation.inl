@@ -4,8 +4,8 @@ extern "C" P __fastcall InitChoicePanel(P self, void *, P parent)
     invoke(0x403f80, self, parent, 0, game<P>(0x53fdc0), -1, -1, 0);
     at<P>(self, 0) = game<P>(0x52cdc0);
     at<P>(self, 0xe8) = nullptr;
-    P resources = *game<P *>(0x53e844);
-    at<P>(self, 0xec) = invoke<P>(0x4da235, resources, game<P>(0x53fde0), game<P>(0x53fdd0));
+    P resources = gameAbi::slot(gameSlot::resources);
+    at<P>(self, 0xec) = invoke<P>(gameEntry::readSmoothFont, resources, game<P>(0x53fde0), game<P>(0x53fdd0));
     memset(self + 0x134, 0, 12);
     memset(self + 0x144, 0, 2 * notes::capacity * 4);
     PlaceChoicePanel(self, nullptr);
@@ -23,7 +23,7 @@ extern "C" P __fastcall InitChoicePanel(P self, void *, P parent)
     image[0x5e] |= 8;
     SelectCanvasRaster(image, nullptr, image[0x5e] >> 4, -1);
     char text[12]{};
-    char *done = invoke<char *>(0x4d986a, resources, 27, text, 10);
+    char *done = invoke<char *>(gameEntry::getString, resources, 27, text, 10);
     at<int>(self, 0x130) = 0;
     actionIcons::rgb(image, 255, 0, 0);
     invoke(0x476dc8, self, image, 132, -7, done);
@@ -47,9 +47,9 @@ extern "C" void __fastcall OpenChoicePanel(P self, void *, int)
     P manager = puzzle::manager();
     P &background = at<P>(self, 0x10);
     if (!background && at<int>(self, 12)) {
-        P screen = invoke<P>(0x4c76b4, manager, P{});
-        background = invoke<P>(0x4a7a36, screen, open);
-        invoke(0x4c7a2b, manager);
+        P screen = invoke<P>(gameEntry::beginWindowPaint, manager, P{});
+        background = invoke<P>(gameEntry::extractCanvasRegion, screen, open);
+        invoke(gameEntry::finishWindowPaint, manager);
     }
 
     P page = at<P>(self, 0x88);
@@ -75,14 +75,14 @@ extern "C" void __fastcall OpenChoicePanel(P self, void *, int)
             }
             motion.clear();
             BlitCanvas(frame, nullptr, 0, 0, background);
-            game<void(__cdecl *)(P)>(0x484d02)(frame);
+            game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(frame);
             raster::Region strip{0, 0, at<int>(page, 8), visible};
             CopyCanvasRegion(frame, nullptr, 33 - 33 * visible / height, height - visible, page, strip);
-            P screen = invoke<P>(0x4c76b4, manager, self);
+            P screen = invoke<P>(gameEntry::beginWindowPaint, manager, self);
             screen[0x5e] &= ~8;
             SelectCanvasRaster(screen, nullptr, screen[0x5e] >> 4, -1);
             CopyCanvasRegion(screen, nullptr, open.left, open.top, frame, at<raster::Region>(frame, 0x20));
-            invoke(0x4c7a2b, manager);
+            invoke(gameEntry::finishWindowPaint, manager);
             tick = PanelWait(tick + 10);
         }
     }

@@ -7,7 +7,7 @@ struct Picture {
 static_assert(sizeof(Picture) == 48);
 enum { Tga = 1, Gif, Jpeg };
 Picture &picture(P self) { return *reinterpret_cast<Picture *>(self); }
-void release(P buffer) { game<void(__cdecl *)(P)>(0x424b8a)(buffer); }
+void release(P buffer) { game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(buffer); }
 }
 
 extern "C" void __fastcall ReadTgaFile(P self, void *, char *path, char *member)
@@ -171,8 +171,8 @@ extern "C" void __fastcall SaveTgaFile(P self, void *, char *name)
     if (width <= 0 || height <= 0 || width > 65535 || height > 65535) return;
     P scratch = depth == 16 ? views::allocate(width * 2) : nullptr;
     if (depth == 16 && !scratch) return;
-    P files = *game<P *>(0x53e838);
-    if (P file = invoke<P>(0x49eacb, files, name, 0x21)) {
+    P files = gameAbi::slot(gameSlot::packReader);
+    if (P file = invoke<P>(gameEntry::openGameArchive, files, name, 0x21)) {
         unsigned char header[18]{0, 0, 2};
         at<unsigned short>(header, 12) = static_cast<unsigned short>(width);
         at<unsigned short>(header, 14) = static_cast<unsigned short>(height);
@@ -191,7 +191,7 @@ extern "C" void __fastcall SaveTgaFile(P self, void *, char *name)
             }
             invoke(0x49f2c9, files, file, scratch ? scratch : row, width * bytes);
         }
-        invoke(0x49ef6d, files, file);
+        invoke(gameEntry::closeStream, files, file);
     }
     if (scratch) pictureFiles::release(scratch);
 }

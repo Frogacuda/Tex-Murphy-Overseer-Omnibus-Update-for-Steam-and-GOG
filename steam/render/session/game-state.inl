@@ -3,16 +3,16 @@ extern "C" void __fastcall InitializeGameState(P state, void *)
     using views::invoke;
     memset(state+0x100, 0, 0x1f00);
     state[0x1c9] = 1;
-    if (P script = *game<P *>(0x53e85c)) {
+    if (P script = gameAbi::slot(gameSlot::script)) {
         invoke(0x41491e, script, 100);
         invoke(0x414943, script, 0);
     }
     state[0x1c8] = state[0x61];
-    state[0x3d2] = (*game<P *>(0x53e9cc))[0x99c];
-    if (P inventory = *game<P *>(0x53f578)) invoke(0x46841b, inventory, 0);
+    state[0x3d2] = (gameAbi::slot(gameSlot::scene))[0x99c];
+    if (P inventory = *game<P *>(0x53f578)) invoke(gameEntry::refreshInventorySlots, inventory, 0);
     invoke(0x4466c9, state, game<P>(0x53d3e8));
     invoke(0x446641, state, 39, 2);
-    if (P hud = *game<P *>(0x53e848)) invoke(0x42dfa4, at<P>(hud, 0xb0));
+    if (P hud = gameAbi::slot(gameSlot::rootView)) invoke(0x42dfa4, at<P>(hud, 0xb0));
     invoke(0x44692f, state, 1, 1);
     if (P panel = *game<P *>(0x53b118)) invoke(0x4276f4, panel);
     if (state[0xffb] != 2) state[0xffb] = 1;
@@ -56,17 +56,17 @@ extern "C" int __cdecl SetStartupCanvas(unsigned char mode)
         width = size[0];
         height = size[1];
     }
-    return Mode(*game<P *>(0x564f14), nullptr, width, height, 32, 0, 0);
+    return Mode(gameAbi::slot(gameSlot::video), nullptr, width, height, 32, 0, 0);
 }
 
 extern "C" void __cdecl ResetGameSession()
 {
     using views::invoke;
-    auto pointer = [](int style) { views::invoke(0x4d0656, at<P>(puzzle::manager(), 0xd4), style); };
-    auto hud = []() { return *game<P *>(0x53e848); };
+    auto pointer = [](int style) { views::invoke(gameEntry::selectPointerStyle, at<P>(puzzle::manager(), 0xd4), style); };
+    auto hud = []() { return gameAbi::slot(gameSlot::rootView); };
     pointer(6);
     game<void(__cdecl *)()>(0x415149)();
-    P script = *game<P *>(0x53e85c);
+    P script = gameAbi::slot(gameSlot::script);
     script[1] = 1;
     script[0] = 0;
     if (P choices = at<P>(hud(), 0xb0)) {
@@ -74,17 +74,17 @@ extern "C" void __cdecl ResetGameSession()
         views::dispatch(choices, 0xa8, 1);
     }
     *game<int *>(0x53c778) = 0;
-    game<void(__cdecl *)()>(0x43ff49)();
+    game<void(__cdecl *)()>(gameEntry::finishInventoryDrag)();
     invoke(0x407451, at<P>(hud(), 0xb8), 0);
     invoke(0x407451, at<P>(hud(), 0xc0), 0);
     invoke(0x41e969, hud(), 0);
     invoke(0x47f93c, at<P>(hud(), 0xbc));
-    invoke(0x4f2944, *game<P *>(0x53e9d0));
-    invoke(0x4f7f4f, *game<P *>(0x53e9cc));
-    invoke(0x41ea3b, hud(), 0);
+    invoke(0x4f2944, gameAbi::slot(gameSlot::mixer));
+    invoke(0x4f7f4f, gameAbi::slot(gameSlot::scene));
+    invoke(gameEntry::showChapterArtwork, hud(), 0);
     invoke(0x41e46a, hud());
     views::dispatch(hud(), 0x74, 1);
-    InitializeGameState(game<P>(0x567630), nullptr);
+    InitializeGameState(game<P>(gameSlot::profile), nullptr);
     *game<P>(0x569630) = *game<P>(0x567735) = 0;
     DWORD start = GetTickCount();
     for (;;) {

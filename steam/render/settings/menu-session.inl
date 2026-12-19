@@ -13,7 +13,7 @@ try
     for (auto &image : sliderArt)
         if (image)
         {
-            at<void(__thiscall *)(P, int)>(at<P>(image, 0), 0x20)(image, 1);
+            at<gameAbi::Method<void, int>>(at<P>(image, 0), 0x20)(image, 1);
             image = nullptr;
         }
     menu.draft = menu.saved;
@@ -30,11 +30,11 @@ try
         if (!tryDisplay(*display))
         {
             menu.draft = menu.saved;
-            menuHelp(at<P>(*game<P *>(0x53e83c), 4), "The previous display settings have been restored.");
+            menuHelp(at<P>(gameAbi::slot(gameSlot::windows), 4), "The previous display settings have been restored.");
         }
         auto &p = menu.draft;
         if (p.classic != menu.saved.classic)
-            menuHelp(at<P>(*game<P *>(0x53e83c), 4), "Restart Overseer to apply the new aspect ratio.");
+            menuHelp(at<P>(gameAbi::slot(gameSlot::windows), 4), "Restart Overseer to apply the new aspect ratio.");
         if (at<int>(owner, 0x70) && !outputs::save(menu.midi.c_str()))
             report("MIDI choice could not be saved");
         at<int>(config(), 0x191) = 3;

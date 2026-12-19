@@ -5,7 +5,7 @@ using views::dispatch;
 using views::invoke;
 extern "C" P __fastcall InitializeActorPanel(P s, void *)
 {
-    invoke(0x4c1fb0, s, 1004, 0, 0);
+    invoke(gameEntry::initGameDialog, s, 1004, 0, 0);
     for (int j = 0; j < 10; ++j)
         invoke(0x42f0d0, s + 0x135 + j * 16);
     for (int j = 0; j < 10; ++j)
@@ -19,7 +19,7 @@ extern "C" P __fastcall InitializeActorPanel(P s, void *)
     memset(s + 0x109, 0, 32);
     memset(s + 0x337, 0, 1130);
     memset(s + 0x7a9, 0, 16);
-    auto load = game<P(__cdecl *)(P, P)>(0x4848e0);
+    auto load = game<P(__cdecl *)(P, P)>(gameEntry::loadPanelArt);
     at<P>(s, 0x101) = load(game<P>(0x5408f4), game<P>(0x5408e8));
     if (at<P>(s, 0x101))
         at<P>(s, 0x105) = load(game<P>(0x54090c), game<P>(0x540900));
@@ -40,8 +40,8 @@ extern "C" P __fastcall InitializeActorPanel(P s, void *)
     at<int>(s, 0x1d5) = at<int>(s, 0x1d9) = -1;
     at<int>(s, 0x1fb) = 0;
     at<P>(s, 0x1ff) = game<P>(0x540918);
-    invoke(0x4c224d, s, at<P>(s, 0x101), 0, at<P>(s, 0x129), 8, 16, 0, 0, 640, 480);
-    invoke(0x446526, game<P>(0x567630), s + 0x7c5);
+    invoke(gameEntry::customizeDialog, s, at<P>(s, 0x101), 0, at<P>(s, 0x129), 8, 16, 0, 0, 640, 480);
+    invoke(0x446526, game<P>(gameSlot::profile), s + 0x7c5);
     invoke(0x494aa9, s, game<P>(0x540928), game<P>(0x54091c), 2);
     return s;
 }
@@ -73,15 +73,15 @@ extern "C" void __fastcall TickGridActor(P s, void *, P actor)
     --at<int>(actor, 0x59);
     P player = at<P>(s, 0x333);
     if (at<int>(player, 0x4) > 200 && at<int>(player, 0x14) / 2 < at<int>(player, 0x18))
-        invoke(0x496384, s, actor);
+        invoke(gameEntry::fireRailShot, s, actor);
     else if (at<int>(actor, 0x55) == 0 || at<int>(actor, 0x55) == 1)
     {
         int period = (at<int>(player, 0xc) ? 20 : 12) - at<int>(player, 0x4) / 80;
         if (random() % std::max(period, 1) < 3)
-            invoke(0x496384, s, actor);
+            invoke(gameEntry::fireRailShot, s, actor);
     }
     else if (at<int>(actor, 0x55) == 2 && random() % 3 == 0)
-        invoke(0x496384, s, actor);
+        invoke(gameEntry::fireRailShot, s, actor);
 }
 
 static void drawDots(P s, bool restore)
@@ -137,33 +137,33 @@ extern "C" void __fastcall StartActorGrid(P s, void *)
     dispatch(s, 0xbc, (at<int>(screen, 0x8) - abs(at<int>(s, 0x1c) - at<int>(s, 0x14)) - 1) / 2,
              (at<int>(screen, 0xc) - abs(at<int>(s, 0x20) - at<int>(s, 0x18)) - 1) / 2);
     invoke(0x493efe, s, at<P>(s, 0x101));
-    P archive = invoke<P>(0x49eacb, *game<P *>(0x53e838), game<P>(0x540938), 0);
+    P archive = invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), game<P>(0x540938), 0);
     for (int j = 0; j < 8; ++j)
     {
         char name[32];
         sprintf_s(name, game<const char *>(0x540944), j);
         alignas(4) BYTE art[48]{};
-        invoke(0x4dac7b, art, game<P>(0x540954), name, 0);
-        P image = invoke<P>(0x4dbb56, art, 2, at<int>(screen, 0x10));
+        invoke(gameEntry::initArchivePicture, art, game<P>(0x540954), name, 0);
+        P image = invoke<P>(gameEntry::tgaCanvas, art, 2, at<int>(screen, 0x10));
         at<P>(s, 0x109 + 4 * j) = image;
-        invoke(0x4db11d, art);
+        invoke(gameEntry::destroyTga, art);
         at<P>(j < 4 ? game<P>(0x540840) : game<P>(0x540790), 21 * (j % 4)) = image;
     }
-    invoke(0x49ef6d, *game<P *>(0x53e838), archive);
-    invoke(0x4c7e0d, *game<P *>(0x53e83c), s, 1);
+    invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), archive);
+    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
     dispatch(s, 0xac);
     at<P>(s, 0x333) = invoke<P>(0x494d16, s, 0, 0);
     invoke(0x4948df, s, at<P>(s, 0x333));
     at<int>(s, 0x1f5) = 1;
-    at<P>(s, 0x7bd) = game<P(__cdecl *)(int, int)>(0x45aa70)(96, 19);
+    at<P>(s, 0x7bd) = game<P(__cdecl *)(int, int)>(gameEntry::openSceneResource)(96, 19);
     if (!at<P>(s, 0x7bd))
         return;
-    int cue = at<int>(s, 0x7b9) = AttachNarration(*game<P *>(0x53e9d0), nullptr, at<P>(s, 0x7bd));
+    int cue = at<int>(s, 0x7b9) = AttachNarration(gameAbi::slot(gameSlot::mixer), nullptr, at<P>(s, 0x7bd));
     if (unsigned(cue) < 31)
         at<int>(s, 0x7c1) |= 1 << cue;
-    StartCue(*game<P *>(0x53e9d0), nullptr, cue);
-    invoke(0x4d4373, puzzle::cursor(), 1);
-    invoke(0x4c801f, *game<P *>(0x53e83c), s, 0, 1000);
+    StartCue(gameAbi::slot(gameSlot::mixer), nullptr, cue);
+    invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
+    invoke(0x4c801f, gameAbi::slot(gameSlot::windows), s, 0, 1000);
 }
 
 extern "C" P __fastcall AcquireGridActor(P s, void *, int kind, int pose)
@@ -218,7 +218,7 @@ extern "C" void __fastcall ActorGridKey(P s, void *, int key)
     if (s[0x1fa])
     {
         if (key == VK_ESCAPE)
-            invoke(0x4c2390, s, 0);
+            invoke(gameEntry::endDialog, s, 0);
         else
             invoke(0x49650d, s);
         return;
@@ -242,19 +242,19 @@ extern "C" void __fastcall ActorGridKey(P s, void *, int key)
             invoke(0x4964ce, s, actor);
         return;
     case VK_SPACE:
-        invoke(0x496384, s, actor);
+        invoke(gameEntry::fireRailShot, s, actor);
         return;
     case VK_ESCAPE:
-        invoke(0x4c2390, s, 0);
+        invoke(gameEntry::endDialog, s, 0);
         return;
     case VK_F1:
     case VK_F4:
-        invoke(0x4c7ff1, *game<P *>(0x53e83c), 0, -1);
+        invoke(0x4c7ff1, gameAbi::slot(gameSlot::windows), 0, -1);
         if (key == VK_F1)
-            invoke(0x4212c0, *game<P *>(0x53e840), s, 924);
+            invoke(gameEntry::showHelpRecord, gameAbi::slot(gameSlot::helpHistory), s, 924);
         else
-            game<void(__cdecl *)()>(0x40d810)();
-        invoke(0x4c807f, *game<P *>(0x53e83c), 0, -1);
+            game<void(__cdecl *)()>(gameEntry::showHintPrompt)();
+        invoke(0x4c807f, gameAbi::slot(gameSlot::windows), 0, -1);
         if (key == VK_F1)
             return;
         break;

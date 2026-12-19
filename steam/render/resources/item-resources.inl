@@ -10,10 +10,10 @@ struct Picture {
     {
         char name[32]{};
         sprintf_s(name, travel ? "trav%03d.gif" : "inv%03d.gif", id);
-        invoke(0x4dac7b, file, game<P>(travel ? 0x53b3f0 : 0x53f6c4), name, 0);
-        image = invoke<P>(0x4dbb56, file, mode, at<int>(screen(), 16));
+        invoke(gameEntry::initArchivePicture, file, game<P>(travel ? 0x53b3f0 : 0x53f6c4), name, 0);
+        image = invoke<P>(gameEntry::tgaCanvas, file, mode, at<int>(screen(), 16));
     }
-    ~Picture() { invoke(0x4db11d, file); }
+    ~Picture() { invoke(gameEntry::destroyTga, file); }
 };
 
 static void thumbnail(P self, int id, bool travel)
@@ -72,7 +72,7 @@ extern "C" void __cdecl FormatItemTitle(P item, char *out, unsigned capacity)
     char text[257]{};
     auto append = [&](int id) {
         int used = static_cast<int>(strlen(text));
-        if (used < 256) invoke(0x4d986a, *game<P *>(0x53e844), id, text+used, 256-used);
+        if (used < 256) invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, text+used, 256-used);
     };
     if (!item[0xdd]) append(5000 + at<unsigned short>(item, 0xd9));
     else if (int id = at<unsigned short>(item, 0xdb)) {
@@ -86,7 +86,7 @@ extern "C" void __cdecl FormatItemTitle(P item, char *out, unsigned capacity)
 
 extern "C" P __fastcall InitExaminationDialog(P self, void *)
 {
-    invoke(0x4c1fb0, self, 1006, 0, 0);
+    invoke(gameEntry::initGameDialog, self, 1006, 0, 0);
     invoke(0x48d9d0, self+0x199);
     at<raster::Region>(self, 0x27f) = {};
     at<raster::Region>(self, 0x297) = {};
@@ -95,7 +95,7 @@ extern "C" P __fastcall InitExaminationDialog(P self, void *)
     for (int field : {0x189, 0x18d, 0x191, 0x27b, 0x105}) at<P>(self, field) = nullptr;
     at<int>(self, 0x252) = -1;
     ExamineLayout(self, screen());
-    invoke(0x4c224d, self, 0, 0, font, 8, 16, 0, 0, 640, 480);
+    invoke(gameEntry::customizeDialog, self, 0, 0, font, 8, 16, 0, 0, 640, 480);
     return self;
 }
 
@@ -110,17 +110,17 @@ extern "C" void __fastcall DestroyExaminationDialog(P self, void *)
     for (int field : {0x191, 0x27b})
         if (P memory = at<P>(self, field)) helpEvents::release(memory);
     int cue = at<int>(self, 0x252);
-    if (cue != -1) StopCue(*game<P *>(0x53e9d0), nullptr, cue);
+    if (cue != -1) StopCue(gameAbi::slot(gameSlot::mixer), nullptr, cue);
     invoke(0x48da96, self+0x199);
     invoke(0x4c21e5, self);
 }
 
 extern "C" void __fastcall CloseExaminationDialog(P self, void *)
 {
-    invoke(0x4c80ad, puzzle::manager(), 10, self);
+    invoke(gameEntry::killTimer, puzzle::manager(), 10, self);
     if (at<int>(self, 0x266) >= 0) {
         P captions = at<P>(sceneEvents::root(), 0xc4);
-        invoke(0x49ac17, captions);
+        invoke(gameEntry::clearVoiceCaption, captions);
         captions[0x127] = self[0x2a7];
         invoke(0x49b864, captions, at<unsigned>(self, 0x2a8) & 0xffffff);
         invoke(0x49b7d7, captions, at<unsigned short>(self, 0x2ab) | (self[0x2ad] << 16));
@@ -128,10 +128,10 @@ extern "C" void __fastcall CloseExaminationDialog(P self, void *)
         invoke(0x49b8be, captions, box.left, box.top, abs(box.right-box.left)+1, abs(box.bottom-box.top)+1);
     }
     if (!at<int>(self, 0x24e)) {
-        StopCue(*game<P *>(0x53e9d0), nullptr, at<int>(self, 0x252));
+        StopCue(gameAbi::slot(gameSlot::mixer), nullptr, at<int>(self, 0x252));
         at<int>(self, 0x252) = -1;
     }
-    invoke(0x4c2390, self, 2);
+    invoke(gameEntry::endDialog, self, 2);
 }
 }
 
@@ -161,15 +161,15 @@ extern "C" void __fastcall MarkVisibleInventory(P self, void *)
 extern "C" void __fastcall CacheVisibleInventory(P self, void *)
 {
     using views::invoke;
-    P reader = *game<P *>(0x53e838);
-    P archive = invoke<P>(0x49eacb, reader, game<P>(0x53f6cc), 0);
+    P reader = gameAbi::slot(gameSlot::packReader);
+    P archive = invoke<P>(gameEntry::openGameArchive, reader, game<P>(0x53f6cc), 0);
     if (!at<P>(self, 8)) {
         alignas(4) unsigned char image[48]{};
-        invoke(0x4dac7b, image, game<P>(0x53f6e4), game<P>(0x53f6d4), 0);
-        at<P>(self, 8) = invoke<P>(0x4dbb56, image, 2, at<int>(itemResources::screen(), 16));
-        invoke(0x4db11d, image);
+        invoke(gameEntry::initArchivePicture, image, game<P>(0x53f6e4), game<P>(0x53f6d4), 0);
+        at<P>(self, 8) = invoke<P>(gameEntry::tgaCanvas, image, 2, at<int>(itemResources::screen(), 16));
+        invoke(gameEntry::destroyTga, image);
     }
     MarkVisibleInventory(self, nullptr);
     visibleInventory(self, [self](int id) { itemResources::CacheItemThumbnail(self, nullptr, id); });
-    if (archive) invoke(0x49ef6d, reader, archive);
+    if (archive) invoke(gameEntry::closeStream, reader, archive);
 }

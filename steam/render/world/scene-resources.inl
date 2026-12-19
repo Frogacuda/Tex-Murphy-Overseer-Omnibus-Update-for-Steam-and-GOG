@@ -23,7 +23,7 @@ struct File {
         }
         CloseHandle(file);
     }
-    ~File() { if (bytes) game<void(__cdecl *)(P)>(0x424b8a)(bytes); }
+    ~File() { if (bytes) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(bytes); }
     bool contains(unsigned start, unsigned count, unsigned stride) const
     {
         return start <= size && count <= (size-start)/stride;
@@ -128,7 +128,7 @@ extern "C" int __fastcall CollectSceneRegions(P scene, void *, unsigned x, unsig
 namespace sceneFiles {
 extern "C" void __fastcall ReleaseSceneResources(P scene, void *)
 {
-    auto release = game<void(__cdecl *)(P)>(0x424b8a);
+    auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
     auto drop = [release](P owner, int offset) {
         if (P data = at<P>(owner, offset)) release(data);
     };
@@ -229,7 +229,7 @@ extern "C" int __fastcall AdvanceSceneTexture(AnimationBlocks::Stream *stream, v
                                                const unsigned char *levels, int count)
 {
     if (count <= 0 || !stream->header || stream->header->frames <= 1) return 0;
-    P displayView = at<P>(*game<P *>(0x53e9cc), 0x114);
+    P displayView = at<P>(gameAbi::slot(gameSlot::scene), 0x114);
     int pitch = 0;
     stream->pixels = views::dispatch<P>(displayView, 0x4c, stream->texture, &pitch);
     if (!stream->pixels) return int(stream->number)-1;

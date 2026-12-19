@@ -10,7 +10,7 @@ extern "C" int __fastcall ApplyExamination(P self,void *)
 {
     int item = at<int>(self,0x306);
     invoke(0x42fedf,self,item);
-    P player = game<P>(0x567630);
+    P player = game<P>(gameSlot::profile);
     bool keep = false;
     int changes = 0;
     for (int i=0;i<4;++i) {
@@ -35,7 +35,7 @@ extern "C" int __fastcall ApplyExamination(P self,void *)
         int destination = self[i];
         if (destination==255) continue;
         invoke(0x44692f,player,destination,1);
-        invoke(0x4275e2,*game<P *>(0x53b118),0,-1);
+        invoke(gameEntry::refreshTravelView,*game<P *>(0x53b118),0,-1);
     }
     invoke(0x43027f,self);
     int score = at<short>(self,0x31c);
@@ -81,9 +81,9 @@ static void examine(P self,int id)
     if (animated) LocalExaminationPath(id,self[0x31a],path);
     if (!animated || usesDialog(path)) dialog(self[0x319]&16,animated,mode,1);
     else {
-        P movie = *game<P *>(0x53e9dc);
-        invoke(0x496d82,movie,path,at<int>(*game<P *>(0x53e850),0x169),0,0);
-        invoke(0x49736e,movie,0);
+        P movie = gameAbi::slot(gameSlot::movies);
+        invoke(0x496d82,movie,path,at<int>(gameAbi::slot(gameSlot::settings),0x169),0,0);
+        invoke(gameEntry::closeMovie,movie,0);
         if (id==132 || id==156) dialog(0,1,0,0);
     }
     ApplyExamination(self,nullptr);
@@ -92,7 +92,7 @@ static void examine(P self,int id)
 extern "C" int __fastcall ExamineInventoryItem(P self,void *,int id)
 {
     if (invoke<int>(0x42fe29,self,id)) {
-        if (!at<int>(*game<P *>(0x53e850),0x1cc)) {
+        if (!at<int>(gameAbi::slot(gameSlot::settings),0x1cc)) {
             self[0x31a] = 1;
             if (self[0x31b]) self[0x31b] = 1;
         }
@@ -108,14 +108,14 @@ extern "C" int __fastcall ExamineInventoryItem(P self,void *,int id)
         if (action) {
             award(action->award1);
             if (action->award2) award(action->award2);
-            invoke(0x4141b0,*game<P *>(0x53e85c),action->puzzle,action->mode,0);
+            invoke(0x4141b0,gameAbi::slot(gameSlot::script),action->puzzle,action->mode,0);
             game<P>(0x567c17)[id] |= 4;
             *game<P>(0x569631) = 1;
             if (*game<P>(0x5677f7)&1) ApplyExamination(self,nullptr);
         } else examine(self,id);
     }
     invoke(0x468693,*game<P *>(0x53f578),0);
-    invoke(0x46841b,*game<P *>(0x53f578),0);
+    invoke(gameEntry::refreshInventorySlots,*game<P *>(0x53f578),0);
     return 0;
 }
 }

@@ -1,28 +1,30 @@
+#include "canvas-record.h"
 #include "canvas-pixels.h"
 #include "keyed-scan.h"
 
 namespace raster {
 static Pixel sample(P canvas, P source, unsigned kind, int bits)
 {
-    if (!kind) return at<Pixel>(canvas,0x90);
+    auto &surface = raster::state(canvas);
+    if (!kind) return surface.ink;
     if (kind==1) {
         auto bit=reinterpret_cast<uintptr_t>(source);
-        P data=at<P>(canvas,0xf4);
+        P data=surface.sourcePixels;
         bool set=(data[bit/8] & (128u>>(bit&7)))!=0;
         if (bits==1) return set;
-        return set ? *game<Pixel *>(0x543d00) : at<Pixel>(canvas,0xd4);
+        return set ? *game<Pixel *>(0x543d00) : surface.key;
     }
     static constexpr int sizes[]={0,0,1,2,2,2,3,4};
     Pixel color=readColor(source,sizes[kind]);
     if (kind==2 || kind==5) {
         if (bits==8) return color&255;
-        P palette=at<P>(canvas,0xf0);
+        P palette=surface.sourcePalette;
         return palette ? readColor(palette+4*color,4) : 0;
     }
     if (kind==3 || kind==4) color=unpack16(color,kind==4);
     if (bits==8) return game<P>(0x543d0c)[pack16(color,false)];
     if (bits==15 || bits==16) return pack16(color,bits==16);
-    if (bits==32 && kind!=7 && at<int>(canvas,0xc8)) color<<=8;
+    if (bits==32 && kind!=7 && surface.padFirst) color<<=8;
     return color;
 }
 
@@ -79,16 +81,17 @@ static Pixel mix(unsigned mode,Pixel ink,Pixel old,unsigned amount,unsigned dept
 
 static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
 {
-    unsigned flags=at<unsigned short>(canvas,0x5e);
+    auto &surface = raster::state(canvas);
+    unsigned flags=surface.flags;
     unsigned kind=flags&7, mode=(flags>>4)&15;
-    int bits=at<int>(canvas,16), bytes=(bits+7)/8;
+    int bits=surface.bits, bytes=(bits+7)/8;
     bool keyed=kind && (flags&8);
-    int step=at<int>(canvas,0xe0);
-    unsigned fraction=at<unsigned>(canvas,0xdc), &phase=at<unsigned>(canvas,0xe4);
-    Pixel key=at<Pixel>(canvas,0xd4);
+    int step=surface.step;
+    unsigned fraction=surface.fraction, &phase=surface.phase;
+    Pixel key=surface.key;
     if (bits==32 && !mode && !(flags&0x100)) {
         if (!kind) {
-            std::fill_n(dst,count,at<Pixel>(canvas,0x90));
+            std::fill_n(dst,count,surface.ink);
             dst+=count;
             return;
         }
@@ -106,10 +109,10 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
         }
     }
     static constexpr int strides[]={0,1,1,2,2,2,3,4};
-    if ((kind==1 && !at<P>(canvas,0xf4)) || (kind>1 && !src)) return;
-    unsigned short *mask=at<unsigned short *>(canvas,0x78);
-    unsigned depth=at<unsigned short>(canvas,0xd8);
-    unsigned amount=at<unsigned>(canvas,0xe8);
+    if ((kind==1 && !surface.sourcePixels) || (kind>1 && !src)) return;
+    unsigned short *mask=surface.depthBuffer;
+    unsigned depth=surface.depth;
+    unsigned amount=surface.amount;
     auto input=reinterpret_cast<uintptr_t>(src), output=reinterpret_cast<uintptr_t>(dst);
     for (unsigned i=0;i<count;++i) {
         Pixel ink=sample(canvas,reinterpret_cast<P>(input),kind,bits);
@@ -120,7 +123,7 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
         unsigned stored=mask && ((flags&0x100)||mode==8||mode==11||mode==12)?mask[i]:0;
         if (!skip && (!(flags&0x100) || (mask && depthPass(flags,depth,stored)))) {
             if (bits==1) {
-                auto &byte=at<P>(canvas,0x44)[output/8];
+                auto &byte=surface.pixels[output/8];
                 unsigned bit=128u>>(output&7);
                 if (kind==1 && mode==0) ink|=Pixel((byte&bit)!=0);
                 Pixel value=mix(mode,ink,bool(byte&bit),amount,stored,bits);
@@ -130,7 +133,7 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
                 Pixel value=ink;
                 if (mode) {
                     Pixel old=readColor(p,bytes);
-                    bool shifted=bits==32 && at<int>(canvas,0xc8) && mode>=5;
+                    bool shifted=bits==32 && surface.padFirst && mode>=5;
                     value=mix(mode,shifted?ink>>8:ink,shifted?old>>8:old,mode==8?depth:amount,stored,bits);
                     if (shifted) value<<=8;
                 }

@@ -16,8 +16,8 @@ static int load(P view,const char *path,int room,int slot,bool restore)
     if (!path || !*path || strnlen_s(path,256)>=256) return E_INVALIDARG;
     P &scene = at<P>(view,0x11c);
     if (restore && !scene) return -1;
-    invoke(0x49736e,*game<P *>(0x53e9dc),0);
-    P video = *game<P *>(0x564f14);
+    invoke(gameEntry::closeMovie,gameAbi::slot(gameSlot::movies),0);
+    P video = gameAbi::slot(gameSlot::video);
     P raster = at<P>(view,0x114);
     if ((at<int>(video,0x1ac6)&8) && !invoke<int>(0x4e6c09,video,17))
         invoke(0x4f942d,view);
@@ -27,37 +27,37 @@ static int load(P view,const char *path,int room,int slot,bool restore)
     int &animate = at<int>(view,0x924);
     loading = animate = 1;
     if (!restore) {
-        invoke(0x41ea3b,*game<P *>(0x53e848),0);
+        invoke(gameEntry::showChapterArtwork,gameAbi::slot(gameSlot::rootView),0);
         at<int>(view,0x998) = slot;
         memmove(view+8,path,strlen(path)+1);
         path = reinterpret_cast<char *>(view+8);
         at<int>(view,0x108) = room;
         invoke(0x4f8114,view);
     }
-    invoke(0x4d0656,puzzle::cursor(),6);
+    invoke(gameEntry::selectPointerStyle,puzzle::cursor(),6);
     P &gauge = *game<P *>(0x5952fc);
     // A display change can interrupt the progress dialog's message pump.
     // Restart an incomplete load, but keep the live scene on ordinary restores.
     if (restore && gauge) {
         dismiss(gauge);
-        invoke(0x4f572e,view);
+        invoke(gameEntry::closeSceneView,view);
         return load(view,path,room,slot,false);
     }
     if (restore && *game<P>(0x567735)) {
-        invoke(0x4f572e,view);
+        invoke(gameEntry::closeSceneView,view);
         loading = 0;
         return 0;
     }
-    P strings = *game<P *>(0x53e844);
+    P strings = gameAbi::slot(gameSlot::resources);
     char fmt[128]{},name[128]{},caption[256]{};
-    invoke(0x4d986a,strings,restore?16018:16017,fmt,128);
-    invoke(0x4d986a,strings,5000+room,name,128);
+    invoke(gameEntry::getString,strings,restore?16018:16017,fmt,128);
+    invoke(gameEntry::getString,strings,5000+room,name,128);
     snprintf(caption,sizeof caption,fmt,name);
     auto fail = [&]() {
         dismiss(gauge);
-        invoke(0x4d0656,puzzle::cursor(),5);
+        invoke(gameEntry::selectPointerStyle,puzzle::cursor(),5);
         loading = 0;
-        invoke(0x4f572e,view);
+        invoke(gameEntry::closeSceneView,view);
         return -1;
     };
     P dialog = views::allocate(0x222);
@@ -109,7 +109,7 @@ static int load(P view,const char *path,int room,int slot,bool restore)
     if (!success) return fail();
     dismiss(gauge);
     dispatch(raster,0x14,0);
-    invoke(0x4d0656,puzzle::cursor(),5);
+    invoke(gameEntry::selectPointerStyle,puzzle::cursor(),5);
     for (int drain : {0x42a82a,0x42a89e})
         game<void(__cdecl *)(P)>(drain)(*game<P *>(0x53e830));
     loading = 0;

@@ -27,7 +27,7 @@ try
 {
     *image = {};
     auto allocate = game<P(__cdecl *)(unsigned)>(0x424b65);
-    auto release = game<void(__cdecl *)(P)>(0x424b8a);
+    auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
     P data;
     int length = readPicture(archive ? archive : name, archive ? name : nullptr, false, data);
     std::unique_ptr<unsigned char, decltype(release)> source(data, release);

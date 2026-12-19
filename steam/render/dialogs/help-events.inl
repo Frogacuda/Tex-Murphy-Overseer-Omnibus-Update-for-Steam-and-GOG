@@ -1,11 +1,11 @@
 namespace helpEvents {
 using views::invoke;
 using views::dispatch;
-static P archive() { return *game<P *>(0x53e838); }
-static P history() { return *game<P *>(0x53e840); }
-static P child(P panel, int id) { return invoke<P>(0x4c4845, panel, id); }
+static P archive() { return gameAbi::slot(gameSlot::packReader); }
+static P history() { return gameAbi::slot(gameSlot::helpHistory); }
+static P child(P panel, int id) { return invoke<P>(gameEntry::dialogItem, panel, id); }
 static P allocate(unsigned size) { return game<P(__cdecl *)(unsigned)>(0x424b65)(size); }
-static void release(P p) { game<void(__cdecl *)(P)>(0x424b8a)(p); }
+static void release(P p) { game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(p); }
 
 extern "C" void __fastcall InitHelpSearch(P self, void *)
 {
@@ -18,7 +18,7 @@ extern "C" void __fastcall InitHelpSearch(P self, void *)
         char *context = nullptr;
         for (char *word = strtok_s(text, game<char *>(0x53af74), &context); word;
              word = strtok_s(nullptr, game<char *>(0x53af78), &context)) {
-            int index = invoke<int>(0x4e4a26, list, word, 0);
+            int index = invoke<int>(gameEntry::addListRow, list, word, 0);
             invoke(0x4e5322, list, index, id);
         }
     }
@@ -26,11 +26,11 @@ extern "C" void __fastcall InitHelpSearch(P self, void *)
     if (*query) {
         int row = invoke<int>(0x4e5174, list, query);
         if (row >= 0) {
-            invoke(0x4e48bd, list, row);
+            invoke(gameEntry::chooseRow, list, row);
             invoke(0x4e4978, list, row);
             invoke(0x4cfa2f, edit, query, 1);
         }
-    } else if (invoke<int>(0x4e54fe, list)) invoke(0x4e48bd, list, 0);
+    } else if (invoke<int>(0x4e54fe, list)) invoke(gameEntry::chooseRow, list, 0);
     dispatch(list, 0xac);
     dispatch(edit, 0xac);
 }
@@ -40,7 +40,7 @@ extern "C" void __fastcall HelpSearchAction(P self, void *, P control, int event
     P list = at<P>(self, 0x105);
     int &topic = at<int>(self, 0x10d);
     switch (at<int>(control, 0x24)) {
-    case 2: invoke(0x4c2390, self, -1); break;
+    case 2: invoke(gameEntry::endDialog, self, -1); break;
     case 0x803:
         if (event == 601) {
             char text[65]{};
@@ -48,17 +48,17 @@ extern "C" void __fastcall HelpSearchAction(P self, void *, P control, int event
             int row = invoke<int>(0x4e5092, list, text);
             if (row < 0) return;
             topic = invoke<int>(0x4e5370, list, row);
-            invoke(0x4e48bd, list, row);
+            invoke(gameEntry::chooseRow, list, row);
             invoke(0x4e4978, list, row);
         }
         break;
     case 0x804:
-        topic = invoke<int>(0x4e5370, list, invoke<int>(0x4e4882, list));
+        topic = invoke<int>(0x4e5370, list, invoke<int>(gameEntry::currentSelection, list));
         if (event != 502) return;
         [[fallthrough]];
     case 0x806:
-        invoke(0x4e53ad, list, invoke<int>(0x4e4882, list), game<P>(0x53ae70));
-        invoke(0x4c2390, self, topic);
+        invoke(0x4e53ad, list, invoke<int>(gameEntry::currentSelection, list), game<P>(0x53ae70));
+        invoke(gameEntry::endDialog, self, topic);
         break;
     }
 }
@@ -70,14 +70,14 @@ extern "C" P __fastcall LoadHelpRecord(P self, void *, int id)
     body = nullptr;
     int offset = at<int>(at<P>(self, 0x116), id*4);
     P file = at<P>(self, 0);
-    if (offset < 0 || invoke<int>(0x49f57a, archive(), file, offset, 0) == -1 ||
-        invoke<int>(0x49f269, archive(), file, self+0x11a, 0x108) == -1) return nullptr;
+    if (offset < 0 || invoke<int>(gameEntry::seekStream, archive(), file, offset, 0) == -1 ||
+        invoke<int>(gameEntry::readStream, archive(), file, self+0x11a, 0x108) == -1) return nullptr;
     int bytes = at<unsigned short>(self, 0x11e);
     body = allocate(bytes);
     if (!body) return nullptr;
     memset(body, 0, bytes);
-    if (invoke<int>(0x49f57a, archive(), file, at<int>(self, 0x11a), 0) == -1 ||
-        invoke<int>(0x49f269, archive(), file, body, bytes) == -1) return nullptr;
+    if (invoke<int>(gameEntry::seekStream, archive(), file, at<int>(self, 0x11a), 0) == -1 ||
+        invoke<int>(gameEntry::readStream, archive(), file, body, bytes) == -1) return nullptr;
     // Subsequent title reads use the same tokenizer state.
     game<P(__cdecl *)(P,P)>(0x519150)(self+0x122, game<P>(0x53af98));
     return body;
@@ -103,7 +103,7 @@ extern "C" void __fastcall SelectHelpRecord(P self, void *, int id)
     if (type == 2) {
         dispatch(self, 0xa8, 1);
         panelCommands::playClip(reinterpret_cast<const char *>(title),
-                                at<int>(*game<P *>(0x53e850), 0x169), false, true);
+                                at<int>(gameAbi::slot(gameSlot::settings), 0x169), false, true);
         for (int drain : {0x42a82a, 0x42a89e}) game<void(__cdecl *)(P)>(drain)(*game<P *>(0x53e830));
         dispatch(self, 0xa4);
     }
@@ -118,13 +118,13 @@ extern "C" int __fastcall ShowHelpRecord(P self, void *, P parent, int id)
     };
     bool ready = self[0x226] || invoke<int>(0x421124, self);
     if (!ready || !LoadHelpRecord(self, nullptr, id)) {
-        P resources = *game<P *>(0x53e844);
-        P caption = invoke<P>(0x4d98e8, resources, 15000);
-        invoke(0x4c0d51, parent, invoke<P>(0x4d98e8, resources, ready ? 15002 : 15001), caption, 2);
+        P resources = gameAbi::slot(gameSlot::resources);
+        P caption = invoke<P>(gameEntry::lookupGameString, resources, 15000);
+        invoke(gameEntry::windowMessageDialog, parent, invoke<P>(gameEntry::lookupGameString, resources, ready ? 15002 : 15001), caption, 2);
         return finish(0);
     }
     invoke(0x421764, self, id);
-    invoke(0x49736e, *game<P *>(0x53e9dc), 1);
+    invoke(gameEntry::closeMovie, gameAbi::slot(gameSlot::movies), 1);
     P memory = allocate(0x11e);
     if (!memory) return finish(0);
     P title = invoke<P>(0x421703, self);
@@ -159,12 +159,12 @@ extern "C" void __fastcall InitTextOptions(P self, void *)
 extern "C" void __fastcall JournalHintTimer(P self, void *, int id)
 {
     if (id != 21) return invoke(0x406fc2, self, id);
-    invoke(0x4c80ad, puzzle::manager(), 21, self);
+    invoke(gameEntry::killTimer, puzzle::manager(), 21, self);
     at<int>(self, 0x12c) = 0;
     int x = 0, y = 0;
-    invoke(0x4d398f, puzzle::cursor(), &x, &y);
+    invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
     char label[61]{};
-    invoke(0x4d986a, *game<P *>(0x53e844), at<int>(self, 0x128)+5000, label, 60);
+    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), at<int>(self, 0x128)+5000, label, 60);
     P &hint = at<P>(self, 0x130);
     if (hint) dispatch(hint, 0x9c, 1);
     hint = nullptr;

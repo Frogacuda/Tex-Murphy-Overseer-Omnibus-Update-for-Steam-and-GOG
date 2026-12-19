@@ -1,4 +1,6 @@
 #include "contracts.h"
+#include "../game-abi.h"
+#include "../game-addresses.h"
 #include "sqsh.h"
 #include "cues.h"
 #include "../diagnostics.h"
@@ -16,21 +18,32 @@ namespace overseer
 // Never hold the output mutex across a call back into the client.
 namespace overseer
 {
-using Record = unsigned char *;
-template<class T> static T &field(Record p, size_t offset)
-{
-    return *reinterpret_cast<T *>(p + offset);
+using gameAbi::Record;
+using gameAbi::game;
+using gameAbi::at;
+// Existing game services called by the mixer adapter.
+namespace audioEntry {
+constexpr unsigned playbackLock = 0x5952e0;
+constexpr unsigned initializeStream = 0x4f32ed;
+constexpr unsigned releaseStream = 0x4f3377;
+constexpr unsigned releaseRoom = 0x4f316b;
+constexpr unsigned stop = 0x4f258e;
+constexpr unsigned startSpeech = 0x4f2450;
+constexpr unsigned startRoom = 0x4f23bd;
+constexpr unsigned readWave = 0x4f3588;
+constexpr unsigned findRoomSlot = 0x4f1eeb;
+constexpr unsigned pause = 0x4f26ed;
+constexpr unsigned resume = 0x4f27da;
 }
-template<class T> static T client(unsigned address)
-{
-    return reinterpret_cast<T>(reinterpret_cast<Record>(GetModuleHandleW(nullptr)) + address - 0x400000);
-}
+
+#include "cue-layout.inl"
+
 struct PlaybackLock
 {
     CRITICAL_SECTION *lock;
-    explicit PlaybackLock(Record mixer) : PlaybackLock(!mixer || field<int>(mixer, 0x100)) {}
+    explicit PlaybackLock(Record mixer) : PlaybackLock(!mixer || reinterpret_cast<Session*>(mixer)->locked) {}
     explicit PlaybackLock(bool enabled) :
-        lock(enabled ? client<CRITICAL_SECTION *>(0x5952e0) : nullptr)
+        lock(enabled ? game<CRITICAL_SECTION *>(audioEntry::playbackLock) : nullptr)
     {
         if (lock)
             EnterCriticalSection(lock);

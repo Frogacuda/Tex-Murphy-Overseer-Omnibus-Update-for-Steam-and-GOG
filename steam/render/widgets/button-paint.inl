@@ -14,13 +14,13 @@ static void buttonCaption(P self, P canvas, Region box, P label, bool pressed, b
     if (invoke<int>(0x4c82c6, puzzle::manager(), 1)) {
         pen(self, canvas, 0x62);
         position(canvas, x + 1, y + 1);
-        invoke(0x4a75eb, canvas, label, 1);
+        invoke(gameEntry::drawText, canvas, label, 1);
     }
     bool disabled = (self[0x2c] & 8) != 0;
     if (pressed || (focused && !disabled)) pen(game<P>(0x594018), canvas, 0x2d);
     else pen(self, canvas, disabled ? 0x6b : 0x59);
     position(canvas, x, y);
-    invoke(0x4a75eb, canvas, label, 1);
+    invoke(gameEntry::drawText, canvas, label, 1);
 }
 
 static void buttonImage(P self, P canvas, Region box, P normal, bool pressed)
@@ -79,7 +79,7 @@ static void raisedEdges(P self, P canvas, Region &box, bool pressed, bool focuse
 extern "C" void __fastcall PaintStandardButton(P self, void *, unsigned char action)
 {
     using namespace controlPaint;
-    if (!invoke<int>(0x4c0f18, self) || (self[0x2c] & 2)) return;
+    if (!invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 2)) return;
     Paint paint(self);
     P canvas = paint.canvas;
     Region box = at<Region>(self, 0x14);

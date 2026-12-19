@@ -16,7 +16,7 @@ extern "C" void __fastcall SoundMenuKey(P self, void *, int key)
 extern "C" void __fastcall SequenceDialogKey(P self, void *, int key)
 {
     if (key == VK_TAB) views::tabToControl(self, views::FocusPoint::Center);
-    else if (key == VK_ESCAPE) views::invoke(0x4c2390, self, 0);
+    else if (key == VK_ESCAPE) views::invoke(gameEntry::endDialog, self, 0);
     else {
         views::invoke(0x440bb1, self, key);
         if (game<int(__cdecl *)(int)>(0x5190b0)(key)) views::invoke(0x4c48f5, self, key);

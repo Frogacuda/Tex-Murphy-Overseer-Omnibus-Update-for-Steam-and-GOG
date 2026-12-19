@@ -22,24 +22,24 @@ extern "C" P __fastcall InitJigsawPanel(P self, void *)
     puzzle::initBoard(self, 10, 0x52cbb0);
     at<int>(self, 0x120f) = at<int>(self, 0x1213) = 0;
     alignas(4) unsigned char image[0x30]{};
-    invoke<P>(0x4dac7b, image, game<P>(0x53fb20), game<P>(0x53fb10), 0);
+    invoke<P>(gameEntry::initArchivePicture, image, game<P>(0x53fb20), game<P>(0x53fb10), 0);
     P canvas = at<P>(puzzle::manager(), 0x1c);
-    at<P>(self, 0x120b) = invoke<P>(0x4dbb56, image, 2, at<int>(canvas, 0x10));
+    at<P>(self, 0x120b) = invoke<P>(gameEntry::tgaCanvas, image, 2, at<int>(canvas, 0x10));
     invoke(0x432f84, self, game<P>(0x53fb38), game<P>(0x53fb2c), 1, 0);
-    invoke(0x4db11d, image);
+    invoke(gameEntry::destroyTga, image);
     return self;
 }
 
 extern "C" P __fastcall InitBrickPanel(P self, void *)
 {
     puzzle::initBoard(self, 9, 0x52a970);
-    P image = game<P(__cdecl *)(P,P)>(0x4848e0)(game<P>(0x53aa6c), game<P>(0x53aa60));
+    P image = game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(game<P>(0x53aa6c), game<P>(0x53aa60));
     if (!image) {
         self[0x120a] = 1;
         return self;
     }
     for (unsigned offset : {0x101, 0x105})
-        views::invoke(0x4a7d7c, at<P>(self, offset), 110, 110, image);
+        views::invoke(gameEntry::blitCanvas, at<P>(self, offset), 110, 110, image);
     puzzle::dispose(image);
     self[0x123a] = 255;
     self[0x1239] = self[0x1238] = 0;
@@ -54,13 +54,13 @@ extern "C" P __fastcall InitLetterDial(P self, void *, int variant)
     at<int>(self, 0x4e9) = at<int>(self, 0x4ed) = 0;
     memcpy(self + 0x4db, "     ", 6);
     if (!variant) at<int>(self, 0x1c1) += 2;
-    P state = game<P>(0x567630);
+    P state = game<P>(gameSlot::profile);
     if (invoke<int>(0x446a3b, state, 4) || invoke<int>(0x446a3b, state, 5)) {
         puzzle::dispose(at<P>(self, 0x1b9), 0x9c);
         at<P>(self, 0x1b9) = nullptr;
         *game<P>(0x5677f7) = 1;
     }
-    at<P>(self, 0x4e1) = invoke<P>(0x4da235, *game<P *>(0x53e844), game<P>(0x53fe48), game<P>(0x53fe3c));
+    at<P>(self, 0x4e1) = invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources), game<P>(0x53fe48), game<P>(0x53fe3c));
     return self;
 }
 
@@ -125,13 +125,13 @@ extern "C" P __fastcall InitTextPuzzle(P self, void *, int variant)
     puzzle::initPattern(self, variant + 15, 0x52c240);
     at<int>(self, 0x5f9) = at<int>(self, 0x5fd) = -1;
     self[0x609] = 0;
-    P resources = *game<P *>(0x53e844);
-    at<P>(self, 0x605) = invoke<P>(0x4da235, resources, game<P>(0x53d91c), game<P>(0x53d910));
+    P resources = gameAbi::slot(gameSlot::resources);
+    at<P>(self, 0x605) = invoke<P>(gameEntry::readSmoothFont, resources, game<P>(0x53d91c), game<P>(0x53d910));
     at<P>(self, 0xd9) = *game<P *>(0x53e864);
     memset(self + 0x4f5, 0, 5 * 26);
     for (int i = 0; i < 5; ++i)
-        invoke<char *>(0x4d986a, resources, 640 + i, self + 0x4f5 + i * 26, 26);
+        invoke<char *>(gameEntry::getString, resources, 640 + i, self + 0x4f5 + i * 26, 26);
     if (!variant) at<int>(self, 0x1c1) += 2;
-    invoke<char *>(0x4d986a, resources, 645, self + 0x4db, 26);
+    invoke<char *>(gameEntry::getString, resources, 645, self + 0x4db, 26);
     return self;
 }

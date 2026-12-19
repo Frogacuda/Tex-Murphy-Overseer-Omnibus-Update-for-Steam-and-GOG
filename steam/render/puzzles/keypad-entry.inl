@@ -2,7 +2,7 @@ extern "C" void __fastcall PressEntryKey(P self, void *, P control, int event) {
     using namespace views;
     if (event != 100) return;
     const int id = at<int>(control, 0x24);
-    if (id == 1 || id == 2) return invoke(0x4c2390, self, 0);
+    if (id == 1 || id == 2) return invoke(gameEntry::endDialog, self, 0);
     auto &done = *game<P>(0x5677f7);
     if (done || id < 2200 || id > 2211) return;
     auto &used = at<int>(self, 0x4db);
@@ -11,14 +11,14 @@ extern "C" void __fastcall PressEntryKey(P self, void *, P control, int event) {
     auto &code = at<char *>(self, 0x4f4);
     auto &displayed = at<int>(self, 0x4fc);
     const bool alternate = at<int>(self, 0x4ec) == 1;
-    auto wait = game<void(__cdecl *)(int,int)>(0x41f39e);
+    auto wait = game<void(__cdecl *)(int,int)>(gameEntry::waitPuzzleInput);
     auto accept = [&] {
         done = 1;
-        invoke(0x4d4373, puzzle::cursor(), 1);
+        invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
         wait(300, 2);
-        invoke(0x44273c, self, 12, 1);
-        invoke(0x4d39c1, puzzle::cursor());
-        invoke(0x4c2390, self, 0);
+        invoke(gameEntry::playPatternCue, self, 12, 1);
+        invoke(gameEntry::showGamePointer, puzzle::cursor());
+        invoke(gameEntry::endDialog, self, 0);
     };
     auto indicator = [&](int offset, int glyph, bool error = false) {
         at<int>(self, offset) = glyph;
@@ -26,7 +26,7 @@ extern "C" void __fastcall PressEntryKey(P self, void *, P control, int event) {
         self[offset+5] = error ? 0 : 192;
         self[offset+6] = error ? 255 : 0;
     };
-    invoke(0x44273c, self, id - 2200, 0);
+    invoke(gameEntry::playPatternCue, self, id - 2200, 0);
     if (id < 2210) {
         if (used < 12) text[used++] = char('0' + id - 2200);
         if (displayed < at<int>(self, 0x500)) {

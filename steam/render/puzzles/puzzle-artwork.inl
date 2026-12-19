@@ -67,14 +67,14 @@ extern "C" void __fastcall RefreshTravelNumber(P self, void *)
     last = *game<short *>(0x56773d);
     char text[16]{};
     _itoa_s(last, text, 10);
-    int width = invoke<int>(0x4b6f91, font, text);
-    invoke(0x4a766d, panel, box.left+(abs(box.right-box.left)+1-width)/2, box.top+2, text);
+    int width = invoke<int>(gameEntry::bitmapTextWidth, font, text);
+    invoke(gameEntry::copyBitmapText, panel, box.left+(abs(box.right-box.left)+1-width)/2, box.top+2, text);
 }
 
 extern "C" void __fastcall FinishJigsawPanel(P self, void *)
 {
     auto show = [&](P archive, char *name, int x, int y) {
-        P image = game<P(__cdecl *)(P,char *)>(0x4848e0)(archive, name);
+        P image = game<P(__cdecl *)(P,char *)>(gameEntry::loadPanelArt)(archive, name);
         if (!image) return;
         BlitCanvas(at<P>(self, 0x101), nullptr, x, y, image);
         {
@@ -87,12 +87,12 @@ extern "C" void __fastcall FinishJigsawPanel(P self, void *)
     sprintf_s(name, "atm%02d.gif", at<int>(self, 0xc87));
     show(game<P>(0x53d8ec), name, 240, 186);
     // Finish the first paint before pumping messages during the pause.
-    game<void(__cdecl *)(int,int)>(0x41f39e)(1000, 0);
+    game<void(__cdecl *)(int,int)>(gameEntry::waitPuzzleInput)(1000, 0);
     show(game<P>(0x53d904), game<char *>(0x53d8f8), 99, 87);
-    invoke(0x4d4373, puzzle::cursor(), 1);
-    invoke(0x442992, self, 96, 11, 1);
-    invoke(0x4d39c1, puzzle::cursor());
-    invoke(0x4c2390, self, 0);
+    invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
+    invoke(gameEntry::speechInstructions, self, 96, 11, 1);
+    invoke(gameEntry::showGamePointer, puzzle::cursor());
+    invoke(gameEntry::endDialog, self, 0);
 }
 
 extern "C" void __fastcall RefreshTypedLetters(P self, void *, controlPaint::DrawItem *item)
@@ -120,7 +120,7 @@ extern "C" void __fastcall MarkGridTarget(P self, void *, int index, int refresh
     int y = 168 + game<P>(0x540fc0)[index];
     auto mark = [&](P canvas, int left, int top) {
         actionIcons::rgb(canvas, 0, 0, 0);
-        invoke(0x4a766d, canvas, left+488, top+y, name);
+        invoke(gameEntry::copyBitmapText, canvas, left+488, top+y, name);
     };
     // Both the reset and current board must remember solved targets.
     mark(at<P>(self, 0x101), 0, 0);

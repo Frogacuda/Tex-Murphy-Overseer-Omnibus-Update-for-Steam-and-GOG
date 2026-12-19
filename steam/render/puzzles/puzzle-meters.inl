@@ -25,17 +25,17 @@ static void rectangle(P canvas, Region box, bool filled = true)
 static void drawLabel(P canvas, int x, int y, const char *text)
 {
     controlPaint::position(canvas, x, y);
-    invoke(0x4a75eb, canvas, text, 0);
+    invoke(gameEntry::drawText, canvas, text, 0);
 }
 
 static int measure(P font, const char *text)
 {
-    return invoke<int>(0x4b41fc, font, text);
+    return invoke<int>(gameEntry::smoothTextWidth, font, text);
 }
 
 static void loadLabel(int id, char (&text)[81])
 {
-    invoke(0x4d986a, *game<P *>(0x53e844), id, text, 80);
+    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, text, 80);
 }
 
 static void presentArea(P self, Region box, bool solid = false)
@@ -107,7 +107,7 @@ extern "C" void __fastcall PaintPuzzleMeter(P self, void *, int refresh)
 extern "C" void __fastcall PaintPuzzleCaption(P self, void *, P canvas)
 {
     using namespace puzzleMeter;
-    P child = invoke<P>(0x4c4845, self, 1);
+    P child = invoke<P>(gameEntry::dialogItem, self, 1);
     auto text = dispatch<const char *>(child, 0xcc);
     P font = at<P>(self, 0x129);
     Region box = at<Region>(child, 0x14);

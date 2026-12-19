@@ -57,10 +57,10 @@ extern "C" void __fastcall InitializeGearPanel(P self, void *)
         at<Region>(strip, 16) = firstFrame(image, {7, 1});
     }
     if (!(self[0x249] & 1)) {
-        views::invoke(0x4d4373, puzzle::cursor(), 1);
+        views::invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
         views::dispatch(self, 0xa4);
-        views::invoke(0x442992, self, 96, 16, 1);
+        views::invoke(gameEntry::speechInstructions, self, 96, 16, 1);
         self[0x249] |= 1;
-        views::invoke(0x4d39c1, puzzle::cursor());
+        views::invoke(gameEntry::showGamePointer, puzzle::cursor());
     }
 }

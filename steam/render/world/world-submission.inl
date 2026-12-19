@@ -113,10 +113,10 @@ extern "C" void WINAPI AfterWorld()
 try
 {
     auto cursor = []() {
-        auto manager = *game<P *>(0x53e83c);
+        auto manager = gameAbi::slot(gameSlot::windows);
         return manager ? at<P>(manager, 0xd4) : nullptr;
     };
-    if (auto c = cursor()) game<void(__fastcall *)(P)>(0x4d39c1)(c);
+    if (auto c = cursor()) game<void(__fastcall *)(P)>(gameEntry::showGamePointer)(c);
     if (display)
     {
         display->inFrame = false;

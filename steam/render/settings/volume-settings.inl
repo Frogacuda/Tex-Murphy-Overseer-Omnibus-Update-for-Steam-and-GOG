@@ -23,12 +23,12 @@ float voiceLevel(P settings)
 }
 void applyVoiceLevel(P mixer, P settings)
 {
-    game<void(__thiscall *)(P, int, float)>(0x4f2cee)(mixer, 10, voiceLevel(settings));
+    game<gameAbi::Method<void, int, float>>(0x4f2cee)(mixer, 10, voiceLevel(settings));
 }
 METHOD AttachNarration(P mixer, void *, P sample)
 try
 {
-    int slot = game<int(__thiscall *)(P, P)>(0x4f21de)(mixer, sample);
+    int slot = game<gameAbi::Method<int, P>>(0x4f21de)(mixer, sample);
     if (slot == 10)
         applyVoiceLevel(mixer, config());
     return slot;
@@ -38,7 +38,7 @@ METHOD SoundLevel(P mixer, void *, float gain)
 try
 {
     P settings = config();
-    game<void(__thiscall *)(P, float)>(0x4f2b1f)(mixer, at<int>(settings, 0x105) ? 0.f : gain);
+    game<gameAbi::Method<void, float>>(0x4f2b1f)(mixer, at<int>(settings, 0x105) ? 0.f : gain);
     applyVoiceLevel(mixer, settings);
     return 0;
 }

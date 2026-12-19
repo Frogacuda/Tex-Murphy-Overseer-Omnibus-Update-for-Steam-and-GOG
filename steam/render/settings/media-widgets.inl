@@ -1,7 +1,7 @@
 P sliderArt[4]{};
 void sliderImages()
 {
-    auto depth = at<int>(at<P>(*game<P *>(0x53e83c), 0x1c), 0x10);
+    auto depth = at<int>(at<P>(gameAbi::slot(gameSlot::windows), 0x1c), 0x10);
     for (int i = 0; i < 4; i++)
     {
         if (sliderArt[i])
@@ -10,9 +10,9 @@ void sliderImages()
         char name[16];
         sprintf_s(name, "cfga%02d.gif", i + 1);
         alignas(8) unsigned char file[0x30]{};
-        game<P(__thiscall *)(P, char *, char *, int)>(0x4dac7b)(file, archive, name, 0);
-        sliderArt[i] = game<P(__thiscall *)(P, int, int)>(0x4dbb56)(file, 2, depth);
-        game<void(__thiscall *)(P)>(0x4db11d)(file);
+        game<gameAbi::Method<P, char *, char *, int>>(gameEntry::initArchivePicture)(file, archive, name, 0);
+        sliderArt[i] = game<gameAbi::Method<P, int, int>>(gameEntry::tgaCanvas)(file, 2, depth);
+        game<gameAbi::Method<void>>(gameEntry::destroyTga)(file);
     }
 }
 void videoValues(P dialog)
@@ -23,7 +23,7 @@ void videoValues(P dialog)
         names.push_back(std::to_string(names.size() + 1) + "  " + (m.name.empty() ? "Monitor" : m.name));
     fillCombo(item(dialog, 2115), names, p.screen());
     if (auto slider = item(dialog, 2600))
-        game<void(__thiscall *)(P, int)>(0x4dc6e8)(slider, 100 - p.gamma);
+        game<gameAbi::Method<void, int>>(0x4dc6e8)(slider, 100 - p.gamma);
     if (display)
         p.apply(display->gpu);
 }
@@ -34,8 +34,8 @@ void audioValues(P dialog)
         return;
     auto devices = outputs::enumerate();
     int choice = outputs::choose(devices, menu.midi.c_str());
-    game<int(__thiscall *)(P, int)>(0x4e551d)(list, 1);
-    auto add = game<int(__thiscall *)(P, const char *, int)>(0x4e4a26);
+    game<gameAbi::Method<int, int>>(0x4e551d)(list, 1);
+    auto add = game<int(__thiscall *)(P, const char *, int)>(gameEntry::addListRow);
     if (choice < 0)
     {
         add(list, "No MIDI device available", 0);
@@ -47,6 +47,6 @@ void audioValues(P dialog)
     {
         for (auto &device : devices)
             add(list, device.name.c_str(), 0);
-        game<int(__thiscall *)(P, int)>(0x4e48bd)(list, choice);
+        game<gameAbi::Method<int, int>>(gameEntry::chooseRow)(list, choice);
     }
 }

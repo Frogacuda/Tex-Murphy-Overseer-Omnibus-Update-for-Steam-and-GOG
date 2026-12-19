@@ -4,13 +4,13 @@ extern "C" void __fastcall PaintBrainIndicator(P self, void *, int flush, int fr
     P manager = puzzle::manager();
     P indicator = at<P>(self, 0x1b9);
     if (at<int>(at<P>(manager, 0x1c), 12) == 600) {
-        P canvas = invoke<P>(0x4c76b4, manager, P{});
-        invoke(0x41c2a3, indicator, canvas, frame);
-        invoke(0x4c7a2b, manager);
+        P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, P{});
+        invoke(gameEntry::paintPuzzleReadout, indicator, canvas, frame);
+        invoke(gameEntry::finishWindowPaint, manager);
     } else {
         invoke(0x412579, self);
         views::dispatch(self, 0xf0, at<raster::Region>(indicator, 0x14));
-        invoke(0x41c2a3, indicator, at<P>(self, 0x101), frame);
+        invoke(gameEntry::paintPuzzleReadout, indicator, at<P>(self, 0x101), frame);
         invoke(0x412445, self);
         if (flush) views::dispatch(self, 0xf4);
     }
@@ -25,13 +25,13 @@ extern "C" void __fastcall PaintBrainMeter(P self, void *)
     int amount = at<int>(self, 0x4ec);
     if (amount < 145) {
         actionIcons::rgb(canvas, 0, 0, 0);
-        views::invoke(0x4a4cfa, canvas, 32, 314, 76, 458 - amount);
+        views::invoke(gameEntry::drawCanvasRectangle, canvas, 32, 314, 76, 458 - amount);
     }
     if (amount) {
         if (amount > 90) actionIcons::rgb(canvas, 0, 192, 0);
         else if (amount > 50) actionIcons::rgb(canvas, 255, 255, 0);
         else actionIcons::rgb(canvas, 255, 0, 0);
-        views::invoke(0x4a4cfa, canvas, 32, 459 - amount, 76, 458);
+        views::invoke(gameEntry::drawCanvasRectangle, canvas, 32, 459 - amount, 76, 458);
     }
     views::invoke(0x412445, self);
 }
@@ -70,7 +70,7 @@ extern "C" void __fastcall BrainPointer(P self, void *, int x, int y)
     BrainMove(self, nullptr, &px, &py, &at<int>(self, 0x4db), reinterpret_cast<char *>(self + 0x4eb), x, y);
     views::invoke(0x41084e, self);
     if (px != x || py != y) {
-        views::invoke(0x4d2973, puzzle::cursor(), px + at<int>(self, 0x14), py + at<int>(self, 0x18));
+        views::invoke(gameEntry::positionGamePointer, puzzle::cursor(), px + at<int>(self, 0x14), py + at<int>(self, 0x18));
         views::invoke(0x4c7eef, puzzle::manager(), self);
     }
 }
@@ -120,7 +120,7 @@ static void tick(P self)
         else {
             AddBrainActor(self, nullptr, 1);
             AddBrainActor(self, nullptr, 18);
-            views::invoke(0x442992, self, 73, 37, 0);
+            views::invoke(gameEntry::speechInstructions, self, 73, 37, 0);
             self[0x24a] = 2;
         }
         at<int>(self, 0x5b0) = 190;

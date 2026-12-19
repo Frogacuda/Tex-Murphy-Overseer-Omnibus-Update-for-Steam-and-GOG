@@ -89,22 +89,22 @@ static_assert(sizeof(Header) == 55 && offsetof(Header, length) == 25);
 static bool readIndex(P owner, ArchiveRecord *file)
 {
     Header header{};
-    int got = invoke<int>(0x49f269, owner, file, &header, sizeof(Header));
-    if (invoke<int>(0x49f57a, owner, file, 0, 0) != 0) return false;
+    int got = invoke<int>(gameEntry::readStream, owner, file, &header, sizeof(Header));
+    if (invoke<int>(gameEntry::seekStream, owner, file, 0, 0) != 0) return false;
     file->extended = !memcmp(header.magic, "MDmd", 4);
     if (!file->extended && memcmp(header.magic, "LSls", 4)) return true;
     if (got != sizeof(Header)) return false;
     int start = file->extended ? 122 : 55;
     if (memcmp(header.name, "~INDEX~     ", 12))
-        return invoke<int>(0x49f57a, owner, file, 55, 0) == 55;
+        return invoke<int>(gameEntry::seekStream, owner, file, 55, 0) == 55;
     int bytes = header.entries * 17;
     if (bytes < 0 || bytes > file->length - start) return false;
     if (!bytes) return true;
-    if (invoke<int>(0x49f57a, owner, file, start, 0) != start) return false;
+    if (invoke<int>(gameEntry::seekStream, owner, file, start, 0) != start) return false;
     file->index = views::allocate(bytes);
-    if (!file->index || invoke<int>(0x49f269, owner, file, file->index, bytes) != bytes) return false;
+    if (!file->index || invoke<int>(gameEntry::readStream, owner, file, file->index, bytes) != bytes) return false;
     file->count = header.entries;
-    return invoke<int>(0x49f57a, owner, file, 0, 0) == 0;
+    return invoke<int>(gameEntry::seekStream, owner, file, 0, 0) == 0;
 }
 }
 
@@ -179,15 +179,15 @@ extern "C" int __fastcall ReadArchiveMember(P owner, void *, ArchiveRecord *file
     Lock lock(owner);
     int available{};
     int start = invoke<int>(0x49f35a, owner, file, name, &available);
-    if (start < 0 || invoke<int>(0x49f57a, owner, file, start, 0) != start) return -1;
+    if (start < 0 || invoke<int>(gameEntry::seekStream, owner, file, start, 0) != start) return -1;
     Header header{};
-    if (invoke<int>(0x49f269, owner, file, &header, 55) != 55 || header.length < 0) return -1;
+    if (invoke<int>(gameEntry::readStream, owner, file, &header, 55) != 55 || header.length < 0) return -1;
     // FindMember subtracts the standard header. MDmd adds 67 bytes.
     int extra = file->extended ? 67 : 0;
     int payload = header.compressed == 1 ? header.stored : header.length;
     if (available < extra || payload < 0 || payload > available - extra) return -1;
     if (file->extended) {
-        if (invoke<int>(0x49f57a, owner, file, 67, 1) < 0) return -1;
+        if (invoke<int>(gameEntry::seekStream, owner, file, 67, 1) < 0) return -1;
         header.encoding = 0;
     }
     P buffer = at<P>(owner, 0x1a), dictionary = at<P>(owner, 0x1e);
@@ -204,7 +204,7 @@ extern "C" int __fastcall ReadArchiveMember(P owner, void *, ArchiveRecord *file
                                    nullptr, 0, 0, header.encoding) != 0;
         source = nullptr;
     } else {
-        ok = invoke<int>(0x49f269, owner, file, *out, header.length) == header.length;
+        ok = invoke<int>(gameEntry::readStream, owner, file, *out, header.length) == header.length;
     }
     if (ok && (!_stricmp(file->name, "RMAP.LS") || !_stricmp(file->name, "CMAP.LS")))
         ok = sceneMaps::valid(*out, header.length, _stricmp(file->name, "RMAP.LS") == 0);

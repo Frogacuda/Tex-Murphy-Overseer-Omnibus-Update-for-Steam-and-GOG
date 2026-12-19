@@ -3,10 +3,10 @@ namespace magneticKey
 constexpr raster::Region strip{131, 0, 491, 479};
 static void present(P self)
 {
-    P screen = views::invoke<P>(0x4c76b4, puzzle::manager(), P{});
+    P screen = views::invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     CopyCanvasRegion(screen, nullptr, at<int>(self, 0x14) + strip.left,
                      at<int>(self, 0x18), at<P>(self, 0x105), strip);
-    views::invoke(0x4c7a2b, puzzle::manager());
+    views::invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }
 }
 
@@ -31,39 +31,39 @@ extern "C" void __fastcall ShowMagneticSequence(P self, void *)
 {
     using views::invoke;
     P pointer = at<P>(puzzle::manager(), 0xd4);
-    invoke(0x4d4373, pointer, 1);
+    invoke(gameEntry::hidePointerView, pointer, 1);
     for (int pattern = 0; pattern < 3; ++pattern) {
         DrawMagneticPattern(self, nullptr, pattern, 1);
-        game<void(__cdecl *)(int, int)>(0x41f39e)(1000, 0);
+        game<void(__cdecl *)(int, int)>(gameEntry::waitPuzzleInput)(1000, 0);
     }
     DrawMagneticPattern(self, nullptr, -1, 1);
     if (!(self[0x11fd] & 1)) {
-        invoke(0x4359d2, self, 96, 8, 1);
+        invoke(gameEntry::playPuzzleNarration, self, 96, 8, 1);
         self[0x11fd] |= 1;
     }
-    invoke(0x4d39c1, pointer);
+    invoke(gameEntry::showGamePointer, pointer);
 }
 
 extern "C" void __fastcall OpenMagneticKey(P self, void *)
 {
     using views::invoke;
-    invoke(0x431d51, self);
+    invoke(gameEntry::initializeBoardPieces, self);
     invoke(0x431c7b, self, at<raster::Region>(self, 0x550));
-    P manager = *game<P *>(0x53e838);
+    P manager = gameAbi::slot(gameSlot::packReader);
     if (auto file = OpenGameArchive(manager, nullptr, "jigsaw.ls", 0)) {
         P pattern = self + 0x120b;
         ReadArchiveMember(manager, nullptr, file, "magkey.pat", &pattern);
         CloseArchive(manager, nullptr, file);
     }
-    P screen = invoke<P>(0x4c76b4, puzzle::manager(), P{});
+    P screen = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     screen[0x5e] |= 8;
     SelectCanvasRaster(screen, nullptr, screen[0x5e] >> 4, -1);
     using Pack = Pixel *(__thiscall *)(P, Pixel *, int, int, int);
     Pixel key{};
     at<Pixel>(screen, 0xd4) = *at<Pack>(at<P>(screen, 0), 0x28)(screen, &key, 252, 0, 252);
     BlitCanvas(screen, nullptr, at<int>(self, 0x14), at<int>(self, 0x18), at<P>(self, 0x105));
-    at<void(__thiscall *)(P)>(at<P>(self, 0), 0xf0)(self);
-    invoke(0x4c7a2b, puzzle::manager());
+    at<gameAbi::Method<void>>(at<P>(self, 0), 0xf0)(self);
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
     ShowMagneticSequence(self, nullptr);
     at<int>(self, 0x1533) = 5;
 }
@@ -74,7 +74,7 @@ extern "C" void __fastcall TickMagneticKey(P self, void *, int timer)
     invoke(0x433e87, self, timer);
     int &delay = at<int>(self, 0x1533);
     if (delay == -1 || timer != 101 || --delay > 0) return;
-    if (self[0x10cc]) invoke(0x432605, self, 0);
+    if (self[0x10cc]) invoke(gameEntry::showBoardStatus, self, 0);
     invoke(0x434dc4, self, at<raster::Region>(self, 0x550));
     if (at<int>(self, 0x152b) != -1) {
         DrawMagneticPattern(self, nullptr, -1, 0);
@@ -88,6 +88,6 @@ extern "C" void __fastcall TickMagneticKey(P self, void *, int timer)
     invoke(0x431c7b, self, at<raster::Region>(self, 0x550));
     invoke(0x434ad0, self, self + 0x548);
     if (P overlay = at<P>(self, 0x10c8))
-        if (!at<int>(self, 0x18)) invoke(0x41c2a3, overlay, at<P>(self, 0x105), 3);
+        if (!at<int>(self, 0x18)) invoke(gameEntry::paintPuzzleReadout, overlay, at<P>(self, 0x105), 3);
     magneticKey::present(self);
 }

@@ -29,7 +29,7 @@ extern "C" void __fastcall PaintDialogPanel(P self, void *)
 {
     using namespace controlPaint;
     using views::invoke;
-    if (!invoke<int>(0x4c0f18, self)) return;
+    if (!invoke<int>(gameEntry::isVisible, self)) return;
     Paint paint(self);
     P canvas = paint.canvas;
     Region box = at<Region>(self, 0x14);
@@ -61,14 +61,14 @@ extern "C" void __fastcall PaintDialogPanel(P self, void *)
         FillCanvasGradient(canvas, nullptr, box, shade(self + 0x50, 10), shade(self + 0x50, -30), 8);
     }
     if (border) {
-        invoke(0x4c0098, self, canvas, box, border, 1);
-        invoke(0x4bfcfe, self, canvas, Region{title.left, title.bottom, title.right, title.bottom + 1});
+        invoke(gameEntry::shadeViewBorder, self, canvas, box, border, 1);
+        invoke(gameEntry::lowerBorder, self, canvas, Region{title.left, title.bottom, title.right, title.bottom + 1});
     }
     at<Pixel>(canvas, 0x90) = *game<Pixel *>(0x594058);
     outlineBox(canvas, box);
     P text = at<P>(self, 0x28);
     if (!text || !font) return;
-    int x = title.left + title.width() / 2 - invoke<int>(0x4b41fc, font, text) / 2;
+    int x = title.left + title.width() / 2 - invoke<int>(gameEntry::smoothTextWidth, font, text) / 2;
     int y = title.top + border / 2 + 3;
     for (int shadow = invoke<int>(0x4c82c6, manager, 1) ? 1 : 0; shadow >= 0; --shadow) {
         pen(self, canvas, shadow ? 0x62 : 0x59);

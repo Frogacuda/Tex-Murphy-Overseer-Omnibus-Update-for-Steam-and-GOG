@@ -1,16 +1,16 @@
 extern "C" void __fastcall CanvasLineTo(P self, void *, int endX, int endY)
 {
-    if (!at<P>(self, 0x44)) return;
-    int x = at<int>(self, 0x4c), y = at<int>(self, 0x50);
-    at<int>(self, 0x4c) = endX;
-    at<int>(self, 0x50) = endY;
-    x += at<int>(self, 0x18);
-    endX += at<int>(self, 0x18);
-    y += at<int>(self, 0x1c);
-    endY += at<int>(self, 0x1c);
+    if (!raster::state(self).pixels) return;
+    int x = raster::state(self).penX, y = raster::state(self).penY;
+    raster::state(self).penX = endX;
+    raster::state(self).penY = endY;
+    x += raster::state(self).originX;
+    endX += raster::state(self).originX;
+    y += raster::state(self).originY;
+    endY += raster::state(self).originY;
     if (!views::invoke<int>(0x4ae327, self, &x, &endX, &y, &endY)) return;
 
-    unsigned pattern = at<unsigned short>(self, 0x5c);
+    unsigned pattern = raster::state(self).linePattern;
     int dx = std::abs(endX - x), dy = std::abs(endY - y);
     Pixel *out{};
     if (!dy && pattern == 0xffff) {
@@ -44,25 +44,25 @@ static int copyGlyph(P self, P font, unsigned code, int x, int y)
     int width = font[0x218 + code], height = at<short>(font, 0x13);
     int start = at<unsigned short>(font, 0x18 + 2 * code);
     if (width && height > 0)
-        views::invoke(0x4a820e, self, x, y, at<P>(font, 0x31d), start, 0, start + width - 1, height - 1);
+        views::invoke(gameEntry::copyCanvasRegion, self, x, y, at<P>(font, 0x31d), start, 0, start + width - 1, height - 1);
     return width;
 }
 }
 
 extern "C" void __fastcall CopyBitmapText(P self, void *, int x, int y, P text)
 {
-    P font = at<P>(self, 0x64);
+    P font = raster::state(self).font;
     if (!font || !text) return;
-    *game<unsigned *>(0x543d00) = at<unsigned>(self, 0x90);
+    *game<unsigned *>(0x543d00) = raster::state(self).ink;
     for (; *text; ++text) x += raster::copyGlyph(self, font, *text, x, y);
 }
 
 extern "C" void __fastcall CopyBitmapLabel(P self, void *, P text, int enabled)
 {
-    P font = at<P>(self, 0x64);
+    P font = raster::state(self).font;
     if (!font || !text || !enabled) return;
     bool mark = false;
-    int &x = at<int>(self, 0x4c), &y = at<int>(self, 0x50);
+    int &x = raster::state(self).penX, &y = raster::state(self).penY;
     for (; *text; ++text) {
         if (*text == '&') {
             mark = true;

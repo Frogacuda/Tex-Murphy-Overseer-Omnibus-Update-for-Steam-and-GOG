@@ -5,7 +5,7 @@ try
 {
     auto d = display.get();
     bool previous = d && d->narration.remove(owner);
-    game<void(__thiscall *)(P,int)>(0x49ad95)(owner,flags);
+    game<gameAbi::Method<void,int>>(0x49ad95)(owner,flags);
     if (previous && display.get()==d && d->narration.ink.empty()) d->present(false);
 }
 OV_FAILURE_VOID
@@ -14,7 +14,7 @@ try
 {
     auto d = display.get();
     bool previous = d && d->narration.remove(owner);
-    at<void(__thiscall *)(P,P,int)>(at<P>(owner,0),0xc8)(owner,text,flags);
+    at<gameAbi::Method<void,P,int>>(at<P>(owner,0),0xc8)(owner,text,flags);
     if (previous && display.get()==d) d->present(false);
 }
 OV_FAILURE_VOID
@@ -30,13 +30,13 @@ try
 {
     // The transparent plane generates the outline from glyph coverage.
     if (!display || !display->narration.owner)
-        game<void(__thiscall *)(P,char *,int)>(0x4a75eb)(canvas,text,flags);
+        game<gameAbi::Method<void,char *,int>>(gameEntry::drawText)(canvas,text,flags);
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall VoiceText(P canvas, void *, char *text, int flags)
 try
 {
-    auto draw = [&] { game<void(__thiscall *)(P,char *,int)>(0x4a75eb)(canvas,text,flags); };
+    auto draw = [&] { game<gameAbi::Method<void,char *,int>>(gameEntry::drawText)(canvas,text,flags); };
     if (!display || !display->narration.owner) return draw();
     display->narration.line([&](int j) { return canvasRow(canvas,j); },draw,
                             at<int>(canvas,0x4c),at<int>(canvas,0x50));
@@ -53,13 +53,13 @@ try
 {
     if (separateSubtitles(canvas))
         return display->subtitles.clear();
-    game<void(__thiscall *)(P, int, int, int, int)>(0x4a4cfa)(canvas, x, y, right, bottom);
+    game<gameAbi::Method<void, int, int, int, int>>(gameEntry::drawCanvasRectangle)(canvas, x, y, right, bottom);
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall SubtitleLine(P canvas, void *, char *text, int flags)
 try
 {
-    auto draw = [&] { game<void(__thiscall *)(P, char *, int)>(0x4a75eb)(canvas, text, flags); };
+    auto draw = [&] { game<gameAbi::Method<void, char *, int>>(gameEntry::drawText)(canvas, text, flags); };
     auto d = display.get();
     if (!separateSubtitles(canvas) ||
         at<int>(canvas, 0x4c) != 80 || at<int>(canvas, 0x50) < 500 || at<int>(canvas, 0x50) > 545)

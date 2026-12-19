@@ -52,13 +52,13 @@ void focus(bool active)
 }
 void CALLBACK wake(HWND,UINT,UINT_PTR, DWORD)
 {
-    if (!*game<int *>(0x564efc) || !*game<P *>(0x53e83c)) return;
+    if (!*game<int *>(0x564efc) || !gameAbi::slot(gameSlot::windows)) return;
     // A callback can remove itself or run a nested dialog. Re-read each
     // slot and its time, and never touch the owner after invoking it.
     for (auto &s:slots())
     {
         if (!s.owner || !s.due(now())) continue;
-        at<void(__thiscall *)(P,int)>(at<P>(s.owner,0),0x84)(s.owner,s.id);
+        at<gameAbi::Method<void,int>>(at<P>(s.owner,0),0x84)(s.owner,s.id);
     }
 }
 }
@@ -110,7 +110,7 @@ OV_FAILURE_VOID
 extern "C" int __fastcall DispatchFilteredInput(P manager, void *)
 try
 {
-    if (at<int>(manager, 0xb0)) game<void(__thiscall *)(P)>(0x4c834c)(manager);
+    if (at<int>(manager, 0xb0)) game<gameAbi::Method<void>>(0x4c834c)(manager);
     if (at<int>(manager, 0) || at<int>(manager, 0x98)) return 1;
     game<int(__cdecl *)()>(0x42a9b7)();
     return 0;

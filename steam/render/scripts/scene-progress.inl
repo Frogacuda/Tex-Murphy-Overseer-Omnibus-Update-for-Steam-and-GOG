@@ -23,7 +23,7 @@ extern "C" P __fastcall InitSceneProgress(P self, void *, P, float total, const 
     std::snprintf(reinterpret_cast<char *>(self + 0x189), 128, "%s", detail ? detail : "");
     constexpr unsigned char colors[] = {37,200,254, 122,221,254, 1,176,235};
     std::memcpy(self + 0x209, colors, sizeof(colors));
-    views::invoke(0x4c0ee8, self);
+    views::invoke(gameEntry::setRestore, self);
     return self;
 }
 
@@ -32,13 +32,13 @@ extern "C" void __fastcall ShowSceneProgress(P self, void *)
     using views::invoke;
     at<float>(self, 0x105) = 0;
     invoke(0x4c36a4, self, 0);
-    P control = invoke<P>(0x4c4845, self, 0x818);
+    P control = invoke<P>(gameEntry::dialogItem, self, 0x818);
     auto outer = at<raster::Region>(control, 0x14);
     auto &bar = at<raster::Region>(self, 0x212);
     bar = {outer.left + 3, outer.top + 3, outer.right - 4, outer.bottom - 3};
-    P canvas = invoke<P>(0x4c76b4, puzzle::manager(), self);
-    invoke(0x4c0098, self, canvas, bar, 1, 0);
-    invoke(0x4c7a2b, puzzle::manager());
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), self);
+    invoke(gameEntry::shadeViewBorder, self, canvas, bar, 1, 0);
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }
 
 extern "C" void __fastcall AdvanceSceneGauge(P self, void *, float increment)
@@ -50,11 +50,11 @@ extern "C" void __fastcall AdvanceSceneGauge(P self, void *, float increment)
     int percent = int(double(progress) * 100 / total);
     char label[32];
     std::snprintf(label, sizeof(label), "%d%%", percent);
-    P control = views::invoke<P>(0x4c4845, self, 0x819);
-    at<void(__thiscall *)(P, char *, int)>(at<P>(control, 0), 0xc8)(control, label, 0);
+    P control = views::invoke<P>(gameEntry::dialogItem, self, 0x819);
+    at<gameAbi::Method<void, char *, int>>(at<P>(control, 0), 0xc8)(control, label, 0);
     auto bar = at<raster::Region>(self, 0x212);
     bar.right = bar.left + bar.width() * percent / 100;
-    P canvas = views::invoke<P>(0x4c76b4, puzzle::manager(), self);
+    P canvas = views::invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), self);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     at<int>(canvas, 0x58) = 1;
     auto color = [&](P rgb) {
@@ -71,5 +71,5 @@ extern "C" void __fastcall AdvanceSceneGauge(P self, void *, float increment)
         CanvasLineTo(canvas, nullptr, edge ? bar.right : bar.left, edge ? bar.bottom : bar.top);
         CanvasLineTo(canvas, nullptr, bar.right, bar.top);
     }
-    views::invoke(0x4c7a2b, puzzle::manager());
+    views::invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }

@@ -1,21 +1,3 @@
-// Records exposed to scripts keep their original x86 offsets. The
-// session owns every slot, both profiles and the refill worker.
-struct Session
-{
-    Engine *engine;
-    Environment *environment;
-    Ear *listener;
-    Record slots[11];
-    DWORD reserved[5];
-    HANDLE events[34];
-    HANDLE worker;
-    DWORD workerId;
-    float master;
-    int com, created, attached, connected, channels, enabled, signals, started, locked;
-};
-static_assert(sizeof(Session) == 0x104);
-static_assert(offsetof(Session, events) == 0x4c && offsetof(Session, enabled) == 0xf4);
-
 extern "C" Record __fastcall OpenProfiles(Record record, void *, Environment *environment, int mode)
 try
 {
@@ -24,10 +6,10 @@ try
     slot.state = cues::closed;
     slot.gain = 1;
     slot.loops = 0;
-    auto &opened = field<int>(record, 0x40d8);
+    auto &opened = reinterpret_cast<RoomCue*>(record)->opened;
     opened = 0;
     const PCMWAVEFORMAT pcm{{WAVE_FORMAT_PCM, 1, sourceRate, sourceRate * 2, 2}, 16};
-    for (unsigned i = 0; i < 2; ++i)
+    for (unsigned i = 0; i < packetsPerCue; ++i)
     {
         auto voice = new (std::nothrow) Channel;
         if (!voice) return record;
@@ -36,9 +18,9 @@ try
         const Stream stream{sizeof(Stream), flags, 0, &pcm, 0};
         if (FAILED(voice->open(&stream, environment))) return record;
         voice->mute(TRUE);
-        auto &clip = field<Clip>(record, 0x54 + i * 0x2028);
+        auto &clip = packetClip(slot, i);
         clip.size = sizeof(Clip);
-        clip.bytes = 8192;
+        clip.bytes = clipBytes;
         clip.pcm = reinterpret_cast<const int16_t *>(&clip + 1);
     }
     opened = 1;
@@ -67,16 +49,16 @@ static bool openSession(Session &s, int mode)
     for (unsigned i = 0; i <= cues::speech; ++i)
     {
         bool streamed = i == cues::speech;
-        Record slot = new (std::nothrow) unsigned char[streamed ? 0x60e8 : 0x40dc]();
+        Record slot = new (std::nothrow) unsigned char[streamed ? sizeof(SpeechCue) : sizeof(RoomCue)]();
         if (!slot) return false;
         s.slots[i] = slot;
         if (streamed)
         {
-            using Initialize = Record(__thiscall *)(Record, Environment *, int);
-            client<Initialize>(0x4f32ed)(slot, s.environment, mode);
+            using Initialize = gameAbi::Method<Record, Environment *, int>;
+            game<Initialize>(audioEntry::initializeStream)(slot, s.environment, mode);
         }
         else OpenProfiles(slot, nullptr, s.environment, mode);
-        if (!field<int>(slot, 0x40d8)) return false;
+        if (!reinterpret_cast<RoomCue*>(slot)->opened) return false;
     }
     s.channels = 1;
     for (auto &event : s.events)
@@ -87,10 +69,11 @@ static bool openSession(Session &s, int mode)
     s.signals = 1;
     for (unsigned i = 0; i <= cues::speech; ++i)
     {
-        field<Clip>(s.slots[i], 0x54).signal = s.events[2*i];
-        field<Clip>(s.slots[i], 0x207c).signal = s.events[2*i+1];
+        auto& cue = *reinterpret_cast<cues::Slot*>(s.slots[i]);
+        for (unsigned j = 0; j < packetsPerCue; ++j)
+            packetClip(cue, j).signal = s.events[packetsPerCue * i + j];
     }
-    if (!InitializeCriticalSectionAndSpinCount(client<CRITICAL_SECTION *>(0x5952e0), 0)) return false;
+    if (!InitializeCriticalSectionAndSpinCount(game<CRITICAL_SECTION *>(audioEntry::playbackLock), 0)) return false;
     s.locked = 1;
     s.worker = CreateThread(nullptr, 0, AudioRefill, &s, 0, &s.workerId);
     if (!s.worker) return false;
@@ -102,7 +85,7 @@ static void closeSession(Session &s)
 {
     if (s.worker)
     {
-        SetEvent(s.events[33]);
+        SetEvent(s.events[shutdownEvent]);
         WaitForSingleObject(s.worker, INFINITE);
         CloseHandle(s.worker);
     }
@@ -113,15 +96,15 @@ static void closeSession(Session &s)
         Record slot = s.slots[i];
         if (!slot) continue;
         if (s.enabled) CueOps{reinterpret_cast<Record>(&s)}.stop(i);
-        using Release = void(__thiscall *)(Record);
-        client<Release>(i == cues::speech ? 0x4f3377 : 0x4f316b)(slot);
+        using Release = gameAbi::Method<void>;
+        game<Release>(i == cues::speech ? audioEntry::releaseStream : audioEntry::releaseRoom)(slot);
         delete[] slot;
     }
     for (auto event : s.events) if (event) CloseHandle(event);
     if (s.listener) s.listener->Release();
     if (s.environment) s.environment->Release();
     if (s.engine) s.engine->Release();
-    if (s.locked) DeleteCriticalSection(client<CRITICAL_SECTION *>(0x5952e0));
+    if (s.locked) DeleteCriticalSection(game<CRITICAL_SECTION *>(audioEntry::playbackLock));
     if (s.com) CoUninitialize();
     s = {};
 }

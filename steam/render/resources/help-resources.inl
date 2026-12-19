@@ -5,7 +5,7 @@ extern "C" P __fastcall LookupGameString(P self, void *, int id)
     int &next = at<int>(self, 0xcc);
     next = (next + 1) & 15;
     P &slot = at<P>(self, 0x8c + next * 4);
-    if (slot) game<void(__cdecl *)(P)>(0x424b8a)(slot);
+    if (slot) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(slot);
     slot = nullptr;
     char buffer[512];
     int size = LoadStringA(at<HINSTANCE>(self, 0), id, buffer, sizeof buffer);
@@ -30,7 +30,7 @@ extern "C" void __fastcall OpenDialogHelp(P self, void *)
 
 extern "C" void __fastcall InitHelpList(P self, void *)
 {
-    P control = views::invoke<P>(0x4c4845, self, 0x802);
+    P control = views::invoke<P>(gameEntry::dialogItem, self, 0x802);
     at<P>(self, 0x101) = control;
     at<int>(control, 0x2c) |= 0x4000;
     P list = views::allocate(8);

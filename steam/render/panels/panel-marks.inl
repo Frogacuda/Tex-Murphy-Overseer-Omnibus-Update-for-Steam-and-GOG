@@ -1,9 +1,9 @@
 extern "C" void __fastcall PaintCountPanel(P self, void *)
 {
     using namespace views;
-    auto item = [&](int id) { return invoke<P>(0x4c4845,self,id); };
+    auto item = [&](int id) { return invoke<P>(gameEntry::dialogItem,self,id); };
     P list = item(2501);
-    bool selected = list && invoke<int>(0x4e4882,list) >= 0;
+    bool selected = list && invoke<int>(gameEntry::currentSelection,list) >= 0;
     controlPaint::Paint paint(nullptr);
     P canvas = paint.canvas;
     if (!canvas) return;
@@ -36,11 +36,11 @@ extern "C" void __cdecl ShowNotebookBackdrop()
     for (int i=0;i<8;++i) {
         P row=game<P>(0x53fd40+i*8);
         if (at<int>(row,0)!=*game<unsigned short *>(0x567733)) continue;
-        image=game<P(__cdecl *)(P,P)>(0x4848e0)(game<P>(0x53fdf4),at<P>(row,4));
+        image=game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(game<P>(0x53fdf4),at<P>(row,4));
         break;
     }
     if (!image) {
-        if (P splash=*game<P *>(0x53e848)) invoke(0x41ea3b,splash,0);
+        if (P splash=gameAbi::slot(gameSlot::rootView)) invoke(gameEntry::showChapterArtwork,splash,0);
         return;
     }
     {
@@ -49,7 +49,7 @@ extern "C" void __cdecl ShowNotebookBackdrop()
         if (dst) {
             // NotebookStill fits and grades the DVD frame using the movie path.
             // Keep the authored rectangles for lower-depth fallback canvases.
-            int flags=(*game<P *>(0x53e850))[0x1d5];
+            int flags=(gameAbi::slot(gameSlot::settings))[0x1d5];
             if (at<int>(dst,12)==600) {
                 if (flags&128) NotebookStill(dst,nullptr,50,110,749,459,image,10,60,709,409);
                 else NotebookStill(dst,nullptr,0,0,800,600,image,0,0,719,479);

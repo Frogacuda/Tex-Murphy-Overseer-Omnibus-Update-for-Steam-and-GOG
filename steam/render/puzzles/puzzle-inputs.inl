@@ -9,9 +9,9 @@ extern "C" void __fastcall SetupCaptionPair(P s, void *, P owner, P normal, P ac
     at<P>(s, 0xc) = normal;
     at<P>(s, 0x8) = active;
     char label[80];
-    invoke(0x4d986a, *game<P *>(0x53e844), 50, label, 80);
+    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 50, label, 80);
     int x = at<int>(s, 0xfa) +
-            (abs(at<int>(s, 0x102) - at<int>(s, 0xfa)) + 1 - invoke<int>(0x4b6f91, at<P>(s, 0xe6), label)) / 2;
+            (abs(at<int>(s, 0x102) - at<int>(s, 0xfa)) + 1 - invoke<int>(gameEntry::bitmapTextWidth, at<P>(s, 0xe6), label)) / 2;
     for (P canvas : {normal, active})
     {
         // Black is the text key. Restore the artwork key after lettering.
@@ -19,7 +19,7 @@ extern "C" void __fastcall SetupCaptionPair(P s, void *, P owner, P normal, P ac
         controlPaint::enableTransparency(canvas);
         at<P>(canvas, 0x64) = at<P>(s, 0xe6);
         actionIcons::rgb(canvas, 224, 224, 224);
-        invoke(0x4a766d, canvas, x, at<int>(s, 0xfe) - 20, label);
+        invoke(gameEntry::copyBitmapText, canvas, x, at<int>(s, 0xfe) - 20, label);
         at<Pixel>(canvas, 0xd4) = actionIcons::rgb(canvas, 252, 0, 252);
     }
     memset(s + 0x1c, 255, 13);
@@ -45,12 +45,12 @@ static void visitTravelPlaces(P s, Visit mark)
 
 extern "C" void __fastcall LoadTravelFlags(P s, void *)
 {
-    P archive = invoke<P>(0x49eacb, *game<P *>(0x53e838), game<P>(0x53b3fc), 0);
+    P archive = invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), game<P>(0x53b3fc), 0);
     invoke(0x42736c, s);
     visitTravelPlaces(s, [&](int place) {
         if (place != 255) invoke(0x4270b2, s, int(game<P>(0x53b139)[9*place]));
     });
-    invoke(0x49ef6d, *game<P *>(0x53e838), archive);
+    invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), archive);
 }
 
 extern "C" void __fastcall UpdateTravelFlags(P s, void *)
@@ -70,9 +70,9 @@ extern "C" void __fastcall UpdateTravelFlags(P s, void *)
 
 extern "C" void __fastcall CenterPuzzleButton(P s, void *)
 {
-    P button = invoke<P>(0x4c4845, s, 1), label = dispatch<P>(button, 0xcc), font = at<P>(s, 0x540);
+    P button = invoke<P>(gameEntry::dialogItem, s, 1), label = dispatch<P>(button, 0xcc), font = at<P>(s, 0x540);
     int x = at<int>(button, 0x14) - at<int>(s, 0x14) +
-            (abs(at<int>(button, 0x1c) - at<int>(button, 0x14)) + 1 - invoke<int>(0x4b6f91, font, label)) / 2;
+            (abs(at<int>(button, 0x1c) - at<int>(button, 0x14)) + 1 - invoke<int>(gameEntry::bitmapTextWidth, font, label)) / 2;
     int y = at<int>(button, 0x18) - at<int>(s, 0x18) +
             (abs(at<int>(button, 0x20) - at<int>(button, 0x18)) + 1 - at<unsigned short>(font, 0x13)) / 2;
     for (P canvas : {at<P>(s, 0x101), at<P>(s, 0x105)})
@@ -87,7 +87,7 @@ extern "C" void __fastcall PuzzleShortcut(P s, void *, int key)
 {
     if (key == VK_ESCAPE)
     {
-        invoke(0x4c2390, s, 0);
+        invoke(gameEntry::endDialog, s, 0);
         return;
     }
     if (key == VK_LEFT || key == VK_RIGHT)
@@ -102,21 +102,21 @@ extern "C" void __fastcall PuzzleShortcut(P s, void *, int key)
     int x = 0, y = 0;
     if (at<P>(s, 0x544))
     {
-        invoke(0x4d398f, puzzle::cursor(), &x, &y);
-        invoke(0x4d39c1, puzzle::cursor());
+        invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
+        invoke(gameEntry::showGamePointer, puzzle::cursor());
         invoke(0x4d4eee, puzzle::cursor());
     }
-    int state = at<int>(*game<P *>(0x53e83c), 8);
-    invoke(0x4c7ff1, *game<P *>(0x53e83c), 0, -1);
+    int state = at<int>(gameAbi::slot(gameSlot::windows), 8);
+    invoke(0x4c7ff1, gameAbi::slot(gameSlot::windows), 0, -1);
     if (key == VK_F1)
-        invoke(0x4212c0, *game<P *>(0x53e840), s, at<int>(s, 0x138));
+        invoke(gameEntry::showHelpRecord, gameAbi::slot(gameSlot::helpHistory), s, at<int>(s, 0x138));
     else
-        game<void(__cdecl *)()>(0x40d810)();
-    invoke(0x4c807f, *game<P *>(0x53e83c), 0, -1);
-    at<int>(*game<P *>(0x53e83c), 8) = state;
+        game<void(__cdecl *)()>(gameEntry::showHintPrompt)();
+    invoke(0x4c807f, gameAbi::slot(gameSlot::windows), 0, -1);
+    at<int>(gameAbi::slot(gameSlot::windows), 8) = state;
     if (at<P>(s, 0x544))
     {
-        invoke(0x4d4373, puzzle::cursor(), 1);
+        invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
         dispatch(s, 0x3c, x, y);
     }
 }
@@ -128,7 +128,7 @@ extern "C" void __fastcall DigitLockMessage(P s, void *, P button, int event)
     if (id == 1 || id == 2)
     {
         if (event == 100)
-            invoke(0x4c2390, s, 0);
+            invoke(gameEntry::endDialog, s, 0);
         return;
     }
     if (id == 0x7fa)
@@ -150,7 +150,7 @@ extern "C" void __fastcall DigitLockMessage(P s, void *, P button, int event)
         if (offset == 6)
         {
             *game<P>(0x5677f7) = 1;
-            invoke(0x4c2390, s, 0);
+            invoke(gameEntry::endDialog, s, 0);
             return;
         }
         offset += 3;
@@ -159,10 +159,10 @@ extern "C" void __fastcall DigitLockMessage(P s, void *, P button, int event)
     }
     for (int j = 0; j < 3; ++j)
     {
-        P control = invoke<P>(0x4c4845, s, 2200 + j);
+        P control = invoke<P>(gameEntry::dialogItem, s, 2200 + j);
         at<P>(control, 0x8c) = at<P>(s, 0x139);
-        invoke(0x4cae03, control, 1);
+        invoke(gameEntry::drawPressButton, control, 1);
     }
-    invoke(0x44273c, s, 0, 0);
+    invoke(gameEntry::playPatternCue, s, 0, 0);
 }
 } // namespace puzzleInputs

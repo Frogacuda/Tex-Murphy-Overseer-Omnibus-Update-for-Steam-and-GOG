@@ -8,11 +8,11 @@ static int read(const char *archive, const char *stem, const char *extension, P 
 {
     char member[20]{};
     if (sprintf_s(member, "%.15s%s", stem, extension) < 0) return -1;
-    P manager = *game<P *>(0x53e838);
-    P file = views::invoke<P>(0x49eacb, manager, archive, 0);
+    P manager = gameAbi::slot(gameSlot::packReader);
+    P file = views::invoke<P>(gameEntry::openGameArchive, manager, archive, 0);
     if (!file) return -1;
-    int length = views::invoke<int>(0x49f8cf, manager, file, member, &data);
-    views::invoke(0x49ef6d, manager, file);
+    int length = views::invoke<int>(gameEntry::readArchiveMember, manager, file, member, &data);
+    views::invoke(gameEntry::closeStream, manager, file);
     return length;
 }
 }
@@ -23,7 +23,7 @@ extern "C" int __cdecl LoadRoomScore(unsigned index)
     auto handle = game<unsigned short *>(0x563944);
     MIDIUnInitSong(*handle);
     *game<unsigned *>(0x563948) = index;
-    auto release = game<void(__cdecl *)(P)>(0x424b8a);
+    auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
     P &song = *game<P *>(0x53a894);
     releaseScoreBuffer();
     const char *stem = game<const char *>(0x53a8b0) + 15 * index;
@@ -61,16 +61,16 @@ extern "C" int __fastcall SelectDirectoryEntry(P self, void *, int index, int re
     }
     if (report & 255) {
         char message[110]{}, title[101]{};
-        P resources = *game<P *>(0x53e844);
-        views::invoke(0x4d986a, resources, 7, message, 100);
+        P resources = gameAbi::slot(gameSlot::resources);
+        views::invoke(gameEntry::getString, resources, 7, message, 100);
         if (char *marker = strchr(message, '*')) {
             char number[16]{};
             int digits = sprintf_s(number, "%d", index);
             memset(marker, ' ', 6);
             memcpy(marker, number, std::min(6, digits));
         }
-        char *heading = views::invoke<char *>(0x4d986a, resources, 6, title, 100);
-        views::invoke(0x4c0d51, at<P>(puzzle::manager(), 4), message, heading, 2);
+        char *heading = views::invoke<char *>(gameEntry::getString, resources, 6, title, 100);
+        views::invoke(gameEntry::windowMessageDialog, at<P>(puzzle::manager(), 4), message, heading, 2);
     }
     return 0;
 }

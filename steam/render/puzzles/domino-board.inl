@@ -36,15 +36,15 @@ extern "C" void __fastcall HighlightDomino(P self,void *,P tile,Region *empty)
         puzzle::keyArtwork(canvas);
         controlPaint::pen(self,canvas,0x1238);
         at<int>(canvas,0x58) = 0;
-        invoke(0x4a4cfa,canvas,x+std::min(r.left,r.right),y+std::min(r.top,r.bottom),
+        invoke(gameEntry::drawCanvasRectangle,canvas,x+std::min(r.left,r.right),y+std::min(r.top,r.bottom),
                x+std::max(r.left,r.right),y+std::max(r.top,r.bottom));
     }
-    auto pump = game<void(__cdecl *)(int,int)>(0x41f39e);
+    auto pump = game<void(__cdecl *)(int,int)>(gameEntry::waitPuzzleInput);
     if (!(self[0x11fd]&2)) {
         int cx{},cy{};
-        invoke(0x4d398f,puzzle::cursor(),&cx,&cy);
+        invoke(gameEntry::readCursorPosition,puzzle::cursor(),&cx,&cy);
         invoke(0x4d4eb4,puzzle::cursor(),Region{cx,cy,cx,cy});
-        invoke(0x4359d2,self,96,26,2);
+        invoke(gameEntry::playPuzzleNarration,self,96,26,2);
         self[0x11fe] = 2;
         while (self[0x11fe]) pump(200,2);
         if (P speech = at<P>(self,0x1203)) {

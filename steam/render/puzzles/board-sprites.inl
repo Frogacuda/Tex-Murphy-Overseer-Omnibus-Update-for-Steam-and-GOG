@@ -7,7 +7,7 @@ extern "C" void __fastcall RefreshBoardSprites(P self,void *) {
         if (r.left>r.right) std::swap(r.left,r.right);
         if (r.top>r.bottom) std::swap(r.top,r.bottom);
         int shift=(r.right-r.left+1)*at<int>(actor,0x1c);
-        invoke(0x4a820e,at<P>(self,0x105),x,y,at<P>(actor,0x20),
+        invoke(gameEntry::copyCanvasRegion,at<P>(self,0x105),x,y,at<P>(actor,0x20),
                Region{r.left+shift,r.top,r.right+shift,r.bottom});
         Region &bounds=at<Region>(actor,0x24),previous=bounds;
         bounds={r.left+x,r.top+y,r.right+x,r.bottom+y};

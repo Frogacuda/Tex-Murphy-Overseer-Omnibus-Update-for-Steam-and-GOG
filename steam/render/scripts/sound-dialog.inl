@@ -12,7 +12,7 @@ constexpr Channel channels[] = {
 };
 static void setCheck(P self, const Channel &channel, P settings)
 {
-    if (P checkbox = views::invoke<P>(0x4c4845, self, channel.checkbox))
+    if (P checkbox = views::invoke<P>(gameEntry::dialogItem, self, channel.checkbox))
         views::invoke(0x4d79f2, checkbox, at<int>(settings, channel.enabled));
 }
 }
@@ -29,7 +29,7 @@ extern "C" void __fastcall CloseSoundDialog(P self, void *)
 extern "C" void __fastcall CreateSoundControls(P self, void *)
 {
     using views::invoke;
-    P settings = *game<P *>(0x53e850);
+    P settings = gameAbi::slot(gameSlot::settings);
     for (auto &channel : soundDialog::channels) {
         P storage = views::allocate(0xf1);
         if (!storage) continue;
@@ -43,7 +43,7 @@ extern "C" void __fastcall CreateSoundControls(P self, void *)
     }
     // AudioInit populates the styled list from the current outputs.
     if (P storage = views::allocate(0xe4)) {
-        P list = invoke<P>(0x4e25b0, storage, 394, 192, 150, 186, self, 2502, 0);
+        P list = invoke<P>(gameEntry::initListControl, storage, 394, 192, 150, 186, self, 2502, 0);
         at<P>(self, 0x159) = list;
         invoke(0x499b7d, self, list);
         at<int>(list, 0x2c) |= 1;
@@ -53,8 +53,8 @@ extern "C" void __fastcall CreateSoundControls(P self, void *)
 
 extern "C" void __fastcall ResetSoundControls(P self, void *)
 {
-    P settings = *game<P *>(0x53e850);
-    P defaults = *game<P *>(0x53e854);
+    P settings = gameAbi::slot(gameSlot::settings);
+    P defaults = gameAbi::slot(gameSlot::defaults);
     for (auto &channel : soundDialog::channels) {
         at<int>(settings, channel.volume) = at<int>(defaults, channel.volume);
         at<int>(settings, channel.enabled) = at<int>(defaults, channel.enabled);
@@ -68,17 +68,17 @@ extern "C" void __fastcall SoundControlCommand(P self, void *, P sender, int eve
 {
     int id = at<int>(sender, 0x24);
     P owner = at<P>(self, 0x10d);
-    P settings = *game<P *>(0x53e850);
+    P settings = gameAbi::slot(gameSlot::settings);
     switch (id) {
     case 1: case 2:
         MenuFinish(owner, nullptr, id == 2);
-        views::invoke(0x4c2390, self, 0);
+        views::invoke(gameEntry::endDialog, self, 0);
         return;
     case 9: views::dispatch(self, 0x14); return;
     case 2048: ResetSoundControls(self, nullptr); return;
     case 2502:
         if (event == 500) {
-            int row = views::invoke<int>(0x4e4882, sender);
+            int row = views::invoke<int>(gameEntry::currentSelection, sender);
             if (row < 0) return;
             char name[81]{};
             views::invoke(0x4e5439, sender, row, name, 80);
@@ -97,7 +97,7 @@ extern "C" void __fastcall SoundControlCommand(P self, void *, P sender, int eve
 extern "C" void __fastcall PaintSoundDialog(P self, void *)
 {
     using views::invoke;
-    P canvas = invoke<P>(0x4c76b4, puzzle::manager(), P{});
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     int x = at<int>(self, 0x14), y = at<int>(self, 0x18);
     at<Pixel>(canvas, 0xd4) = actionIcons::rgb(canvas, 252, 0, 252);
     canvas[0x5e] |= 8;
@@ -107,15 +107,15 @@ extern "C" void __fastcall PaintSoundDialog(P self, void *)
     int saved = at<int>(canvas, 0x58);
     at<int>(canvas, 0x58) = 0;
     for (int i = 0; i < 3; ++i)
-        invoke(0x4a4cfa, canvas, x + 19 + i, y + 129 + i, x + 622 - i, y + 419 - i);
+        invoke(gameEntry::drawCanvasRectangle, canvas, x + 19 + i, y + 129 + i, x + 622 - i, y + 419 - i);
     at<int>(canvas, 0x58) = saved;
     for (int column : {123, 372}) {
         for (int i = 0; i < 3; ++i) {
             at<int>(canvas, 0x4c) = x + column + i;
             at<int>(canvas, 0x50) = y + 129;
-            invoke(0x4aebe7, canvas, x + column + i, y + 419);
+            invoke(gameEntry::canvasLineTo, canvas, x + column + i, y + 419);
         }
     }
     invoke(0x44492b, at<P>(self, 0x10d));
-    invoke(0x4c7a2b, puzzle::manager());
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
 }

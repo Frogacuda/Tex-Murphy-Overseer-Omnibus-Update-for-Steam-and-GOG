@@ -52,7 +52,7 @@ extern "C" P __fastcall InitCaptionList(P self, void *)
     P list = views::allocate(0xe4);
     at<P>(self, 0x84) = list;
     if (list) {
-        invoke(0x4e25b0, list, (at<int>(screen, 8) - 400) / 2, (at<int>(screen, 12) - 150) / 2,
+        invoke(gameEntry::initListControl, list, (at<int>(screen, 8) - 400) / 2, (at<int>(screen, 12) - 150) / 2,
                400, 150, self, 2501, 0);
         invoke(0x4c11eb, list);
         struct Colors { unsigned char rgb[48]; };
@@ -75,11 +75,11 @@ extern "C" void __fastcall PlayScriptCaptions(P self, void *)
     InitCaptionList(window, nullptr);
     if (!at<P>(window, 0x84)) {
         invoke(0x45122f, window);
-        game<void(__cdecl *)(P)>(0x424b8a)(storage());
+        game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(storage());
         storage() = next() = nullptr;
         return;
     }
-    P canvas = invoke<P>(0x4c76b4, puzzle::manager(), P{});
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     P seq = game<P>(0x564a78);
     at<int>(seq, 0) = 1;
     at<P>(seq, 4) = storage();
@@ -94,15 +94,15 @@ extern "C" void __fastcall PlayScriptCaptions(P self, void *)
     at<P>(seq, 0xa0) = view;
     at<int>(view, 0x94) = (*at<P *>(canvas, 0x68))[9] + 2;
     seq[0xa4] = 0;
-    invoke(0x4c7a2b, puzzle::manager());
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
 
-    auto wait = game<void(__cdecl *)(int, int)>(0x41f39e);
+    auto wait = game<void(__cdecl *)(int, int)>(gameEntry::waitPuzzleInput);
     for (int tick = 0; tick <= lastTick(); ++tick) {
         invoke(0x48e66e, seq, tick);
         wait(100, 1);
     }
     wait(9000, 3);
-    game<void(__cdecl *)(P)>(0x424b8a)(storage());
+    game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(storage());
     storage() = next() = nullptr;
     invoke(0x45122f, window);
 }

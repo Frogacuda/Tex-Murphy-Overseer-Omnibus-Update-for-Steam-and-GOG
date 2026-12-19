@@ -53,7 +53,7 @@ extern "C" P __fastcall InitWindowService(P self, void *, P screen, P secondary)
     at<P>(self, 0xd4) = pointer ? InitPointerView(pointer, nullptr, screen) : nullptr;
     at<int>(self, 0x24) = 0x6c;
     *game<int *>(0x594000) = 0;
-    *game<P *>(0x53e83c) = self;
+    gameAbi::slot(gameSlot::windows) = self;
     *game<P>(0x55eaa4) = 1;
     at<P>(self, 0x1c) = screen;
     at<P>(self, 0x20) = secondary;
@@ -70,7 +70,7 @@ extern "C" P __fastcall InitWindowService(P self, void *, P screen, P secondary)
     }
     at<int>(self, 0) = 0;
     initColors(screen);
-    if (pointer) invoke(0x4c85b7, self, 1);
+    if (pointer) invoke(gameEntry::setCursor, self, 1);
     at<int>(self, 0xa0) = 0;
     return self;
 }
@@ -89,7 +89,7 @@ extern "C" void __fastcall CloseWindowService(P self, void *)
     }
     puzzle::dispose(at<P>(self, 4), 0x9c);
     puzzle::dispose(at<P>(self, 0x1c));
-    *game<P *>(0x53e83c) = nullptr;
+    gameAbi::slot(gameSlot::windows) = nullptr;
 }
 
 extern "C" P __fastcall StartWindowPaint(P self, void *, P window)

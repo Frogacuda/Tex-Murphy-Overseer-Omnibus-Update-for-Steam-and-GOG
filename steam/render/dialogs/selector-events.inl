@@ -26,13 +26,13 @@ extern "C" void __fastcall DrawSelectorChoice(P self, void *, P option)
 
 extern "C" void __fastcall InitSelectorPanel(P self, void *)
 {
-    invoke(0x441351, self);
+    invoke(gameEntry::startPatternDialog, self);
     if (P button = child(self, 2200)) {
         P canvas = at<P>(button, 0x8c);
         puzzle::keyArtwork(canvas);
         at<P>(canvas, 0x64) = at<P>(self, 0x196);
         char caption[41]{};
-        invoke(0x4d986a, *game<P *>(0x53e844), 76, caption, 40);
+        invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 76, caption, 40);
         unsigned char color[4]{84, 124, 168};
         PrintButtonCaption(button, nullptr, caption, color, -1, -1);
     }
@@ -47,7 +47,7 @@ extern "C" void __fastcall SubmitSelector(P self, void *, P control, int event)
 {
     int id = at<int>(control, 0x24);
     if (id != 2200) {
-        if ((id == 1 || id == 2) && event == 100) invoke(0x4c2390, self, 0);
+        if ((id == 1 || id == 2) && event == 100) invoke(gameEntry::endDialog, self, 0);
         return;
     }
     int matched = 0;
@@ -59,7 +59,7 @@ extern "C" void __fastcall SubmitSelector(P self, void *, P control, int event)
         dispatch(self, 0xf4);
         if (round == 3) {
             *game<P>(0x5677f7) = 1;
-            invoke(0x4c2390, self, 0);
+            invoke(gameEntry::endDialog, self, 0);
         } else invoke(0x427dd8, self);
         return;
     }
@@ -71,7 +71,7 @@ extern "C" void __fastcall SubmitSelector(P self, void *, P control, int event)
         DrawSelectorChoice(self, nullptr, option);
         changed = true;
     }
-    if (changed) invoke(0x44273c, self, 0, 0);
+    if (changed) invoke(gameEntry::playPatternCue, self, 0, 0);
     dispatch(self, 0xf4);
 }
 
@@ -92,7 +92,7 @@ extern "C" void __fastcall HoverSelector(P self, void *, int x, int y)
 
 extern "C" void __fastcall RefreshFiveEntries(P self, void *)
 {
-    invoke(0x441351, self);
+    invoke(gameEntry::startPatternDialog, self);
     for (int i = 0; i < 5; ++i) {
         P edit = child(self, 2350+i);
         at<int>(edit, 0x88) = 25;
@@ -103,14 +103,14 @@ extern "C" void __fastcall RefreshFiveEntries(P self, void *)
     dispatch(self, 0xac);
     for (int i = 0; i < 5; ++i) invoke(0x4c11eb, child(self, 2700+i));
     bool first = !(self[0x249] & 1);
-    if (first) invoke(0x4d4373, puzzle::cursor(), 1);
+    if (first) invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     dispatch(self, 0xa4);
     invoke(0x45793e, self, at<int>(self, 0x601));
     invoke(0x457380, self, at<int>(self, 0x601));
     if (first) {
-        invoke(0x442992, self, 96, 15, 1);
+        invoke(gameEntry::speechInstructions, self, 96, 15, 1);
         self[0x249] |= 1;
-        invoke(0x4d39c1, puzzle::cursor());
+        invoke(gameEntry::showGamePointer, puzzle::cursor());
     }
     if (invoke<int>(0x45813e, self)) *game<P>(0x5677f7) = 1;
 }
@@ -136,7 +136,7 @@ extern "C" void __fastcall LayoutMediaPrompt(P self, void *)
     P cancel = child(self, 2);
     int right = at<int>(cancel, 0x1c);
     dispatch(cancel, 0xd4);
-    invoke(0x4c1102, cancel);
+    invoke(gameEntry::disableWindow, cancel);
     auto width = [](P p) { return abs(at<int>(p, 0x1c)-at<int>(p, 0x14))+1; };
     P button = child(self, 0xaca);
     dispatch(button, 0xbc, right-width(button)+1, at<int>(button, 0x18));

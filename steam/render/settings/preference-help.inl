@@ -1,6 +1,6 @@
 static int menuHelp(P dialog, const char *text)
 {
-    game<int(__thiscall *)(P, const char *, const char *, unsigned)>(0x4c0d51)(dialog, text, "Preferences", 2);
+    game<int(__thiscall *)(P, const char *, const char *, unsigned)>(gameEntry::windowMessageDialog)(dialog, text, "Preferences", 2);
     return 0;
 }
 METHOD AdvancedHelp(P dialog)

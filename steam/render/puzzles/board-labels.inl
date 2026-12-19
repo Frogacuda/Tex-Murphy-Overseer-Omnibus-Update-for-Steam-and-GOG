@@ -2,13 +2,13 @@ namespace puzzle
 {
 static P boardImage(P self, unsigned archive, unsigned member)
 {
-    P image = game<P(__cdecl *)(P,P)>(0x4848e0)(game<P>(archive), game<P>(member));
+    P image = game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(game<P>(archive), game<P>(member));
     if (!image) self[0x120a] = 1;
     return image;
 }
 static void label(P target, int id, int capacity)
 {
-    views::invoke<char *>(0x4d986a, *game<P *>(0x53e844), id, target, capacity);
+    views::invoke<char *>(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, target, capacity);
 }
 }
 
@@ -31,7 +31,7 @@ extern "C" P __fastcall InitTemplePanel(P self, void *)
     P image = puzzle::boardImage(self, 0x54108c, 0x541080);
     if (!image) return self;
     for (unsigned off : {0x101, 0x105})
-        views::invoke(0x4a7d7c, at<P>(self, off), 460, 147, image);
+        views::invoke(gameEntry::blitCanvas, at<P>(self, off), 460, 147, image);
     int mask = at<int>(self, 0x120b) = *at<int *>(self, 0x10b4);
     if (mask == 0x3ff) *game<P>(0x5677f7) = 1;
     for (int i = 0; i < 10; ++i)

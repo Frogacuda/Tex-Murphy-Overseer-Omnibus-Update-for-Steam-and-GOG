@@ -39,16 +39,16 @@ extern "C" void __fastcall PaintGearFrame(P self,void *,P canvas,P gear)
         raster::Region source{sx,sy,sx+tile.width()-1,sy+tile.height()-1};
         CopyCanvasRegion(canvas,nullptr,left,top,at<P>(gear,image),source);
     };
-    if (screen) invoke(0x4c76b4,puzzle::manager(),P{});
+    if (screen) invoke(gameEntry::beginWindowPaint,puzzle::manager(),P{});
     layer(0,12,36,40,x,y);
-    if (screen) invoke(0x4c7a2b,puzzle::manager());
+    if (screen) invoke(gameEntry::finishWindowPaint,puzzle::manager());
     int kind = at<int>(gear,32);
     if (kind==34) invoke(0x41a931,self,canvas,gear,game<P>(0x53abc0));
     if (!at<P>(gear,48)) return;
-    if (screen) invoke(0x4c76b4,puzzle::manager(),P{});
+    if (screen) invoke(gameEntry::beginWindowPaint,puzzle::manager(),P{});
     layer(48,72,60,64,x+at<int>(gear,52),y+at<int>(gear,56));
     P pin = at<P>(self,0x179);
     P point = game<P>(kind==32 ? 0x53ab38 : 0x53ab78)+2*tick;
     BlitCanvas(canvas,nullptr,x+point[0]-at<int>(pin,8)/2,y+point[1]-at<int>(pin,12)/2,pin);
-    if (screen) invoke(0x4c7a2b,puzzle::manager());
+    if (screen) invoke(gameEntry::finishWindowPaint,puzzle::manager());
 }

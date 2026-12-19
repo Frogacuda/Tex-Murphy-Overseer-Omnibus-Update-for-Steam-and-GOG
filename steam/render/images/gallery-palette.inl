@@ -5,7 +5,7 @@ using views::dispatch;
 using views::invoke;
 extern "C" P __fastcall InitializeConfigGallery(P s, void *, int id, P canvas)
 {
-    invoke(0x4c1fb0, s, 1022, 0, 0);
+    invoke(gameEntry::initGameDialog, s, 1022, 0, 0);
     at<P>(s, 0x0) = game<P>(0x52de28);
     at<int>(s, 0x10d) = id;
     at<P>(s, 0x109) = *game<P *>(0x53e860);
@@ -19,11 +19,11 @@ extern "C" P __fastcall InitializeConfigGallery(P s, void *, int id, P canvas)
         char name[80];
         sprintf_s(name, game<const char *>(0x540e84), j);
         alignas(4) BYTE art[48]{};
-        invoke(0x4dac7b, art, game<P>(0x540e94), name, 0);
-        at<P>(s, 0x111 + 4 * j) = invoke<P>(0x4dbb56, art, 2, at<int>(itemResources::screen(), 16));
-        invoke(0x4db11d, art);
+        invoke(gameEntry::initArchivePicture, art, game<P>(0x540e94), name, 0);
+        at<P>(s, 0x111 + 4 * j) = invoke<P>(gameEntry::tgaCanvas, art, 2, at<int>(itemResources::screen(), 16));
+        invoke(gameEntry::destroyTga, art);
     }
-    invoke(0x4c224d, s, canvas, 0, at<P>(s, 0x109), 8, 16, 0, 0, 640, 480);
+    invoke(gameEntry::customizeDialog, s, canvas, 0, at<P>(s, 0x109), 8, 16, 0, 0, 640, 480);
     return s;
 }
 

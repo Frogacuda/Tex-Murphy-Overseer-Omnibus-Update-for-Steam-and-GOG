@@ -1,6 +1,6 @@
 extern "C" P __fastcall InitActionGrid(P self, void *, P parent)
 {
-    views::invoke(0x4c1fb0, self, 1018, P{}, parent);
+    views::invoke(gameEntry::initGameDialog, self, 1018, P{}, parent);
     std::memset(self + 0x101, 0, 16);
     for (int i = 0; i < 8; ++i) views::invoke(0x42f0d0, self + 0x149 + i * 16);
     at<P>(self, 0) = game<P>(0x52d678);
@@ -13,11 +13,11 @@ extern "C" P __fastcall InitActionGrid(P self, void *, P parent)
 extern "C" void __fastcall OpenActionGrid(P self, void *)
 {
     using views::invoke;
-    P canvas = invoke<P>(0x4c76b4, puzzle::manager(), P{});
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     actionIcons::keyed(canvas);
-    at<void(__thiscall *)(P, int, int)>(at<P>(self, 0), 0xbc)(
+    at<gameAbi::Method<void, int, int>>(at<P>(self, 0), 0xbc)(
         self, at<int>(self, 0x101), at<int>(self, 0x105));
-    at<void(__thiscall *)(P, int, int, int)>(at<P>(self, 0), 0xc0)(
+    at<gameAbi::Method<void, int, int, int>>(at<P>(self, 0), 0xc0)(
         self, at<int>(self, 0x109), at<int>(self, 0x10d), 1);
     for (int i = 0; i < at<int>(self, 0x1e5) && i < 4; ++i) {
         P storage = views::allocate(0xb3);
@@ -27,20 +27,20 @@ extern "C" void __fastcall OpenActionGrid(P self, void *)
         int action = at<int>(self, 0x129 + i * 4);
         P name = game<P *>(0x5401d8)[5 * action];
         auto box = at<raster::Region>(self, 0x149 + 16 * i);
-        invoke(0x472ab4, icon, game<P>(0x540344), name, canvas, box.left, box.top, 256, 1);
+        invoke(gameEntry::loadPuzzleAnimation, icon, game<P>(0x540344), name, canvas, box.left, box.top, 256, 1);
     }
-    at<void(__thiscall *)(P)>(at<P>(self, 0), 0xa4)(self);
+    at<gameAbi::Method<void>>(at<P>(self, 0), 0xa4)(self);
     at<int>(self, 0x111) = at<int>(self, 0x1cd) = at<int>(self, 0x1dd) = 0;
     at<P>(self, 0x1e1) = nullptr;
     at<int>(self, 0x1c9) = -1;
-    invoke(0x4c7a2b, puzzle::manager());
+    invoke(gameEntry::finishWindowPaint, puzzle::manager());
     invoke(0x4c80db, puzzle::manager(), 55, 31, self);
 }
 
 extern "C" int __cdecl SelectRoomAction(P parent, unsigned entry, int x, int y, int mode)
 {
     using views::invoke;
-    P &script = *game<P *>(0x53e85c);
+    P &script = gameAbi::slot(gameSlot::script);
     P query = script;
     query[2] = 1;
     int found = invoke<int>(0x414967, query, entry);
@@ -57,11 +57,11 @@ extern "C" int __cdecl SelectRoomAction(P parent, unsigned entry, int x, int y, 
     if (at<int>(grid, 0x1e5) > 0) {
         int action = invoke<int>(0x481c5b, grid, x, y, mode);
         if (action > 0) {
-            StopCue(*game<P *>(0x53e9d0), nullptr, at<int>(script, 0x98d));
+            StopCue(gameAbi::slot(gameSlot::mixer), nullptr, at<int>(script, 0x98d));
             at<int>(script, 0x98d) = -1;
             at<unsigned short>(script, 3) = static_cast<unsigned short>(action);
             result = invoke<int>(0x414967, script, entry);
-            invoke<int>(0x49736e, *game<P *>(0x53e9dc), 0);
+            invoke<int>(gameEntry::closeMovie, gameAbi::slot(gameSlot::movies), 0);
         }
     }
     invoke(0x480705, grid);

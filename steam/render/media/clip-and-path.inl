@@ -28,17 +28,17 @@ extern "C" int __fastcall LoadPuzzleAnimation(P s, void *, char *file, P member,
         if (!handle || _stricmp(file, name))
         {
             if (handle)
-                invoke(0x49ef6d, *game<P *>(0x53e838), handle);
-            handle = invoke<P>(0x49eacb, *game<P *>(0x53e838), file, 0);
+                invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), handle);
+            handle = invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), file, 0);
             if (!handle)
                 return 0;
             strncpy_s(name, 128, file, _TRUNCATE);
         }
         unsigned char header[55]{};
-        if (invoke<int>(0x49f5fe, *game<P *>(0x53e838), handle, member) < 0 ||
-            invoke<int>(0x49f269, *game<P *>(0x53e838), handle, header, 55) < 0)
+        if (invoke<int>(0x49f5fe, gameAbi::slot(gameSlot::packReader), handle, member) < 0 ||
+            invoke<int>(gameEntry::readStream, gameAbi::slot(gameSlot::packReader), handle, header, 55) < 0)
         {
-            invoke(0x49ef6d, *game<P *>(0x53e838), handle);
+            invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), handle);
             return 0;
         }
         if (at<int>(header, 0x19) == at<int>(header, 0x1d) && !preload)
@@ -51,18 +51,18 @@ extern "C" int __fastcall LoadPuzzleAnimation(P s, void *, char *file, P member,
                 cached = handle;
             }
             else
-                invoke(0x49ef6d, *game<P *>(0x53e838), handle);
+                invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), handle);
         }
         else
         {
-            if (invoke<int>(0x49f8cf, *game<P *>(0x53e838), handle, member, &data) < 0)
+            if (invoke<int>(gameEntry::readArchiveMember, gameAbi::slot(gameSlot::packReader), handle, member, &data) < 0)
             {
-                invoke(0x49ef6d, *game<P *>(0x53e838), handle);
+                invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), handle);
                 return 0;
             }
             if (replace())
                 invoke(0x486633, decoder, canvas, data, x, y, scale);
-            invoke(0x49ef6d, *game<P *>(0x53e838), handle);
+            invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), handle);
         }
     }
     else if (replace())
@@ -151,7 +151,7 @@ extern "C" void __fastcall DragPuzzlePath(P s, void *, int x, int y)
                 if (!allowed(vertical ? alternate : a, vertical ? b : alternate))
                 {
                     if (a != px || b != py)
-                        invoke(0x4d2973, puzzle::cursor(), px + at<int>(s, 0x14), py + at<int>(s, 0x18));
+                        invoke(gameEntry::positionGamePointer, puzzle::cursor(), px + at<int>(s, 0x14), py + at<int>(s, 0x18));
                     break;
                 }
                 minor = alternate;
@@ -165,7 +165,7 @@ extern "C" void __fastcall DragPuzzlePath(P s, void *, int x, int y)
 
 extern "C" void __fastcall ShowSolvedArtwork(P s, void *)
 {
-    invoke(0x4c33d8, s);
+    invoke(gameEntry::runModalDialog, s);
     invoke(0x435e20, s);
     dispatch(s, 0x100);
     if ((*game<P>(0x5677f7) & 1) && at<int>(s, 0x120b))
@@ -179,19 +179,19 @@ extern "C" void __fastcall ShowSolvedArtwork(P s, void *)
             box.right += 1000;
         }
         alignas(4) unsigned char art[48]{};
-        invoke(0x4dac7b, art, game<P>(0x53fe64), game<P>(0x53fe58), 0);
-        P image = invoke<P>(0x4dbb56, art, 2, at<int>(itemResources::screen(), 16));
+        invoke(gameEntry::initArchivePicture, art, game<P>(0x53fe64), game<P>(0x53fe58), 0);
+        P image = invoke<P>(gameEntry::tgaCanvas, art, 2, at<int>(itemResources::screen(), 16));
         if (image)
         {
             BlitCanvas(at<P>(s, 0x101), nullptr, 170, 146, image);
             dispatch(image, 0x20, 1);
         }
-        invoke(0x4db11d, art);
+        invoke(gameEntry::destroyTga, art);
         controlPaint::Paint paint(nullptr);
         BlitCanvas(paint.canvas, nullptr, at<int>(s, 0x14), at<int>(s, 0x18), at<P>(s, 0x101));
         if (at<P>(s, 0x10c8))
-            invoke(0x41c2a3, at<P>(s, 0x10c8), paint.canvas, 3);
-        game<void(__cdecl *)(int, int)>(0x41f39e)(2000, 0);
+            invoke(gameEntry::paintPuzzleReadout, at<P>(s, 0x10c8), paint.canvas, 3);
+        game<void(__cdecl *)(int, int)>(gameEntry::waitPuzzleInput)(2000, 0);
     }
     invoke(0x47b6dd, s);
 }
@@ -206,9 +206,9 @@ extern "C" void __fastcall NavigationTap(P s, void *, int timer)
     if (!at<int>(s, 0x14c))
         return;
     at<int>(s, 0x14c) = 0;
-    invoke(0x4c80ad, *game<P *>(0x53e83c), 80, s);
+    invoke(gameEntry::killTimer, gameAbi::slot(gameSlot::windows), 80, s);
     const auto direction = controls::panelDirection(at<int>(s, 0x150));
-    controls::moveScene(*game<P *>(0x53e9cc), direction, controls::pointerSpeed(), false);
+    controls::moveScene(gameAbi::slot(gameSlot::scene), direction, controls::pointerSpeed(), false);
     at<int>(s, 0x150) = 0;
 }
 
@@ -220,12 +220,12 @@ static void drawElapsed(P canvas, P font, int x, int y, int width, int seconds, 
         std::snprintf(buffer, sizeof buffer, "%d:%02d", time/60%10, time%60);
     else
         std::snprintf(buffer, sizeof buffer, "%d:%02d:%02d", time/3600, time/60%60, time%60);
-    invoke(0x4a766d, canvas, x, y, buffer);
-    int used = invoke<int>(0x4b6f91, font, buffer);
+    invoke(gameEntry::copyBitmapText, canvas, x, y, buffer);
+    int used = invoke<int>(gameEntry::bitmapTextWidth, font, buffer);
     if (used < width) {
         at<int>(canvas, 0x58) = 1;
         actionIcons::rgb(canvas, 0, 0, 0);
-        invoke(0x4a4cfa, canvas, x+used, y, x+width-1, y+at<short>(font,0x13)-int(compact));
+        invoke(gameEntry::drawCanvasRectangle, canvas, x+used, y, x+width-1, y+at<short>(font,0x13)-int(compact));
     }
 }
 
@@ -237,7 +237,7 @@ extern "C" void __fastcall DrawElapsedHours(P self, void *, P canvas, int x, int
 extern "C" void __fastcall DrawStatusBadge(P s, void *, int flags)
 {
     P font = at<P>(s, 0x8c);
-    int left = at<int>(s, 0xb2) + 10, width = invoke<int>(0x4b6f91, font, game<P>(0x5401c4)) + 4;
+    int left = at<int>(s, 0xb2) + 10, width = invoke<int>(gameEntry::bitmapTextWidth, font, game<P>(0x5401c4)) + 4;
     controlPaint::Paint paint(nullptr);
     P canvas = paint.canvas, previous = at<P>(canvas, 0x64);
     auto key = at<Pixel>(canvas, 0xd4);
@@ -254,11 +254,11 @@ extern "C" void __fastcall DrawStatusBadge(P s, void *, int flags)
     if (flags & 1)
     {
         actionIcons::rgb(canvas, 0, 148, 252);
-        invoke(0x4a766d, canvas, 0, 0, s + 0x94);
+        invoke(gameEntry::copyBitmapText, canvas, 0, 0, s + 0x94);
     }
     background();
     at<int>(canvas, 0x58) = 1;
-    invoke(0x4a4cfa, canvas, left - 3, 0, left + width - 1, int(at<unsigned short>(font, 0x13)) - 1);
+    invoke(gameEntry::drawCanvasRectangle, canvas, left - 3, 0, left + width - 1, int(at<unsigned short>(font, 0x13)) - 1);
     actionIcons::rgb(canvas, 255, 0, 0);
     drawElapsed(canvas, font, left, 0, width, at<int>(s,0x84), true);
     at<P>(canvas, 0x64) = previous;

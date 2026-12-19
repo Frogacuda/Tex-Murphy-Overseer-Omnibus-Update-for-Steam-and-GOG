@@ -8,7 +8,7 @@ extern "C" void __fastcall PollMotionWindow(P s, void *, int)
     if (!*game<P>(0x569630) || invoke<int>(0x4bf372, s))
         return;
     unsigned char keys[20]{};
-    MotionBindings(game<P>(0x567630), nullptr, keys);
+    MotionBindings(game<P>(gameSlot::profile), nullptr, keys);
     if (*game<P>(0x567735))
         return;
     auto held = [&](int slot) { return GetAsyncKeyState(keys[slot]) != 0; };
@@ -24,7 +24,7 @@ extern "C" void __fastcall PollMotionWindow(P s, void *, int)
         using D = controls::Direction;
         constexpr D actions[] = {D::Forward, D::Back, D::Up, D::None, D::Down, D::YawLeft,
                                 D::YawRight, D::Left, D::Right, D::PitchUp, D::None, D::PitchDown};
-        P scene = *game<P *>(0x53e9cc);
+        P scene = gameAbi::slot(gameSlot::scene);
         if (slot == 10 || slot == 3)
             (slot == 10 ? viewMotion::CenterPitch : viewMotion::CenterHeight)(scene, nullptr);
         else
@@ -32,8 +32,8 @@ extern "C" void __fastcall PollMotionWindow(P s, void *, int)
     }
     if ((GetAsyncKeyState(VK_ESCAPE) | GetAsyncKeyState(VK_RETURN) | GetAsyncKeyState(VK_SPACE)) & 0x8000)
     {
-        StopCue(*game<P *>(0x53e9d0), nullptr, at<int>(*game<P *>(0x53e85c), 0x98d));
-        at<int>(*game<P *>(0x53e85c), 0x98d) = -1;
+        StopCue(gameAbi::slot(gameSlot::mixer), nullptr, at<int>(gameAbi::slot(gameSlot::script), 0x98d));
+        at<int>(gameAbi::slot(gameSlot::script), 0x98d) = -1;
     }
 }
 
@@ -44,13 +44,13 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
         if (page < 0)
             return;
         if (remember)
-            invoke(0x421764, *game<P *>(0x53e840), page);
+            invoke(0x421764, gameAbi::slot(gameSlot::helpHistory), page);
         invoke(0x420580, s, page);
     };
     switch (id)
     {
     case 2:
-        invoke(0x4c2390, s, 2);
+        invoke(gameEntry::endDialog, s, 2);
         break;
     case 0x802:
         if (event == 500)
@@ -60,10 +60,10 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
         show(30);
         break;
     case 0x80b:
-        show(invoke<int>(0x421838, *game<P *>(0x53e840)), false);
+        show(invoke<int>(0x421838, gameAbi::slot(gameSlot::helpHistory)), false);
         break;
     case 0x80c:
-        show(invoke<int>(0x421884, *game<P *>(0x53e840)), false);
+        show(invoke<int>(0x421884, gameAbi::slot(gameSlot::helpHistory)), false);
         break;
     case 0x809:
     case 0x80a:
@@ -73,7 +73,7 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
         if (!dialog)
             return;
         invoke(id == 0x809 ? 0x41f722 : id == 0x80a ? 0x41fc51 : 0x41f490, dialog, button);
-        invoke(0x4c33d8, dialog);
+        invoke(gameEntry::runModalDialog, dialog);
         if (id == 0x809)
             show(invoke<int>(0x4c23ce, dialog));
         if (id == 0x80a)
@@ -83,7 +83,7 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
             if (page >= 0)
             {
                 show(page, false);
-                P history = *game<P *>(0x53e840);
+                P history = gameAbi::slot(gameSlot::helpHistory);
                 if (at<int>(history, 0x2f7) > at<int>(dialog, 0x109))
                     at<int>(history, 0x2f3) = at<int>(dialog, 0x109);
             }
@@ -134,10 +134,10 @@ extern "C" void __fastcall TravelToPlace(P s, void *, int automatic)
     }
     if (at<int>(s, 0xd2) < 0)
         return;
-    if (invoke<int>(0x4147f1, *game<P *>(0x53e85c), 175, 0))
+    if (invoke<int>(0x4147f1, gameAbi::slot(gameSlot::script), 175, 0))
     {
         *game<P>(0x5677f7) = 1;
-        invoke(0x454269, *game<P *>(0x53e85c));
+        invoke(0x454269, gameAbi::slot(gameSlot::script));
         if (!*game<P>(0x5677f7))
             return;
     }
@@ -145,15 +145,15 @@ extern "C" void __fastcall TravelToPlace(P s, void *, int automatic)
         return;
     P place = game<P>(0x53b138) + 9 * at<int>(s, 0xd2);
     invoke(0x4276f4, s);
-    auto panel = []() { return at<P>(*game<P *>(0x53e848), 0xc0); };
+    auto panel = []() { return at<P>(gameAbi::slot(gameSlot::rootView), 0xc0); };
     at<int>(panel(), 0x108) = 0;
     if (at<int>(panel(), 0x90) == 6)
         at<int>(panel(), 0x90) = 5;
     invoke(0x407451, panel(), 0);
-    invoke(0x405fe8, panel(), 0);
+    invoke(gameEntry::foldPane, panel(), 0);
     invoke(0x407491, panel(), 0);
     if (place[5] != 255)
-        invoke(0x46b5c4, *game<P *>(0x53e84c), int(place[5]), int(place[7]), 0);
+        invoke(gameEntry::loadGameChapter, gameAbi::slot(gameSlot::chapter), int(place[5]), int(place[7]), 0);
     else if (place[6] != 255)
         invoke(0x483563, *game<P *>(0x53e858), int(place[6]), int(place[7]), 0);
 }
