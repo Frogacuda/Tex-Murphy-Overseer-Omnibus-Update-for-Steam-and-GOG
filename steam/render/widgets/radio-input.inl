@@ -76,11 +76,10 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
     using namespace controlPaint;
     using views::invoke;
     if (!invoke<int>(gameEntry::isVisible,self)) return;
-    bool focus=at<P>(puzzle::manager(),8)==self;
-    bool disabled=(self[0x2c]&8)!=0;
+    auto state=stateOf(self);
     Region box=at<Region>(self,0x14);
     if (self[0x2d]&2) {
-        DrawItem item{self,nullptr,box,0x87,at<int>(self,0x24),0,(disabled?4:0)|(focus?16:0),0};
+        DrawItem item{self,nullptr,box,0x87,at<int>(self,0x24),0,state.flags(),0};
         views::dispatch(at<P>(self,0x30),0x80,&item);
         return;
     }
@@ -94,11 +93,10 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
     int size=at<P>(font,0)[9]-1;
     if (size<=0) return;
     bool pressed=at<int>(self,0x88) && at<int>(self,0x8c);
-    bool active=focus && !disabled;
     int checked=at<int>(self,0x84);
     int pad=*game<int *>(0x55ea9c);
     if (P art=at<P>(self,0x90)) {
-        int frame=checked|(pressed?2:0)|(active?4:0);
+        int frame=state.radioFrame(checked,pressed);
         int h=at<int>(art,12), dx=(std::max)(0,(box.bottom-box.top-h)/2);
         at<Pixel>(canvas,0xd4)=actionIcons::rgb(canvas,255,0,255);
         canvas[0x5e]|=8;
@@ -120,7 +118,7 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
         };
         diamond(radius,box.top,false);
         if (checked) diamond((size-pad/2)/2,box.top+pad/4,true);
-        if (focus) {
+        if (state.focused) {
             at<Pixel>(canvas,0x90)=*game<Pixel *>(0x594058);
             position(canvas,cx,box.top);
             line(box.left,box.top+radius);
@@ -139,5 +137,5 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
         invoke(gameEntry::drawText,canvas,text,1);
     };
     if (invoke<int>(0x4c82c6,puzzle::manager(),1)) caption(0x62,1);
-    caption(active?0x7d:disabled?0x6b:0x59,0);
+    caption(state.active()?0x7d:state.disabled?0x6b:0x59,0);
 }

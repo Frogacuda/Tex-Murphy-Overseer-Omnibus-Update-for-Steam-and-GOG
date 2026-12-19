@@ -6,6 +6,7 @@ struct Display
     DragOverlay drag;
     std::vector<Pixel> dragIcon, dragPointer, panelPixels;
     UiSprite slidingPanel{}, tip{}, tipLabel{};
+    uint64_t panelRevision = 0;
     std::vector<Pixel> tipPixels, tipInk;
     P tipOwner{};
     P outlineOwner{};

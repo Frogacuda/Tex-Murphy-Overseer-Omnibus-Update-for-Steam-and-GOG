@@ -438,7 +438,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
         {
             auto &area = damage->dirty;
             if (area.right)
-                ctx->UpdateSubresource(ui.Get(), 0, &area, pixels + area.top * w, 4 * w, 0);
+                ctx->UpdateSubresource(ui.Get(), 0, &area, pixels + area.top * w + area.left, 4 * w, 0);
             else
                 ctx->UpdateSubresource(ui.Get(), 0, nullptr, pixels, 4 * w, 0);
         }
@@ -582,7 +582,10 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
                 fresh.height = s.height;
                 t = std::move(fresh);
             }
-            ctx->UpdateSubresource(t.image.Get(), 0, nullptr, s.pixels, 4 * s.width, 0);
+            if (!s.revision || s.revision != t.revision) {
+                ctx->UpdateSubresource(t.image.Get(), 0, nullptr, s.pixels, 4 * s.width, 0);
+                t.revision = s.revision;
+            }
             renderLayer(src, {canvas.x + x * scaleX, canvas.y + y * scaleY, src.w * scaleX, src.h * scaleY},
                         false, false, false, t.view.Get());
         };

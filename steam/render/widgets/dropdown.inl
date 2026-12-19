@@ -160,12 +160,11 @@ static void drawDropdownLabel(P self, P canvas)
     using namespace controlPaint;
     P list = at<P>(self,0xac);
     int index = invoke<int>(gameEntry::currentSelection,list);
-    bool focused = at<P>(puzzle::manager(),8)==self;
-    bool disabled = (self[0x2c]&8)!=0;
+    auto state = stateOf(self);
     Region box = at<Region>(self,0x94);
-    invoke(focused ? gameEntry::raiseBorder : gameEntry::lowerBorder,self,canvas,box);
+    border(self,canvas,box,state.focused);
     at<int>(canvas,0x58) = 1;
-    pen(self,canvas,focused ? 0x71 : disabled ? 0x6e : 0x50);
+    pen(self,canvas,state.focused ? 0x71 : state.disabled ? 0x6e : 0x50);
     Region inside{box.left+1,box.top+1,box.right-1,box.bottom-1};
     invoke(gameEntry::drawCanvasRectangle,canvas,inside);
     const char *fallback = index<0 ? dispatch<const char *>(self,0xcc) : nullptr;
@@ -173,7 +172,7 @@ static void drawDropdownLabel(P self, P canvas)
     auto &clip = at<Region>(canvas,0x20);
     if (self[0x2d]&2) {
         clip = intersectInclusive(inside,at<Region>(canvas,0x30));
-        int flags = 32 | (disabled ? 4 : 0) | (focused ? 16 : 0);
+        int flags = 32 | state.flags();
         DrawItem item{self,canvas,inside,0x85,at<int>(self,0x24),index,flags,
                       invoke<unsigned>(0x4e5370,list,index)};
         dispatch(at<P>(self,0x30),0x80,&item);
@@ -184,7 +183,7 @@ static void drawDropdownLabel(P self, P canvas)
     else invoke(0x4e5439,list,index,label,256);
     label[255] = 0;
     if (char *tab = strchr(label,9)) *tab = 0;
-    pen(self,canvas,disabled ? 0x6b : focused ? 0x65 : 0x5c);
+    pen(self,canvas,state.disabled ? 0x6b : state.focused ? 0x65 : 0x5c);
     Region text{box.left+2,box.top+2,box.right-2,box.bottom-2};
     clip = intersectInclusive(text,at<Region>(canvas,0x30));
     at<int>(canvas,0x4c) = text.left;

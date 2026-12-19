@@ -96,16 +96,27 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
             return;
         }
         if (kind==7 && src) {
-            if (keyed && !(key&0xff030303u)) {
-                copyKeyed(src,dst,count,key,step,fraction,phase);
-                return;
-            }
             if (!keyed && !fraction && step==1) {
                 std::memmove(dst,src,count*sizeof(Pixel));
                 src+=count;
                 dst+=count;
                 return;
             }
+            unsigned mask = !keyed ? 0 : (key & 0xff030303u) ? ~0u : 0xfcfcfcu;
+            unsigned offset = 0;
+            blitRow(dst,count,key,mask,step,fraction,phase,
+                    [src](unsigned x) { return src[x]; },offset);
+            src += offset;
+            return;
+        }
+        if (kind==2 && src && surface.sourcePalette) {
+            auto indices = reinterpret_cast<P>(src);
+            auto palette = surface.sourcePalette;
+            unsigned offset = 0;
+            blitRow(dst,count,key,keyed ? 0xfcfcfcu : 0,step,fraction,phase,
+                    [=](unsigned x) { return readColor(palette+4*indices[x],4); },offset);
+            src = reinterpret_cast<Pixel *>(indices + offset);
+            return;
         }
     }
     static constexpr int strides[]={0,1,1,2,2,2,3,4};

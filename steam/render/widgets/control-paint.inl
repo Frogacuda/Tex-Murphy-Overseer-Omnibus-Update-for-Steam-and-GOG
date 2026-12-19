@@ -1,3 +1,4 @@
+#include "control-state.h"
 extern "C" P __fastcall BeginWindowPaint(P, void *, P);
 
 namespace controlPaint {
@@ -27,6 +28,7 @@ public:
         try {
             art = DragOverlay::sprite(display->panelPixels, 0, 0, image, 0,
                                       at<int>(image, 8), at<int>(image, 12), *game<Pixel *>(0x56721c), keyed);
+            if (art.pixels) art.revision = ++display->panelRevision;
         } catch (...) {
             diagnostics::log("Panel texture preparation failed");
         }
@@ -34,12 +36,12 @@ public:
     MovingArt(const MovingArt &) = delete;
     void clear() const
     {
-        if (display && display->slidingPanel.pixels == art.pixels) display->slidingPanel = {};
+        if (display && display->slidingPanel.revision == art.revision && display->slidingPanel.pixels == art.pixels) display->slidingPanel = {};
     }
     ~MovingArt() { clear(); }
     bool show(P canvas, int x, int y, Region source) const
     {
-        if (!art.pixels || !display || display->panelPixels.data() != art.pixels) return false;
+        if (!art.pixels || !display || display->panelRevision != art.revision || display->panelPixels.data() != art.pixels) return false;
         if (source.left < 0 || source.top < 0 || source.right >= int(art.width) ||
             source.bottom >= int(art.height) || source.width() <= 0 || source.height() <= 0) return false;
         x += at<int>(canvas, 0x18);
@@ -65,10 +67,18 @@ struct DrawItem {
 };
 static_assert(sizeof(DrawItem) == 44);
 
+static ControlState stateOf(P self)
+{
+    return {(self[0x2c] & 8) != 0, at<P>(puzzle::manager(),8) == self};
+}
+static void border(P self, P canvas, Region box, bool raised)
+{
+    views::invoke(raised ? gameEntry::raiseBorder : gameEntry::lowerBorder,self,canvas,box);
+}
+
 static unsigned char drawButton(P self, unsigned char action)
 {
-    int flags = (self[0x2c] & 8) ? 4 : 0;
-    if (at<P>(puzzle::manager(), 8) == self) flags |= 16;
+    int flags = stateOf(self).flags();
     DrawItem item{self, nullptr, at<Region>(self, 0x14), 0x80, at<int>(self, 0x24), 0, flags, action};
     views::dispatch(at<P>(self, 0x30), 0x80, &item);
     return static_cast<unsigned char>(item.data);

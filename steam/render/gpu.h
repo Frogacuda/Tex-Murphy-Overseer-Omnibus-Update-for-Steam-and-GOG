@@ -38,6 +38,8 @@ struct UiSprite
     unsigned width{}, height{};
     Rect source{};
     float x{}, y{};
+    // Zero means the owner can edit pixels between presents.
+    uint64_t revision{};
 };
 struct UiOverlays
 {
@@ -49,6 +51,7 @@ struct UiTexture
     ComPtr<ID3D11Texture2D> image;
     ComPtr<ID3D11ShaderResourceView> view;
     unsigned width{}, height{};
+    uint64_t revision{};
 };
 struct CanvasDamage
 {

@@ -1,3 +1,4 @@
+#include "slide-clock.h"
 namespace panes {
 // Slide and repaint use the same native-size slice. The monitor-sized
 // transform is applied once by the compositor, never by the panel.
@@ -35,6 +36,38 @@ static void paintSlice(P self, P image, int extent, const controlPaint::MovingAr
     if (motion && motion->show(paint.canvas, x, y, src)) return;
     CopyCanvasRegion(paint.canvas, nullptr, x, y, image, src);
 }
+
+static void slide(P self, P image, bool closing, P background) {
+    P base = at<P>(self,0x84);
+    if (!image || !base) return;
+    int dim = (self[0x8c]&3) ? 8 : 12;
+    int steps = at<int>(self,0xe0);
+    if (closing) steps = steps/2+1;
+    int edge = at<int>(self,0x94) ? at<int>(self,0x9c) : 0;
+    SlideClock travel{at<int>(base,dim),edge,std::max(1,steps),closing};
+    auto duration = travel.duration();
+    if (steps > 1 && duration > 0) {
+        controlPaint::MovingArt motion(image,true);
+        using Clock = GameplayPacer;
+        Clock::Tick interval = display && display->pacer.period ? display->pacer.period : 10000000;
+        auto start = Clock::now();
+        DWORD origin = PanelClock();
+        int previous = -1;
+        for (Clock::Tick elapsed = 0; elapsed < duration;) {
+            auto deadline = std::min<Clock::Tick>(duration,(elapsed/interval+1)*interval);
+            PanelWait(origin + DWORD((deadline+999999)/1000000));
+            elapsed = std::max(deadline,Clock::now()-start);
+            if (elapsed >= duration) break;
+            int size = travel.extent(elapsed);
+            if (!travel.finished(size) && size != previous && size > edge) {
+                paintSlice(self,image,size,&motion,background);
+                previous = size;
+            }
+        }
+    }
+    // Only the settled frame belongs in later window snapshots.
+    paintSlice(self,image,closing ? edge : at<int>(image,dim),nullptr,background);
+}
 }
 
 extern "C" void __fastcall SlidePaneOpen(P self, void *, int animate)
@@ -53,24 +86,7 @@ extern "C" void __fastcall SlidePaneOpen(P self, void *, int animate)
     unsigned edge = self[0x8c];
     int length = at<int>(image, (edge & 3) ? 8 : 12);
     int steps = at<int>(self, 0xe0);
-    if (animate && steps > 0) {
-        controlPaint::MovingArt motion(image, steps > 1);
-        int visible = at<int>(self, 0x94) ? at<int>(self, 0x9c) : 0;
-        int increment = (at<int>(at<P>(self, 0x84), (edge & 3) ? 8 : 12) << 8) / steps;
-        for (int step = 1; step <= steps; ++step) {
-            DWORD deadline = PanelClock() + 10;
-            int extent = (step * increment) >> 8;
-            if (step == steps) {
-                motion.clear();
-                panes::paintSlice(self, image, length);
-            } else {
-                if (extent <= visible) continue;
-                panes::paintSlice(self, image, extent, &motion);
-            }
-            PanelWait(deadline);
-        }
-    } else {
-        panes::paintSlice(self, image, length);
-    }
+    if (animate && steps > 0) panes::slide(self,image,false,nullptr);
+    else panes::paintSlice(self,image,length);
     at<int>(self, 4) = at<int>(self, 8) = 1;
 }

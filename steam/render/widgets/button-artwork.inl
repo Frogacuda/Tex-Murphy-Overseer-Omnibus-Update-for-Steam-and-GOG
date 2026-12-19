@@ -104,6 +104,7 @@ extern "C" void __fastcall BuildNormalArtwork(P self, void *, char *name, int fl
     using views::invoke;
     int &pending=*game<int *>(0x55eab8);
     int resource=pending;
+    report("Button art control=%p id=%d resource=%d flags=%d", self,at<int>(self,0x24),resource,flags);
     pending=-1;
     P &image=at<P>(self,0x84);
     puzzle::dispose(image);

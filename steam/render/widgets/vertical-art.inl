@@ -65,7 +65,7 @@ static void paintVerticalArrow(P self, P canvas, int released, bool up)
         button.top = bounds.top + 1;
         button.bottom = bounds.top + bounds.width() - 2;
     }
-    invoke(released ? gameEntry::raiseBorder : gameEntry::lowerBorder, self, canvas, button);
+    controlPaint::border(self,canvas,button,released != 0);
     invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
     controlPaint::pen(self, canvas, 0x50);
     at<int>(canvas, 0x58) = 1;
@@ -106,8 +106,7 @@ extern "C" void __fastcall PaintVerticalScroll(P self, void *)
         s.top = bounds.top + width - 1 + int(static_cast<long long>(s.value-s.minimum)*travel/range);
         s.bottom = s.top + width - 1;
     } else s.top = s.bottom = -1;
-    bool focus = at<P>(puzzle::manager(),8)==self && !(self[0x2c]&8);
-    invoke(focus ? gameEntry::raiseBorder : gameEntry::lowerBorder,self,canvas,bounds);
+    controlPaint::border(self,canvas,bounds,controlPaint::stateOf(self).active());
     paintVerticalArrow(self,canvas,1,true);
     paintVerticalArrow(self,canvas,1,false);
     Region track{bounds.left+1,bounds.top+width-1,bounds.right-1,bounds.bottom-width+1};
