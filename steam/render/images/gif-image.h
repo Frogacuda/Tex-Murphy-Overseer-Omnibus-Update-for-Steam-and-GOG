@@ -1,5 +1,5 @@
 #pragma once
-#include "../game/gif.h"
+#include "../../game/gif.h"
 
 namespace gif_image
 {

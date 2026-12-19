@@ -80,9 +80,9 @@ template<class T> T game(unsigned address)
     assert(address == 0x596688 || address == 0x595308);
     return reinterpret_cast<T>(scratch[address == 0x596688]);
 }
-#include "../render/visible-faces.inl"
-#include "../render/polygon-clipping.inl"
-#include "../render/face-projection.inl"
+#include "../render/world/visible-faces.inl"
+#include "../render/world/polygon-clipping.inl"
+#include "../render/world/face-projection.inl"
 
 static void checkProjection()
 {
@@ -126,11 +126,11 @@ static void checkProjection()
     assert(at<int>(camera, 0x3c4) == 2);
 }
 
-#include "../render/keyed-scan.h"
-#include "../render/canvas-pixels.h"
+#include "../render/canvas/keyed-scan.h"
+#include "../render/canvas/canvas-pixels.h"
 #include <algorithm>
 using Pixel = unsigned;
-#include "../render/canvas-span.inl"
+#include "../render/canvas/canvas-span.inl"
 
 static void checkCanvasSpan()
 {
@@ -195,7 +195,7 @@ static void checkScan()
 }
 
 #include <cmath>
-#include "../render/region-split.inl"
+#include "../render/world/region-split.inl"
 
 static void checkSplit()
 {

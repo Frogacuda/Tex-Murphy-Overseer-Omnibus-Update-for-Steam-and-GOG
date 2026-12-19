@@ -1,4 +1,4 @@
-#include "../game/save-record.h"
+#include "../../game/save-record.h"
 namespace savedProfiles
 {
 using AddRow = void(__cdecl *)(P, P, const char *);

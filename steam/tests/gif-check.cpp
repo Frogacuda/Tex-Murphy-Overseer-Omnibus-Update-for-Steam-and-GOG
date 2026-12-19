@@ -1,4 +1,4 @@
-#include "../render/gif-image.h"
+#include "../render/images/gif-image.h"
 #include "../game/gif.inl"
 #include <cstdio>
 #include <vector>

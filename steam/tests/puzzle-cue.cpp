@@ -1,5 +1,5 @@
 #include <cassert>
-#include "../render/puzzle-cue.h"
+#include "../render/puzzles/puzzle-cue.h"
 
 struct Bank {
     unsigned char record{}, samples{};

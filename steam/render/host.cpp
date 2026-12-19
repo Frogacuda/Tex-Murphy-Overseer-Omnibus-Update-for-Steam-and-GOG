@@ -1,7 +1,7 @@
 // The host owns the process runtime and invokes the game initializers.
 #define _CRT_SECURE_NO_WARNINGS
 #define WIN32_LEAN_AND_MEAN
-#include "startup.h"
+#include "session/startup.h"
 #include "../diagnostics.h"
 #include <dbghelp.h>
 #include <string>

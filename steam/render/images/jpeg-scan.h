@@ -1,5 +1,5 @@
 #pragma once
-#include "../game/jpeg.h"
+#include "../../game/jpeg.h"
 #include <cstring>
 
 namespace jpeg_scan

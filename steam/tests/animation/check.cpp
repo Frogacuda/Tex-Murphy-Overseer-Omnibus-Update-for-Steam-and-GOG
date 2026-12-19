@@ -1,7 +1,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
-#include "../../render/animation-blocks.inl"
+#include "../../render/images/animation-blocks.inl"
 using namespace AnimationBlocks;
 
 struct Plain {
