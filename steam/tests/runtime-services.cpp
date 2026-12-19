@@ -39,9 +39,8 @@ static void files() {
     assert(gameTime(&now) > 0 && gameLocalTime(&now));
 }
 
-extern "C" void legacyFrame(void (*callback)());
-static int cleanups;
-extern "C" void recordCleanup() { ++cleanups; }
+void checkGameFrame(void (*callback)(), int& cleanups);
+void checkGameMath(double x, double* values);
 static int order[8], count, failAt, failDestroy;
 static void __fastcall construct(int* element, void*) {
     if (*element == failAt) throw *element;
@@ -75,64 +74,43 @@ static void lifetime() {
     } catch (int value) {
         assert(value == 3 && count == 4 && order[0] == 4 && order[3] == 1);
     }
+    int cleanups = 0;
+    checkGameFrame([]{}, cleanups);
+    assert(cleanups == 1);
     try {
-        legacyFrame([]{ throw 42; });
+        checkGameFrame([]{ throw 42; }, cleanups);
         assert(false);
     } catch (int value) {
-        assert(value == 42 && cleanups == 1);
+        assert(value == 42 && cleanups == 2);
     }
-}
-
-extern "C" void _CIsqrt(), _CIsin(), _CIcos(), _CItan(), _CIatan();
-static double intrinsic(double x, void (*fn)()) {
-    double result, sentinel;
-    __asm {
-        fld1
-        fld x
-        call fn
-        fstp result
-        fstp sentinel
-    }
-    assert(sentinel == 1);
-    return result;
 }
 
 static void math() {
+    // Indirect calls keep MSVC from folding the reference functions
+    // into the same x87 intrinsics as the IA32 translation unit.
+    using Unary = double (*)(double);
+    Unary volatile reference[] = {std::sin, std::cos, std::tan, std::atan, std::sqrt};
+    unsigned previous = _controlfp(0, 0);
+    _clearfp();
     _controlfp(_PC_53, _MCW_PC);
     for (int i = -4096; i <= 4096; ++i) {
         double x = i / 1024.0;
-        double s, c, t, a, root;
-        __asm {
-            fld x
-            fsin
-            fstp s
-            fld x
-            fcos
-            fstp c
-            fld x
-            fptan
-            fstp st(0)
-            fstp t
-            fld x
-            fld1
-            fpatan
-            fstp a
-            fld x
-            fabs
-            fsqrt
-            fstp root
-        }
-        assert(std::abs(intrinsic(x, _CIsin) - s) < 1e-14);
-        assert(std::abs(intrinsic(x, _CIcos) - c) < 1e-14);
-        assert(std::abs(intrinsic(x, _CItan) - t) <= 1e-12 * (1+std::abs(t)));
-        assert(std::abs(intrinsic(x, _CIatan) - a) < 1e-14);
-        assert(intrinsic(std::abs(x), _CIsqrt) == root);
+        double values[5]{};
+        checkGameMath(x, values);
+        assert(std::abs(values[0] - reference[0](x)) < 1e-14);
+        assert(std::abs(values[1] - reference[1](x)) < 1e-14);
+        double t = reference[2](x);
+        assert(std::abs(values[2] - t) <= 1e-12 * (1+std::abs(t)));
+        assert(std::abs(values[3] - reference[3](x)) < 1e-14);
+        assert(values[4] == reference[4](std::abs(x)));
     }
+    assert(!(_statusfp() & _SW_INVALID));
+    _controlfp(previous, _MCW_PC);
 }
 
 int main() {
     files();
     lifetime();
     math();
-    std::puts("Verified game stream layout, search, dates, vector unwinding, VC4 frames and x87 math.");
+    std::puts("Verified game stream layout, search, dates, vector unwinding, callback cleanup and x87 math.");
 }

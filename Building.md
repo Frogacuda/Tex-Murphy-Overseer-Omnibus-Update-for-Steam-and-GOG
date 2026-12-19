@@ -1,6 +1,6 @@
 # Building Omnibus for Windows
 
-Install Visual Studio 2022 or newer with Desktop development with C++, MSVC x86 tools including MASM, and a recent Windows 10 or 11 SDK with C++/WinRT and fxc. Put Git for Windows and Windows tar.exe on PATH. The build uses the checked-in source, layout maps and resources. It requires no installed game, original executable, disc image, VC++ 4.2, Node.js or PowerShell.
+Install Visual Studio 2022 or newer with Desktop development with C++, MSVC x86 tools, and a recent Windows 10 or 11 SDK with C++/WinRT and fxc. Put Git for Windows and Windows tar.exe on PATH. The build uses the checked-in source, layout maps and resources. It requires no installed game, original executable, disc image, VC++ 4.2, Node.js or PowerShell.
 
 ## Build and run
 
@@ -23,18 +23,18 @@ On first build Git retrieves [Ittiam libmpeg2](https://github.com/ittiam-systems
 
 ## Source and layout
 
-The target is Win32 with SSE2 and Direct3D 11. The game uses fixed x86 addresses for callbacks, shared records and dispatch tables. The compiler and assembler supply the code. The build does not use an executable, a disc image or a historical assembly listing as a template.
+The target is Win32 with SSE2 and Direct3D 11. The game uses fixed x86 addresses for callbacks, shared records and dispatch tables. MSVC compiles the game and host code. The build does not use an executable, a disc image or a historical assembly listing as a template.
 
 - `steam/methods.cpp` compiles the game and UI methods into individual COFF sections. `steam/layout/methods.json` declares each address, capacity and symbol. It also maps named data and per-caller service targets. When a symbol has more than one address, specify the target in the caller's `calls` map.
 - C++ canvas spans handle pixel conversion, masking, blending and scaling directly. The renderer needs no runtime code generation.
 - `tools/Placement.h` starts with empty code storage, checks section sizes and overlaps, resolves relative calls and emits relocation sites for absolute operands. The hash in `game.fixups` ties the sites to the generated `game.text` for that build.
-- `steam/render/reserve.asm` reserves the address space for game sections. MSVC links the host with the current runtime, codecs and services.
+- The build helper derives six empty COFF sections from the layout and runtime start address. LINK uses these slots to assign section indices for the host PDB. The image builder checks their addresses and contents before replacing them. MSVC links the host with the current runtime, codecs and services.
 - `tools/Image.h` combines these outputs with the initialized data, resources and static relocations under `steam/data`. `tools/Bindings.inc` assigns service addresses and handles interior entry points. A redirected routine can still have live code after its first jump. Check those entries before removing a block.
 - `tools/Audit.h` inspects the resulting executable, including imports, memory protections, runtime entries and the embedded manifest.
 
 ## Regression tests
 
-Both configurations run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The small frame in `steam/tests/runtime-frame.asm` exercises exception cleanup across the x86 calling boundary. Tests run without installed game files.
+Both configurations run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The runtime tests check normal and exceptional cleanup across a separately compiled C++ callback frame. They compare IA32 math calls against indirect CRT calls across 8,193 inputs. Tests run without installed game files.
 
 Run `build\Release\OmniBuild.exe audit build\Release\Overseer-Omnibus-Fix.exe` from the checkout to repeat the executable audit. For a clean build, keep only the pinned dependency cache under `build/deps` or allow the first build to fetch the dependencies.
 

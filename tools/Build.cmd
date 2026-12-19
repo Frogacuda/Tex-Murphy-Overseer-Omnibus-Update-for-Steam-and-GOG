@@ -37,8 +37,8 @@ cl /nologo /std:c++17 /O2 /MT /EHsc /Feview-check.exe ..\..\steam\tests\view-log
 view-check.exe || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHsc /Fepool-check.exe ..\..\steam\tests\segment-pool.cpp || exit /b 1
 pool-check.exe || exit /b 1
-ml /nologo /c /coff /Cx /safeseh ..\..\steam\tests\runtime-frame.asm || exit /b 1
-cl /nologo /std:c++17 /O2 /MT /EHs /Feservices-check.exe ..\..\steam\tests\runtime-services.cpp runtime-frame.obj || exit /b 1
+cl /nologo /std:c++17 /O2 /MT /EHs /arch:IA32 /c ..\..\steam\tests\runtime-calls.cpp || exit /b 1
+cl /nologo /std:c++17 /O2 /MT /EHs /arch:SSE2 /Oi- /Feservices-check.exe ..\..\steam\tests\runtime-services.cpp runtime-calls.obj || exit /b 1
 services-check.exe || exit /b 1
 for %%t in (animation sound) do (
     cl /nologo /std:c++17 /O2 /MT /EHsc /Fe%%t-check.exe ..\..\steam\tests\%%t\check.cpp || exit /b 1
@@ -52,7 +52,6 @@ for %%s in (surface opaqueSurface layer ellipse dots film filmRange linearRange 
 )
 call %native%\compile.cmd || exit /b 1
 call %native%\kernels.cmd || exit /b 1
-ml /nologo /c /Foreserve.obj %r%\reserve.asm || exit /b 1
 cl /nologo /O2 /MT /arch:SSE2 /std:c11 /FIport.h /FIstdio.h /I. /Iittiam\common /Iittiam\decoder /Iittiam\common\x86 /Iittiam\decoder\x86 /c recovered.c || exit /b 1
 set "cpp=/O2 /DNDEBUG"
 set "symbols="

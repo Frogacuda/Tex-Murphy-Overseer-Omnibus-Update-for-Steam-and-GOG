@@ -35,7 +35,7 @@
   <ItemGroup>
     <ClCompile Include="steam\render\*.cpp;steam\render\native\play.cpp;steam\render\native\threads.c;steam\audio\*.cpp;steam\midi\*.cpp;steam\methods.cpp;steam\tests\*.cpp;steam\tests\animation\check.cpp;steam\tests\sound\check.cpp;tools\OmniBuild.cpp" />
     <ClInclude Include="steam\*.h;steam\render\*.h;steam\render\*.inl;steam\render\native\*.h;steam\audio\*.h;steam\midi\*.h;steam\ui\window-layout.h;steam\ui\*.inl;steam\game\*.inl;steam\game\*.h;tools\*.h" />
-    <None Include="Building.md;Review.md;Design.md;steam\tests\runtime-frame.asm;steam\render\render.hlsl;steam\render\reserve.asm;steam\render\native\*.inc;steam\layout\*.json;tools\*.cmd;tools\*.inc" />
+    <None Include="Building.md;Review.md;Design.md;steam\render\render.hlsl;steam\render\native\*.inc;steam\layout\*.json;tools\*.cmd;tools\*.inc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
