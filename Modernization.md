@@ -33,3 +33,31 @@ Pause saves the previous packet cursor for room cues. Speech closes the stream i
 ### A2. Emitter and listener adapters
 
 [Channel](steam/audio/channel.inl) and [Engine and Ear](steam/audio/environment.inl) translate game-facing interfaces into the current mixer. [Device calls](steam/game/device-calls.inl) and the fixed-layout cue methods still use those interfaces. Replace a virtual call only once all its callers and release paths have a direct equivalent. Check profile selection, orientation, master gain, narration level, distance falloff and stereo versus 5.1. A shared output does not imply the interface is dead.
+
+## Keep game decisions separate from presentation
+
+### G4. Room projection and draw submission
+
+Profile [ProjectDepthFaces and ProjectFlatFaces](steam/render/world/face-projection.inl) through [Draw](steam/render/world/world-submission.inl) and [Gpu::triangles](steam/render/gpu.cpp). Both projection paths already share emit. Measure vertex conversion and batch uploads before moving transforms to a shader. Check selection at door edges, portal clipping, translucent faces and WARP. Trace Refresh and Replace through animated texture uploads so a cache cannot conceal a changed frame.
+
+Keep [DrawRoomFrame](steam/render/world/room-frame.inl) (3,852 bytes) in charge of pacing, callbacks and picking. [SplitSceneFace](steam/render/world/region-split.inl) (2,775 bytes) and [InitializeRoomResources](steam/render/world/room-data.inl) (2,041 bytes) also belong on the CPU. Face splitting and parsing collision, visibility and geometry data serve purposes beyond drawing.
+
+### G5. Animation frame presentation
+
+[FLIC runs](steam/render/images/flic-runs.inl) and [frame updates](steam/render/images/flic-frames.inl) reconstruct frames from previous pixels. Keep decoding and palette changes together. Investigate presenting the reconstructed frame through the existing compositor when scaling repeats. Compare skipped lines, palette-only updates, partial frames and the last examination frame on both aspect settings.
+
+### G6. Keyed sprite and span coverage
+
+Review [spritePixel](steam/render/canvas/sprite-scan.inl), [span operations](steam/render/canvas/canvas-span.inl) and [canvas copies](steam/render/canvas/canvas-copy.inl) before sharing coverage with the [canvas plane](steam/render/compositor/canvas-plane.inl). Sprite keys compare six significant bits per palette channel. Preserve exact comparisons where the caller requests them. Check near-key pixels, opaque black score panels, the translucent interaction oval, the dragged item hotspot and trails on the control panel knobs. Keep a CPU path for subsequent reads of the same canvas.
+
+### A3. Sound data boundaries
+
+[ReadSceneWaveHeader](steam/game/scene-wave.inl) scans a 256-byte prefix. [Cue preparation](steam/audio/prepare.inl) passes 256 for room sounds. Establish the available byte count from the owning resource before sharing a length-aware reader. Compare short headers, additional RIFF chunks, SQSH packet boundaries, looping and narration completion. The [sound check](steam/tests/sound/check.cpp) recognizes the damaged R31 bank clip by the embedded Floor NE.gif directory entry and skips the remaining packets in that clip. Include that case when testing error recovery.
+
+### A4. Music transitions and dialogue movies
+
+Keep [ApplySongBranch](steam/game/music-control.inl) and the [music service](steam/midi/music.cpp) distinct until both MIDI and recorded cues pass the same branch, pause and resume tests. [PresentSceneMovie](steam/render/media/movie-dialog.inl) (3,198 bytes) coordinates dialogue. Trace [movie controls](steam/render/media/movie-controls.inl) through [native playback](steam/render/native/play.cpp) before removing any duplicated timing work. Verify skip, held dialogue frames, subtitle progression and return from the load menu.
+
+## Adding a target
+
+Record the entry point and caller, the current engine service that could take over, any state read back by the game, and the scenes or tests that distinguish a safe replacement. Mark a candidate as measured only after capturing runtime evidence.

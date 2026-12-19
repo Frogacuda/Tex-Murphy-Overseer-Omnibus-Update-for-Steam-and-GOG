@@ -32,6 +32,14 @@ The target is Win32 with SSE2 and Direct3D 11. The game uses fixed x86 addresses
 - `tools/Image.h` combines these outputs with the initialized data, resources and static relocations under `steam/data`. `tools/Bindings.inc` assigns service addresses and handles interior entry points. A redirected routine can still have live code after its first jump. Check those entries before removing a block.
 - `tools/Audit.h` inspects the resulting executable, including imports, memory protections, runtime entries and the embedded manifest.
 
+### Finding an implementation
+
+- Start with [game methods](steam/methods.cpp) for fixed-layout code and [host bindings](tools/Bindings.inc) for redirected calls. [game.cpp](steam/render/game.cpp) assembles the host adapters in dependency order. Its included files share declarations and compile as one unit.
+- Under [render](steam/render), session and scripts own state transitions. Puzzles, inventory, panels, widgets and settings handle interaction. World prepares geometry for [gpu.cpp](steam/render/gpu.cpp). Canvas handles readable pixel buffers, compositor combines layers, and media connects dialogue to native playback.
+- [Audio adapters](steam/audio/adapter.cpp) connect game cues to the [mixer](steam/audio/mixer.cpp) and [output](steam/audio/output.cpp). Score events enter through [music.cpp](steam/midi/music.cpp).
+- Use [named addresses](steam/game-addresses.h) with the [Win32 helpers](steam/game-abi.h). A pointer slot can change across sessions. Access the inline profile directly. Keep record checks beside the [canvas](steam/render/canvas/canvas-record.h) and [cue](steam/audio/cue-layout.inl) definitions.
+- Record potential replacements and required scene checks in the [modernization review](Modernization.md).
+
 ## Regression tests
 
 Both configurations run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The runtime tests check normal and exceptional cleanup across a separately compiled C++ callback frame. They compare IA32 math calls against indirect CRT calls across 8,193 inputs. Tests run without installed game files.

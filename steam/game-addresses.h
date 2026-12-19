@@ -1,7 +1,7 @@
 #pragma once
 
-// Shared Win32 addresses, before module rebasing. These are addresses
-// of slots, not cached object pointers. Sessions replace their contents.
+// Shared Win32 addresses, before module rebasing. Read pointer slots anew
+// after session changes. The profile record lives inline at its address.
 namespace gameSlot {
 constexpr unsigned packReader = 0x53e838;
 constexpr unsigned windows = 0x53e83c;

@@ -84,8 +84,8 @@ extern "C" void __fastcall RefreshTurnPanel(P s, void *, int present)
 
 extern "C" void __fastcall InitTurnBoard(P s, void *)
 {
-    boardAndSave::AlignBoardTiles(s, nullptr);
-    boardAndSave::OrderBoardTiles(s, nullptr, 1);
+    tileBoard::AlignBoardTiles(s, nullptr);
+    tileBoard::OrderBoardTiles(s, nullptr, 1);
     P font = at<P>(s, 0x540);
     P start = at<P>(s, 0x1537), text = start;
     for (int i = 0; i < 12 && start && *start; ++i) {
