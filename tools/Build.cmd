@@ -35,6 +35,8 @@ cl /nologo /std:c++17 /O2 /MT /EHsc /Fepuzzle-check.exe ..\..\steam\tests\puzzle
 puzzle-check.exe || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHsc /Feview-check.exe ..\..\steam\tests\view-logic.cpp || exit /b 1
 view-check.exe || exit /b 1
+cl /nologo /std:c++17 /O2 /MT /EHsc /Femixer-check.exe ..\..\steam\tests\mixer-check.cpp ..\..\steam\audio\mixer.cpp || exit /b 1
+mixer-check.exe || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHsc /Fepool-check.exe ..\..\steam\tests\segment-pool.cpp || exit /b 1
 pool-check.exe || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHs /arch:IA32 /c ..\..\steam\tests\runtime-calls.cpp || exit /b 1

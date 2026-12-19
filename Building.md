@@ -42,7 +42,7 @@ The target is Win32 with SSE2 and Direct3D 11. The game uses fixed x86 addresses
 
 ## Regression tests
 
-Both configurations run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The runtime tests check normal and exceptional cleanup across a separately compiled C++ callback frame. They compare IA32 math calls against indirect CRT calls across 8,193 inputs. Tests run without installed game files.
+Both configurations run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The runtime tests check normal and exceptional cleanup across a separately compiled C++ callback frame. They compare IA32 math calls against indirect CRT calls across 8,193 inputs. Tests run without installed game files. The mixer check exercises packet completion, cancellation, drain and spatial orientation at 44.1 and 48 kHz. To check installed audio as well, pass one or more SQSH files such as `DATA\R03\R03.008` to `build\Release\mixer-check.exe`. The test renders to memory.
 
 Run `build\Release\OmniBuild.exe audit build\Release\Overseer-Omnibus-Fix.exe` from the checkout to repeat the executable audit. For a clean build, keep only the pinned dependency cache under `build/deps` or allow the first build to fetch the dependencies.
 

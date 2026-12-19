@@ -13,7 +13,7 @@ static void queuePacket(Record cue, int slot, bool streaming)
     auto &voice = *reinterpret_cast<cues::Slot*>(cue);
     auto &cursor = voice.cursor;
     unsigned length = voice.length;
-    auto *channel = static_cast<Channel *>(static_cast<Emitter *>(voice.active));
+    auto *channel = channelFor(voice.active);
     if (!channel) return;
     auto &clip = packetClip(voice, slot);
     const unsigned char *input = nullptr;
@@ -56,7 +56,7 @@ static void queuePacket(Record cue, int slot, bool streaming)
     }
     Clip submitted = clip;
     submitted.pcm = samples;
-    channel->submit(&submitted);
+    channel->enqueue(submitted, channel->firstPacket + slot);
 }
 extern "C" void __fastcall QueueScene(Record cue, void *, int slot)
 try

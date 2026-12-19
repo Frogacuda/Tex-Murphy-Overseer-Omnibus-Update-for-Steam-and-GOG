@@ -1,6 +1,7 @@
 #include "canvas-record.h"
 #include "canvas-pixels.h"
 #include "keyed-scan.h"
+#include "color-key.h"
 
 namespace raster {
 static Pixel sample(P canvas, P source, unsigned kind, int bits)
@@ -28,7 +29,7 @@ static Pixel sample(P canvas, P source, unsigned kind, int bits)
     return color;
 }
 
-// Coverage for the UI layer is applied separately by blendSpan. Keep the
+// Coverage is applied at the write, after color and depth tests. Keep the
 // fixed-point lookup products used by the artwork for the RGB operations.
 static Pixel mix(unsigned mode,Pixel ink,Pixel old,unsigned amount,unsigned depth,int bits)
 {
@@ -79,7 +80,8 @@ static Pixel mix(unsigned mode,Pixel ink,Pixel old,unsigned amount,unsigned dept
     return packed?pack16(result,bits==16):result;
 }
 
-static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
+static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count,
+                     const CanvasBlend *blend=nullptr, bool sprite=false)
 {
     auto &surface = raster::state(canvas);
     unsigned flags=surface.flags;
@@ -89,7 +91,7 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
     int step=surface.step;
     unsigned fraction=surface.fraction, &phase=surface.phase;
     Pixel key=surface.key;
-    if (bits==32 && !mode && !(flags&0x100)) {
+    if (bits==32 && !mode && !(flags&0x100) && !sprite) {
         if (!kind) {
             std::fill_n(dst,count,surface.ink);
             dst+=count;
@@ -102,7 +104,7 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
                 dst+=count;
                 return;
             }
-            unsigned mask = !keyed ? 0 : (key & 0xff030303u) ? ~0u : 0xfcfcfcu;
+            unsigned mask = !keyed ? 0 : native::keyMask(false,key);
             unsigned offset = 0;
             blitRow(dst,count,key,mask,step,fraction,phase,
                     [src](unsigned x) { return src[x]; },offset);
@@ -113,7 +115,7 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
             auto indices = reinterpret_cast<P>(src);
             auto palette = surface.sourcePalette;
             unsigned offset = 0;
-            blitRow(dst,count,key,keyed ? 0xfcfcfcu : 0,step,fraction,phase,
+            blitRow(dst,count,key,keyed ? native::paletteMask : 0,step,fraction,phase,
                     [=](unsigned x) { return readColor(palette+4*indices[x],4); },offset);
             src = reinterpret_cast<Pixel *>(indices + offset);
             return;
@@ -129,8 +131,9 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
         Pixel ink=sample(canvas,reinterpret_cast<P>(input),kind,bits);
         // Indexed art uses six significant bits per channel. Packed
         // restores can also specify an exact, full-precision key.
-        bool paletteKey=bits==32 && (kind==2 || kind==5 || (kind==7 && !(key&0xff030303u)));
-        bool skip=keyed && (paletteKey ? ((ink^key)&0xfcfcfcu)==0 : ink==key);
+        bool paletteKey=bits==32 && (kind==2 || kind==5 || (kind==7 && native::keyMask(false,key)==native::paletteMask));
+        bool skip=keyed && (paletteKey ? native::matchesPaletteKey(ink,key) : ink==key);
+        if (sprite && (flags&8) && native::matchesPaletteKey(ink,key)) skip=true;
         unsigned stored=mask && ((flags&0x100)||mode==8||mode==11||mode==12)?mask[i]:0;
         if (!skip && (!(flags&0x100) || (mask && depthPass(flags,depth,stored)))) {
             if (bits==1) {
@@ -144,9 +147,16 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
                 Pixel value=ink;
                 if (mode) {
                     Pixel old=readColor(p,bytes);
+                    bool partial=blend && (old==transparent || ((old>>24) && (old>>24)!=255));
+                    Pixel under=partial && old==transparent ? 0 : old;
                     bool shifted=bits==32 && surface.padFirst && mode>=5;
-                    value=mix(mode,shifted?ink>>8:ink,shifted?old>>8:old,mode==8?depth:amount,stored,bits);
+                    value=mix(mode,shifted?ink>>8:ink,shifted?under>>8:under,mode==8?depth:amount,stored,bits);
                     if (shifted) value<<=8;
+                    // An inverse wash at full strength has no inverse.
+                    // Preserve RGB and coverage while advancing the sampler.
+                    if (partial) value=mode==7 && (amount&255)==255 ? old : blend->apply(old,value);
+                } else if (sprite && value!=readColor(p,4)) {
+                    value|=0xff000000u;
                 }
                 writeColor(p,bytes,value);
             }
@@ -161,5 +171,19 @@ static void drawSpan(P canvas, Pixel *&src, Pixel *&dst, unsigned count)
     }
     src=reinterpret_cast<Pixel *>(input);
     dst=reinterpret_cast<Pixel *>(output);
+}
+
+// All canvas entry points return the advanced destination and retain the
+// fractional source cursor for the next clipped run.
+static Pixel **run(P canvas, Pixel **out, Pixel *src, Pixel *dst, unsigned count,
+                   const CanvasBlend *blend=nullptr, bool sprite=false)
+{
+    if (count && (dst || state(canvas).bits==1)) {
+        drawSpan(canvas,src,dst,count,blend,sprite);
+        state(canvas).nextSource = src;
+        state(canvas).phaseX = at<int>(canvas,0xe4) >> 16;
+    }
+    *out = dst;
+    return out;
 }
 }

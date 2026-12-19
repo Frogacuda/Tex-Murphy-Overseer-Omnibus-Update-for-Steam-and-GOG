@@ -46,30 +46,3 @@ struct CanvasBlend
         return ((255 - missing) << 24) | (rgb & 0xffffff);
     }
 };
-
-// Native XRGB stores replace the spare byte. Mark only the pixels that
-// need alpha so a keyed skip retains its exact value, even for black ink.
-// The converter advances its scale and source cursors exactly once.
-template <class Run> Pixel **blendSpan(CanvasBlend blend, Pixel *dst, unsigned count, Pixel *old, Run run)
-{
-    constexpr Pixel marker = 0xfe000000;
-    bool partial = false;
-    for (unsigned i = 0; i < count; ++i)
-    {
-        Pixel p = old[i] = dst[i];
-        if (p == transparent || ((p >> 24) && (p >> 24) != 255))
-        {
-            dst[i] = marker | (p == transparent ? 0 : p & 0xffffff);
-            partial = true;
-        }
-    }
-    auto result = run();
-    if (partial)
-        for (unsigned i = 0; i < count; ++i)
-        {
-            Pixel p = old[i];
-            if (p == transparent || ((p >> 24) && (p >> 24) != 255))
-                dst[i] = (dst[i] >> 24) == 254 ? p : blend.apply(p, dst[i]);
-        }
-    return result;
-}

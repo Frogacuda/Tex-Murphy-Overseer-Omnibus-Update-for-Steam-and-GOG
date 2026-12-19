@@ -97,8 +97,7 @@ bool Display::recoverDisplay()
             place(*this, next, choice);
             if (hasScene)
             {
-                next.stream = gpu.stream;
-                next.batches = gpu.batches;
+                next.submission = gpu.submission;
                 next.draw(camera);
             }
             std::swap(next, gpu);

@@ -35,30 +35,28 @@ Keep heading selection, hit testing, puzzle state and the order of overlapping s
 [CanvasPlane::update](steam/render/compositor/canvas-plane.inl) compares rows before conversion and already sends damage bounds to Gpu::compose. Measure row scans and uploads separately on WARP. Explicit invalidation can skip unchanged rows only after accounting for direct pixel writes, palette changes and held frames. Leave a conservative scan for untracked writers.
 
 ### A1. Two packet queues and one output voice
+**Implemented.** [Mixer completions](steam/audio/mixer.h) hold up to 22 released slots in playback order. The output worker signals one wake when the queue becomes nonempty. [AudioRefill](steam/audio/refill.inl) drains it under the playback lock, releasing the output lock before archive access or SQSH decoding. Flushing a profile cancels both of its slots. Shutdown has a separate event and the worker joins before channel destruction.
 
-Follow [cue playback](steam/game/cue-playback.inl) through [packet submission](steam/audio/packets.inl), [AudioRefill](steam/audio/refill.inl) and [Voice::pop](steam/audio/mixer.cpp). The game starts two packets per cue. The completion worker checks ownership after a wake because a stop and restart can overtake it. A future mixer-owned queue could retire the per-slot event plumbing. Keep archive reads and SQSH expansion off the real-time output callback.
-
-Pause saves the previous packet cursor for room cues. Speech closes the stream instead. Preserve that distinction along with loop count, successor, drain and shutdown behavior. Compare simultaneous speech and ambience, pause/resume mid-packet, skipping twice, room changes, and device switches. Test the 8,228-byte expansion in R03.008. The 8,192-byte legacy clip area is too small to own every decoded packet.
+[Packet submission](steam/audio/packets.inl) uses the decoder's PCM limit. The installed R03.008 played all 12 packets through the mixer, including one that expands to 8,228 bytes. The old 4,096-sample limit rejected that packet. Room pause still restores the previous packet cursor, while speech closes its stream. Check repeated skips, room changes and endpoint switches during simultaneous narration and ambience in a live playtest.
 
 ### A2. Emitter and listener adapters
-
-[Channel](steam/audio/channel.inl) and [Engine and Ear](steam/audio/environment.inl) translate game-facing interfaces into the current mixer. [Device calls](steam/game/device-calls.inl) and the fixed-layout cue methods still use those interfaces. Replace a virtual call only once all its callers and release paths have a direct equivalent. Check profile selection, orientation, master gain, narration level, distance falloff and stereo versus 5.1. A shared output does not imply the interface is dead.
+**Consolidated host operations.** [Cue preparation](steam/audio/prepare.inl) now assigns the emitter model, position, direction and mute state in one locked operation. PlaceListener commits the complete camera pose the same way. Gain changes cover both profiles under a single output lock. The fixed-layout [game methods](steam/game/device-calls.inl) still use interface slots for lifetime and playback control. Retain those contracts. [Mixer tests](steam/tests/mixer-check.cpp) exercise stereo and surround orientation, disconnection and packet completion at both supported rates.
 
 ## Keep game decisions separate from presentation
 
 ### G4. Room projection and draw submission
+**Implemented.** [Submission](steam/render/world/submission.h) groups adjacent faces with matching material and UV bounds, expands them in the original triangle order and retains the last draw for device recovery. Draw and DrawRuns both use that path. The GPU reuses texture conversion storage and rebuilds the palette on refresh, including palette-only edits. WARP readback verified a fresh device redraw and changes to both indices and colors. All 10,629 installed MAP images matched the previous conversion, including 1,714 keyed images. A synthetic 1,000-quad comparison showed similar submission cost. This is not an estimate of overall game speed.
 
-Profile [ProjectDepthFaces and ProjectFlatFaces](steam/render/world/face-projection.inl) through [Draw](steam/render/world/world-submission.inl) and [Gpu::triangles](steam/render/gpu.cpp). Both projection paths already share emit. Measure vertex conversion and batch uploads before moving transforms to a shader. Check selection at door edges, portal clipping, translucent faces and WARP. Trace Refresh and Replace through animated texture uploads so a cache cannot conceal a changed frame.
-
-Keep [DrawRoomFrame](steam/render/world/room-frame.inl) (3,852 bytes) in charge of pacing, callbacks and picking. [SplitSceneFace](steam/render/world/region-split.inl) (2,775 bytes) and [InitializeRoomResources](steam/render/world/room-data.inl) (2,041 bytes) also belong on the CPU. Face splitting and parsing collision, visibility and geometry data serve purposes beyond drawing.
+Keep [projection](steam/render/world/face-projection.inl), [DrawRoomFrame](steam/render/world/room-frame.inl) (3,852 bytes), [SplitSceneFace](steam/render/world/region-split.inl) (2,775 bytes) and [InitializeRoomResources](steam/render/world/room-data.inl) (2,041 bytes) on the CPU. Picking, clipping, pacing, callbacks and resource preparation still use this state. Check portal edges and animated cutouts after focus and mode changes.
 
 ### G5. Animation frame presentation
 
 [FLIC runs](steam/render/images/flic-runs.inl) and [frame updates](steam/render/images/flic-frames.inl) reconstruct frames from previous pixels. Keep decoding and palette changes together. Investigate presenting the reconstructed frame through the existing compositor when scaling repeats. Compare skipped lines, palette-only updates, partial frames and the last examination frame on both aspect settings.
 
 ### G6. Keyed sprite and span coverage
+**Implemented.** [Canvas spans](steam/render/canvas/canvas-span.inl) write coverage at the pixel operation. Key and depth skips preserve the underlying pixel. [Sprite scans](steam/render/canvas/sprite-scan.inl) mark changed palette pixels opaque without copying a scratch row. The [key rules](steam/render/canvas/color-key.h) preserve six-bit palette comparisons and exact packed keys. Saved backgrounds and FLC shadows still read their original pixels.
 
-Review [spritePixel](steam/render/canvas/sprite-scan.inl), [span operations](steam/render/canvas/canvas-span.inl) and [canvas copies](steam/render/canvas/canvas-copy.inl) before sharing coverage with the [canvas plane](steam/render/compositor/canvas-plane.inl). Sprite keys compare six significant bits per palette channel. Preserve exact comparisons where the caller requests them. Check near-key pixels, opaque black score panels, the translucent interaction oval, the dragged item hotspot and trails on the control panel knobs. Keep a CPU path for subsequent reads of the same canvas.
+A synthetic comparison of the five composited raster modes matched 23,040 previous output pixels. [View tests](steam/tests/view-logic.cpp) cover opaque black, near-key colors, fractional stepping, inverse wash and unchanged pixels. Inspect interaction ovals, dragged items, the lab cages and the A.058 control panel during playtesting.
 
 ### A3. Sound data boundaries
 

@@ -63,18 +63,6 @@ void TextWindow::openWithText(char* text, int x, int y, int w, int h,
     operations->setText(this, text, 0);
 }
 
-void OpcodeObjectSet::PlaceListener(const SceneVector* position, const SceneVector* front,
-                                    const SceneVector* up)
-{
-    if (!active) return;
-    using Position = int (__stdcall*)(Device*, SceneVector*);
-    using Orientation = int (__stdcall*)(Device*, SceneVector*, SceneVector*);
-    SceneVector location = *position;
-    reinterpret_cast<Position>(device->controls[7])(device, &location);
-    SceneVector forward = *front, vertical = *up;
-    reinterpret_cast<Orientation>(device->controls[6])(device, &forward, &vertical);
-}
-
 struct SceneSlot {
     struct Interface {
         struct Operations {

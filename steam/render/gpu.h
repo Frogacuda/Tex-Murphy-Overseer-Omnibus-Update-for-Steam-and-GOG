@@ -4,23 +4,11 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <wrl/client.h>
-#include "maps.h"
+#include "world/submission.h"
 #include <cmath>
 namespace native
 {
 using Microsoft::WRL::ComPtr;
-struct Vertex
-{
-    float x, y, z, rhw;
-    Pixel color, spec;
-    float u, v;
-};
-static_assert(sizeof(Vertex) == 32);
-struct Batch
-{
-    unsigned slot, first, count;
-    bool bounded;
-};
 struct Rect
 {
     float x, y, w, h;
@@ -147,8 +135,8 @@ struct Gpu
     ComPtr<ID3D11ShaderResourceView> uiView, dvdView, titleView, subtitleView;
     std::array<ComPtr<ID3D11ShaderResourceView>, 256> textures;
     std::array<bool, 256> keyed{};
-    std::vector<Vertex> stream;
-    std::vector<Batch> batches;
+    Submission submission;
+    std::vector<Pixel> texturePixels;
     void disconnect();
     void connect(HWND window, bool exclusive);
     void init(HWND window, unsigned w, unsigned h, bool warp = false);

@@ -1,5 +1,3 @@
-#include "canvas-span.inl"
-
 namespace raster {
 static Pixel *point(P canvas, int x, int y)
 {
@@ -11,13 +9,7 @@ static Pixel *point(P canvas, int x, int y)
 
 extern "C" Pixel **__fastcall RunCanvasProgram(P canvas, void *, Pixel **out, Pixel *src, Pixel *dst, unsigned count)
 {
-    if (count && (dst || raster::state(canvas).bits==1)) {
-        raster::drawSpan(canvas,src,dst,count);
-        raster::state(canvas).nextSource = src;
-        raster::state(canvas).phaseX = at<int>(canvas, 0xe4) >> 16;
-    }
-    *out = dst;
-    return out;
+    return raster::run(canvas,out,src,dst,count);
 }
 
 extern "C" int __fastcall SelectCanvasRaster(P self, void *, int mode, int amount)

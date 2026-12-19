@@ -1,52 +1,34 @@
-// The shipped scan converter receives a hidden result pointer, two spans
-// and ECX's pixel count on the stack. Preserve its original pointer result.
+#include "canvas-span.inl"
+
+// Apply alpha only to composited UI canvases. Raw save-under copies
+// must retain their exact pixel values, including opaque black.
 extern "C" Pixel **__fastcall Scan(P canvas, void *, Pixel **out, Pixel *src, Pixel *dst, unsigned count)
 try
 {
-    auto nativeScan = game<Pixel **(__thiscall *)(P, Pixel **, Pixel *, Pixel *, unsigned)>(0x48d1d0);
-    if (!display || !canvas || !dst || !count || count > 4096 || (unsigned(raster::state(canvas).bits) + 1) / 8 != 4)
-        return nativeScan(canvas, out, src, dst, count);
-    auto &d = *display;
-
-    auto mode = (raster::state(canvas).flags >> 4) & 15;
-    // Parameterized canvas operations selected by 004A3D76.
-    if ((mode != 5 && mode != 7 && mode != 10 && mode != 13 && mode != 14) ||
-        !(d.inFrame || d.roomUI || d.movie.active || !d.held.empty()))
-        return nativeScan(canvas, out, src, dst, count);
-    return blendSpan(CanvasBlend::raster(mode, raster::state(canvas).amount), dst, count, d.span.data(),
-                     [&] { return nativeScan(canvas, out, src, dst, count); });
+    if (display && canvas && dst && count && raster::state(canvas).bits==32) {
+        auto &surface = raster::state(canvas);
+        unsigned mode = (surface.flags >> 4) & 15;
+        if ((mode==5 || mode==7 || mode==10 || mode==13 || mode==14) &&
+            (display->inFrame || display->roomUI || display->movie.active || !display->held.empty())) {
+            auto blend = CanvasBlend::raster(mode,surface.amount);
+            return raster::run(canvas,out,src,dst,count,&blend);
+        }
+    }
+    return raster::run(canvas,out,src,dst,count);
 }
 OV_FAILURE(out)
-// FLC palette entries are XRGB. The spare byte is undefined even when
-// the destination is a canvas that carries our premultiplied coverage.
-// The native converter handles scaling and skips. Preserve skipped pixels
-// and compare the color key using the six significant bits of each legacy palette channel.
-Pixel spritePixel(Pixel before, Pixel after, bool keyed, Pixel key)
-{
-    if (before == after || (keyed && matchesPaletteKey(after, key)))
-        return before;
-    return after | 0xff000000u;
-}
+
+// FLC palette entries are XRGB. Only actual writes acquire opaque alpha.
 extern "C" Pixel **__fastcall SpriteScan(P canvas, void *edx, Pixel **out, Pixel *src, Pixel *dst, unsigned count)
 try
 {
-    if (!display || !canvas || !dst || !count || count > display->span.size() || raster::state(canvas).bits != 32 ||
-        (raster::state(canvas).flags & 0xf0))
-        return Scan(canvas, edx, out, src, dst, count);
-    // 004A3FE0 selects 0 for a palette fill, 2 for indexed pixels
-    // and 7 for a full RGB32 save-under restore. Leave restores intact.
-    unsigned source = raster::state(canvas).flags & 7;
-    if (source != 0 && source != 2)
-        return Scan(canvas, edx, out, src, dst, count);
-    auto old = display->span.data();
-    std::copy_n(dst, count, old);
-    auto ret =
-        game<Pixel **(__thiscall *)(P, Pixel **, Pixel *, Pixel *, unsigned)>(0x48d1d0)(canvas, out, src, dst, count);
-    bool keyed = (raster::state(canvas).flags & 8) != 0;
-    Pixel key = raster::state(canvas).key;
-    for (unsigned i = 0; i < count; i++)
-        dst[i] = spritePixel(old[i], dst[i], keyed, key);
-    return ret;
+    if (display && canvas && dst && count && raster::state(canvas).bits==32) {
+        auto flags = raster::state(canvas).flags;
+        unsigned kind = flags & 7;
+        if (!(flags&0xf0) && (kind==0 || kind==2))
+            return raster::run(canvas,out,src,dst,count,nullptr,true);
+    }
+    return Scan(canvas,edx,out,src,dst,count);
 }
 OV_FAILURE(out)
 // FLC shadow and antialias callbacks bypass Scan. Use the animation's

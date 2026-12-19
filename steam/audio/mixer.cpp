@@ -1,4 +1,5 @@
 #include "mixer.h"
+#include "sqsh.h"
 #include <algorithm>
 #include <cmath>
 #if defined(__SSE2__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || defined(_M_X64)
@@ -238,7 +239,7 @@ float Voice::sample() const
 }
 bool Voice::submit(Block b)
 {
-    if (!b.samples || !b.frames || b.frames > 4096 || count == queue.size())
+    if (!b.samples || !b.frames || b.frames > sqsh::pcmBytes / sizeof(int16_t) || count == queue.size())
         return false;
     queue[count++] = b;
     return true;
@@ -376,6 +377,7 @@ void Mixer::render(float *output, size_t frames, Complete done, bool surround)
                 if (v.cursor >= phases * b.frames)
                 {
                     v.cursor -= phases * b.frames;
+                    completed.publish(b.refill);
                     v.pop(done);
                 }
             }

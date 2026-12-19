@@ -1238,7 +1238,6 @@
   {"va":"0043d7df","size":83,"symbol":"?place@HintPlacement@@QAEXXZ","calls":{"?move@HintShape@@QAEXHH@Z":"00447304","?setup@HintPlacement@@QAEXXZ":"0043ec23","_finishHint":"0043fc0d"}},
   {"va":"004bedc8","size":80,"symbol":"?openWithText@TextWindow@@QAEXPADHHHHPAVWindow@@HK@Z","calls":{"?open@TextWindow@@QAEXHHHHPAVWindow@@HK@Z":"004bec1f"}},
   {"va":"00431169","size":93,"symbol":"?paint@RegionWindow@@QAEXPAURegionEvent@@@Z","calls":{"?copy@PaintTarget@@QAEXHHPAVCanvas@@VRect@@@Z":"004a820e"}},
-  {"va":"004f2a74","size":171,"symbol":"?PlaceListener@OpcodeObjectSet@@QAEXPBUSceneVector@@00@Z"},
   {"va":"004f316b","size":169,"symbol":"?ReleaseDevices@SceneSlot@@QAEXXZ"},
   {"va":"0041ed6a","size":84,"symbol":"?showTopic@ContextHelp@@QAEXXZ","calls":{"?show@HelpService@@QAEHPAVWindow@@H@Z":"004212c0"},"data":{"_gameHelp":"0053e840","_pointState":"00567730"}},
   {"va":"00440177","size":77,"symbol":"?finish@StripDrag@@QAEXXZ","calls":{"_endStripDrag":"0043ff49","?draw@StripDrag@@QAEXXZ":"0043f61d","?selectStripCursor@WinMan@@QAEXH@Z":"004c85b7"},"data":{"_windowManager":"0053e83c"}},

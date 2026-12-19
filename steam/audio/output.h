@@ -19,6 +19,7 @@ struct Output : playback::Source
 {
     std::mutex lock;
     Mixer mixer;
+    HANDLE refillWake = nullptr;
     bool allocated[profiles * voiceCount]{};
     bool start();
     ~Output();

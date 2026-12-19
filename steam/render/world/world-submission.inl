@@ -4,6 +4,7 @@ try
     if (display)
     {
         auto &d = *display;
+        d.gpu.submission.clear();
         d.gpu.textures = {};
         // Release each image separately to avoid a 256 KiB stack temporary.
         for (auto &image : d.images)
@@ -70,8 +71,7 @@ try
     if (!display || (polys && (!v || !starts || !counts || !faces))) return E_INVALIDARG;
     auto &d = *display;
     auto &g = d.gpu;
-    g.stream.clear();
-    g.batches.clear();
+    g.submission.clear();
     if (polys < 0 || polys > 50000)
         return E_INVALIDARG;
     for (int i = 0; i < polys; i++)
@@ -81,7 +81,7 @@ try
         g.triangles(v + starts[i], counts[i], unsigned(faces[i][3]));
     }
     if (d.flips < 3)
-        report("polygons %d triangles %u draws %u", polys, unsigned(g.stream.size() / 3), unsigned(g.batches.size()));
+        report("polygons %d triangles %u draws %u", polys, g.submission.vertices / 3, unsigned(g.submission.batches.size()));
     g.draw(d.camera);
     d.hasScene = true;
     return 0;

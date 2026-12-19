@@ -45,11 +45,14 @@ void Output::mix(float *out,unsigned n,unsigned channels,playback::Frame,playbac
 {
     float effects[playback::quantum*6];
     std::lock_guard<std::mutex> guard(lock);
+    bool idle = mixer.completed.empty();
     mixer.render(effects,n,notify,channels==6);
+    if (idle && !mixer.completed.empty()) SetEvent(refillWake);
     for (unsigned i=0; i<n*channels; ++i) out[i]+=effects[i];
 }
 Output::~Output()
 {
     detach();
+    if (refillWake) CloseHandle(refillWake);
 }
 } // namespace overseer

@@ -243,13 +243,13 @@ void Gpu::upload(unsigned slot, const Image &im)
     if (slot >= textures.size() || im.indices.size() != uint64_t(im.w) * im.h)
         throw std::runtime_error("upload");
     keyed[slot] = im.keyed;
-    auto pixels = im.rgba();
+    im.expandInto(texturePixels);
     auto t = desc(im.w, im.h, color, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
     t.MipLevels = 0;
     t.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
     ComPtr<ID3D11Texture2D> tex;
     check(dev->CreateTexture2D(&t, nullptr, &tex));
-    ctx->UpdateSubresource(tex.Get(), 0, nullptr, pixels.data(), im.w * 4, 0);
+    ctx->UpdateSubresource(tex.Get(), 0, nullptr, texturePixels.data(), im.w * 4, 0);
     check(dev->CreateShaderResourceView(tex.Get(), nullptr, textures[slot].ReleaseAndGetAddressOf()));
     ctx->GenerateMips(textures[slot].Get());
 }
@@ -259,27 +259,15 @@ void Gpu::refresh(unsigned slot, const Image &im)
         throw std::runtime_error("refresh");
     ComPtr<ID3D11Resource> texture;
     textures[slot]->GetResource(&texture);
-    auto pixels = im.rgba();
-    ctx->UpdateSubresource(texture.Get(), 0, nullptr, pixels.data(), im.w * 4, 0);
+    im.expandInto(texturePixels);
+    ctx->UpdateSubresource(texture.Get(), 0, nullptr, texturePixels.data(), im.w * 4, 0);
     ctx->GenerateMips(textures[slot].Get());
 }
 void Gpu::triangles(const Vertex *src, unsigned n, unsigned slot)
 {
     if (n < 3 || n > 4096 || slot >= 256 || !textures[slot])
         return;
-    // Keep cutouts from sampling the far side at their edges. Respect explicit tiling.
-    bool bounded = keyed[slot] && std::all_of(src, src + n, [](const Vertex &v) {
-                       return v.u >= -0.0001f && v.u <= 1.0001f && v.v >= -0.0001f && v.v <= 1.0001f;
-                   });
-    if (batches.empty() || batches.back().slot != slot || batches.back().bounded != bounded)
-        batches.push_back({slot, unsigned(stream.size()), 0, bounded});
-    for (unsigned i = 2; i < n; i++)
-    {
-        stream.push_back(src[0]);
-        stream.push_back(src[i - 1]);
-        stream.push_back(src[i]);
-        batches.back().count += 3;
-    }
+    submission.append(src,n,slot,keyed[slot]);
 }
 void Gpu::draw(Rect rect)
 {
@@ -291,21 +279,25 @@ void Gpu::draw(Rect rect)
     float black[] = {0, 0, 0, 1};
     ctx->ClearRenderTargetView(sceneView.Get(), black);
     ctx->ClearDepthStencilView(z.Get(), D3D11_CLEAR_DEPTH, 1, 0);
-    if (stream.empty())
+    if (!submission.vertices)
         return;
-    if (stream.size() > capacity)
+    if (submission.vertices > capacity)
     {
-        capacity = std::max(8192u, unsigned(stream.size() * 3 / 2));
+        const unsigned requested = std::max(8192u, std::min(unsigned(UINT_MAX/sizeof(Vertex)),
+                                                            submission.vertices + submission.vertices/2));
         D3D11_BUFFER_DESC vb = {};
-        vb.ByteWidth = sizeof(Vertex) * capacity;
+        vb.ByteWidth = sizeof(Vertex) * requested;
         vb.Usage = D3D11_USAGE_DYNAMIC;
         vb.BindFlags = D3D11_BIND_VERTEX_BUFFER;
         vb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-        check(dev->CreateBuffer(&vb, nullptr, verts.ReleaseAndGetAddressOf()));
+        ComPtr<ID3D11Buffer> next;
+        check(dev->CreateBuffer(&vb, nullptr, &next));
+        verts = std::move(next);
+        capacity = requested;
     }
     D3D11_MAPPED_SUBRESOURCE map;
     check(ctx->Map(verts.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map));
-    memcpy(map.pData, stream.data(), stream.size() * sizeof(Vertex));
+    submission.write(static_cast<Vertex *>(map.pData));
     ctx->Unmap(verts.Get(), 0);
     float data[] = {rect.x, rect.y, rect.w, rect.h, 1.f, 0, 0, 0};
     ctx->UpdateSubresource(view.Get(), 0, nullptr, data, 0, 0);
@@ -323,7 +315,7 @@ void Gpu::draw(Rect rect)
     auto wrapSampler = (!trilinear ? pointRepeat : useAniso ? anisoRepeat : repeat).GetAddressOf();
     auto edgeSampler = (!trilinear ? pointClamp : useAniso ? anisoClamp : clamp).GetAddressOf();
     ctx->PSSetSamplers(0, 1, wrapSampler);
-    for (auto b : batches)
+    for (auto b : submission.batches)
     {
         auto shader = software && !keyed[b.slot] ? psOpaque.Get() : ps.Get();
         if (active != shader)
@@ -336,8 +328,6 @@ void Gpu::draw(Rect rect)
         ctx->Draw(b.count, b.first);
     }
     ctx->OMSetRenderTargets(0, nullptr, nullptr);
-    stream.clear();
-    batches.clear();
 }
 // A WARP frame often contains only a pointer over the world or captions
 // over a movie. Find the occupied part of the premultiplied overlay using

@@ -3,9 +3,10 @@ struct Channel final : Object<Channel, Emitter>, Client
     int id = -1;
     Voice *v = nullptr;
     unsigned submitted = 0;
+    unsigned firstPacket = Completions::capacity;
     // The mixer borrows each packet until it signals the slot. R03.008
     // expands to 8228 bytes, beyond the old in-record buffers.
-    int16_t packets[2][sqsh::pcmBytes / sizeof(int16_t)];
+    int16_t packets[packetsPerCue][sqsh::pcmBytes / sizeof(int16_t)];
     Channel() : Object(emitterApi)
     {
     }
@@ -97,7 +98,9 @@ struct Channel final : Object<Channel, Emitter>, Client
         if (!v)
             return E_UNEXPECTED;
         Guard g(engine->out.lock);
-        // A cancelled packet is not a request to refill its old slot.
+        // Cancel both released and still-playing packets before slot reuse.
+        for (unsigned i = 0; i < packetsPerCue; ++i)
+            engine->out.mixer.completed.cancel(firstPacket+i);
         v->flush(nullptr);
         return S_OK;
     }
@@ -105,17 +108,23 @@ struct Channel final : Object<Channel, Emitter>, Client
     {
         if (!v || !b || b->size != sizeof(Clip) || !b->pcm || (b->bytes & 1) || b->bytes > sqsh::pcmBytes)
             return E_INVALIDARG;
+        return enqueue(*b,Completions::capacity);
+    }
+    HRESULT enqueue(const Clip &clip, unsigned ticket)
+    {
+        const Clip *b = &clip;
         Guard g(engine->out.lock);
-        if (!b->bytes)
-        {
-            if (b->signal)
-                notify(b->signal);
+        auto &ready = engine->out.mixer.completed;
+        ready.cancel(ticket);
+        if (!b->bytes) {
+            if (b->signal) notify(b->signal);
+            bool idle = ready.empty();
+            ready.publish(ticket);
+            if (idle && !ready.empty()) SetEvent(engine->out.refillWake);
             return S_OK;
         }
-        // Discard an unconsumed notification from the previous playback.
-        if (b->signal)
-            ResetEvent(b->signal);
-        if (!v->submit({b->pcm, b->bytes / 2, b->signal}))
+        if (b->signal) ResetEvent(b->signal);
+        if (!v->submit({b->pcm, b->bytes / 2, b->signal, ticket}))
         {
             trace("queue full %d", id);
             return E_FAIL;
@@ -134,3 +143,10 @@ struct Channel final : Object<Channel, Emitter>, Client
         return S_OK;
     }
 };
+
+// Both profiles are created by OpenProfiles. The game holds their
+// Emitter subobjects, while host code can use the concrete channel.
+static Channel *channelFor(void *profile)
+{
+    return static_cast<Channel *>(static_cast<Emitter *>(profile));
+}

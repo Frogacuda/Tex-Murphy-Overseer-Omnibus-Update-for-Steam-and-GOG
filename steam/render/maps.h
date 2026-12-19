@@ -1,4 +1,5 @@
 #pragma once
+#include "canvas/color-key.h"
 #include <vector>
 #include <memory>
 #include <cstdint>
@@ -16,25 +17,21 @@ inline void require(bool ok, const char *message)
     if (!ok)
         throw std::runtime_error(message);
 }
-// MAP and sprite palettes can expand the same six-bit key to either
-// FC00FC or FF00FF. Compare at source precision, ignoring XRGB padding.
-inline bool matchesPaletteKey(Pixel pixel, Pixel key)
-{
-    return ((pixel ^ key) & 0xfcfcfcu) == 0;
-}
 struct Image
 {
     unsigned w = 0, h = 0;
     bool keyed = false;
     Bytes indices;
     std::array<Pixel, 256> palette{};
-    std::vector<Pixel> rgba() const
+    // Palette-only updates can change coverage even if indices are unchanged.
+    void expandInto(std::vector<Pixel> &pixels) const
     {
-        std::vector<Pixel> result;
-        result.reserve(indices.size());
-        for (auto index : indices)
-            result.push_back(keyed && matchesPaletteKey(palette[index], 0xff00ffu) ? 0 : palette[index] | 0xff000000u);
-        return result;
+        auto colors = palette;
+        for (auto &color : colors)
+            color = keyed && matchesPaletteKey(color,0xff00ffu) ? 0 : color | 0xff000000u;
+        pixels.resize(indices.size());
+        std::transform(indices.begin(),indices.end(),pixels.begin(),
+                       [&](unsigned char index) { return colors[index]; });
     }
 };
 // MAP packets use little-endian LZW codes from 9 through 13 bits.

@@ -130,7 +130,90 @@ static void checkProjection()
 #include "../render/canvas/canvas-pixels.h"
 #include <algorithm>
 using Pixel = unsigned;
+constexpr Pixel transparent = 0x00111012;
+#include "../render/compositor/coverage.inl"
+#include "../render/world/submission.h"
 #include "../render/canvas/canvas-span.inl"
+
+static void checkSubmission()
+{
+    native::Submission frame;
+    std::vector<native::Vertex> reference;
+    for (unsigned count : {3u,4u,5u,6u,4096u}) {
+        std::vector<native::Vertex> face(count);
+        for (unsigned i=0;i<count;++i) {
+            face[i].x=float(i);
+            face[i].color=count;
+            face[i].u=count==5 ? 2.f : 1.f;
+        }
+        frame.append(face.data(),count,count==4096 ? 8 : 7,true);
+        for (unsigned i=2;i<count;++i)
+            for (unsigned index : {0u,i-1,i}) reference.push_back(face[index]);
+    }
+    assert(frame.batches.size()==4 && frame.batches[0].count==9);
+    assert(frame.batches[0].bounded && !frame.batches[1].bounded);
+    assert(frame.batches[1].first==9 && frame.batches[2].first==18);
+    assert(frame.batches[3].slot==8 && frame.batches[3].first==30);
+    auto restored=frame;
+    frame.clear();
+    assert(!frame.vertices && frame.batches.empty());
+    assert(restored.vertices==reference.size());
+    std::vector<native::Vertex> actual(restored.vertices);
+    restored.write(actual.data());
+    assert(!std::memcmp(reference.data(),actual.data(),actual.size()*sizeof(actual[0])));
+
+    native::Image image;
+    image.keyed=true;
+    image.indices={1,2,0};
+    image.palette[1]=0xfc00fc;
+    image.palette[2]=0xff00ff;
+    std::vector<Pixel> pixels;
+    image.expandInto(pixels);
+    assert(pixels[0]==0 && pixels[1]==0 && pixels[2]==0xff000000);
+    image.palette[1]=0xf800fc;
+    image.indices[1]=1;
+    image.expandInto(pixels);
+    assert(pixels[0]==0xfff800fc && pixels[1]==pixels[0]);
+}
+
+static void checkCoverage()
+{
+    alignas(4) unsigned char canvas[256]{};
+    auto &state=raster::state(canvas);
+    state.bits=32;
+    state.step=1;
+    state.key=0xff00ff;
+    state.flags=10;
+    unsigned char indices[]={0,1,2,3};
+    Pixel palette[]={0xfc00fc,0xff00ff,0,0x00555555};
+    state.sourcePalette=reinterpret_cast<P>(palette);
+    Pixel dst[]={transparent,0x80442211,transparent,0x00555555};
+    Pixel *end=nullptr;
+    raster::run(canvas,&end,reinterpret_cast<Pixel*>(indices),dst,4,nullptr,true);
+    assert(end==dst+4 && reinterpret_cast<P>(state.nextSource)==indices+4);
+    assert(dst[0]==transparent && dst[1]==0x80442211 && dst[2]==0xff000000 && dst[3]==0x00555555);
+    state.flags=0;
+    state.ink=0;
+    raster::run(canvas,&end,nullptr,dst,1,nullptr,true);
+    assert(dst[0]==0xff000000);
+    state.flags=(5<<4)|10;
+    state.amount=128;
+    auto blend=CanvasBlend::raster(5,128);
+    dst[0]=dst[2]=transparent;
+    dst[3]=0x80111111;
+    raster::run(canvas,&end,reinterpret_cast<Pixel*>(indices),dst,4,&blend);
+    assert(dst[0]==transparent && dst[1]==0x80442211);
+    assert(dst[2]==covered(transparent,0,blend.keep));
+    assert(dst[3]==covered(0x80111111,raster::mix(5,palette[3],0x111111,128,0,32),blend.keep));
+    assert((dst[3]>>24)>(dst[2]>>24));
+    state.flags=7<<4;
+    state.amount=255;
+    blend=CanvasBlend::raster(7,255);
+    Pixel prior[4];
+    std::memcpy(prior,dst,sizeof prior);
+    raster::run(canvas,&end,nullptr,dst,4,&blend);
+    assert(end==dst+4 && !std::memcmp(prior,dst,sizeof prior));
+}
 
 static void checkCanvasSpan()
 {
@@ -361,10 +444,8 @@ void check() {
 }
 
 namespace planeTest {
-constexpr Pixel transparent = 0x00111012;
 struct Box { unsigned left,top,front,right,bottom,back; };
 struct CanvasDamage { Box dirty{},visible{}; unsigned long long revision=0; };
-#include "../render/compositor/rgba.inl"
 #include "../render/compositor/plane-update.inl"
 
 static void checkDamage()
@@ -430,8 +511,10 @@ int main()
     checkBlits();
     checkScan();
     checkCanvasSpan();
+    checkCoverage();
+    checkSubmission();
     checkProjection();
     checkClock();
     checkGlyphs();
-    puts("Verified board overlays, UI damage, panel timing, control states, save migration, region splits, keyed scans, face clipping, projection, sequence deadlines and in-place palette blending.");
+    puts("Verified world submission, sprite coverage, board overlays, UI damage, panel timing, control states, save migration, region splits, keyed scans, face clipping, projection, sequence deadlines and in-place palette blending.");
 }

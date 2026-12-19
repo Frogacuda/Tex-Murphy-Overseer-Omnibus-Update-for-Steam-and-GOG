@@ -276,12 +276,11 @@ struct TriangleRun
 METHOD DrawRuns(P, void *, const Vertex *v, int, const TriangleRun *runs, int, int, int count)
 try
 {
-    if (!display || count < 0 || count > 50000)
+    if (!display || count < 0 || count > 50000 || (count && (!v || !runs)))
         return E_INVALIDARG;
     auto &d = *display;
     auto &g = d.gpu;
-    g.stream.clear();
-    g.batches.clear();
+    g.submission.clear();
     unsigned remaining = 50000;
     for (int i = 0; i < count; i++)
     {

@@ -9,7 +9,8 @@ try
     auto &opened = reinterpret_cast<RoomCue*>(record)->opened;
     opened = 0;
     const PCMWAVEFORMAT pcm{{WAVE_FORMAT_PCM, 1, sourceRate, sourceRate * 2, 2}, 16};
-    for (unsigned i = 0; i < packetsPerCue; ++i)
+    static_assert(profiles == 2);
+    for (unsigned i = 0; i < profiles; ++i)
     {
         auto voice = new (std::nothrow) Channel;
         if (!voice) return record;
@@ -18,6 +19,9 @@ try
         const Stream stream{sizeof(Stream), flags, 0, &pcm, 0};
         if (FAILED(voice->open(&stream, environment))) return record;
         voice->mute(TRUE);
+    }
+    for (unsigned i = 0; i < packetsPerCue; ++i)
+    {
         auto &clip = packetClip(slot, i);
         clip.size = sizeof(Clip);
         clip.bytes = clipBytes;
@@ -42,6 +46,9 @@ static bool openSession(Session &s, int mode)
     s.environment = s.engine;
     s.environment->AddRef();
     s.attached = 1;
+    s.shutdown = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    s.engine->out.refillWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!s.shutdown || !s.engine->out.refillWake) return false;
     s.listener = new (std::nothrow) Ear;
     DWORD spec[] = {16, 0, 0, 0};
     if (!s.listener || FAILED(s.listener->open(spec, s.environment))) return false;
@@ -59,20 +66,11 @@ static bool openSession(Session &s, int mode)
         }
         else OpenProfiles(slot, nullptr, s.environment, mode);
         if (!reinterpret_cast<RoomCue*>(slot)->opened) return false;
+        for (auto profile : reinterpret_cast<cues::Slot*>(slot)->profiles)
+            channelFor(profile)->firstPacket = i * packetsPerCue;
     }
     s.channels = 1;
-    for (auto &event : s.events)
-    {
-        event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        if (!event) return false;
-    }
     s.signals = 1;
-    for (unsigned i = 0; i <= cues::speech; ++i)
-    {
-        auto& cue = *reinterpret_cast<cues::Slot*>(s.slots[i]);
-        for (unsigned j = 0; j < packetsPerCue; ++j)
-            packetClip(cue, j).signal = s.events[packetsPerCue * i + j];
-    }
     if (!InitializeCriticalSectionAndSpinCount(game<CRITICAL_SECTION *>(audioEntry::playbackLock), 0)) return false;
     s.locked = 1;
     s.worker = CreateThread(nullptr, 0, AudioRefill, &s, 0, &s.workerId);
@@ -85,12 +83,11 @@ static void closeSession(Session &s)
 {
     if (s.worker)
     {
-        SetEvent(s.events[shutdownEvent]);
+        SetEvent(s.shutdown);
         WaitForSingleObject(s.worker, INFINITE);
         CloseHandle(s.worker);
     }
-    // Flush while completion handles are still valid. Nothing can
-    // requeue a packet once the worker has joined.
+    // Nothing can requeue a packet once the worker has joined.
     for (int i = cues::speech; i >= 0; --i)
     {
         Record slot = s.slots[i];
@@ -100,7 +97,7 @@ static void closeSession(Session &s)
         game<Release>(i == cues::speech ? audioEntry::releaseStream : audioEntry::releaseRoom)(slot);
         delete[] slot;
     }
-    for (auto event : s.events) if (event) CloseHandle(event);
+    if (s.shutdown) CloseHandle(s.shutdown);
     if (s.listener) s.listener->Release();
     if (s.environment) s.environment->Release();
     if (s.engine) s.engine->Release();

@@ -94,7 +94,6 @@ void ScriptOptionStore::SetSecond(int value)
     option = static_cast<unsigned char>(value);
 }
 
-struct SceneVector { float x, y, z; };
 
 class OpcodeObjectSet {
     struct Slot {
@@ -110,7 +109,6 @@ class OpcodeObjectSet {
     unsigned char reserved38[0xf4 - 0x38];
     int active;
 public:
-    void PlaceListener(const SceneVector*, const SceneVector*, const SceneVector*);
     int Control8();
     int Control9();
     int FindFreeSlot();

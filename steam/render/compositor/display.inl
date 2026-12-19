@@ -174,7 +174,6 @@ struct Display
         };
         return {axis(p.x, cursorClip.left, r.x, r.w, inputWidth()), axis(p.y, cursorClip.top, r.y, r.h, inputHeight())};
     }
-    std::array<Pixel, 4096> span{};
     GameplayPacer::Tick lastPaint = 0;
     bool cursorDirty = false;
     // Coalesce high-rate input without waiting for the periodic redraw

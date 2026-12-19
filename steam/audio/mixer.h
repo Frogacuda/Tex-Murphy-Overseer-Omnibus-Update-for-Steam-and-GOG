@@ -27,11 +27,47 @@ struct Source
 };
 // Direct-path amplitude relative to the source level. cosine = +1 in front.
 float distanceGain(const Model &, float distance, float cosine);
+// One completion per decoded slot. The output lock serializes publication,
+// cancellation and consumption. A delayed worker must see playback order
+// even when both packets finish before its next wake.
+constexpr unsigned packetsPerCue = 2;
+struct Completions
+{
+    static constexpr unsigned capacity = voiceCount * packetsPerCue;
+    bool empty() const { return !count; }
+    void cancel(unsigned id)
+    {
+        if (id >= capacity || !ready[id]) return;
+        unsigned i = 0;
+        while (order[i] != id) ++i;
+        for (++i; i < count; ++i) order[i-1] = order[i];
+        --count;
+        ready[id] = false;
+    }
+    void publish(unsigned id)
+    {
+        if (id >= capacity || ready[id]) return;
+        ready[id] = true;
+        order[count++] = id;
+    }
+    unsigned take()
+    {
+        if (!count) return capacity;
+        unsigned id = order[0];
+        cancel(id);
+        return id;
+    }
+private:
+    unsigned order[capacity]{}, count = 0;
+    bool ready[capacity]{};
+};
+
 struct Block
 {
     const int16_t *samples = nullptr;
     size_t frames = 0;
     void *token = nullptr;
+    unsigned refill = Completions::capacity;
 };
 using Complete = void (*)(void *);
 struct Voice
@@ -46,19 +82,12 @@ struct Voice
     {
         return count;
     }
-    bool owns(void *token) const
-    {
-        for (size_t i = 0; i < count; ++i)
-            if (queue[i].token == token)
-                return true;
-        return false;
-    }
     bool submit(Block);
     void flush(Complete);
 
   private:
     friend struct Mixer;
-    std::array<Block, 2> queue{};
+    std::array<Block, packetsPerCue> queue{};
     size_t count = 0;
     unsigned cursor = 0;
     unsigned clockRate = outputRate;
@@ -75,6 +104,7 @@ struct Voice
 struct Mixer
 {
     Listener listener;
+    Completions completed;
     std::array<Voice, voiceCount * profiles> voices{};
     bool connected = true;
     explicit Mixer(unsigned hz = outputRate);

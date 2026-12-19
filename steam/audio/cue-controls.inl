@@ -32,6 +32,9 @@ extern "C" void __fastcall MasterGain(Record mixer, void *, float gain)
 try
 {
     PlaybackLock guard(mixer);
+    auto session = reinterpret_cast<Session *>(mixer);
+    if (!session || !session->enabled) return;
+    Guard lock(session->engine->out.lock);
     reinterpret_cast<cues::Bank *>(mixer)->setMaster(gain, applyGain);
 }
 OV_FAILURE_VOID
@@ -39,6 +42,9 @@ extern "C" void __fastcall CueGain(Record mixer, void *, int index, float gain)
 try
 {
     PlaybackLock guard(mixer);
+    auto session = reinterpret_cast<Session *>(mixer);
+    if (!session || !session->enabled) return;
+    Guard lock(session->engine->out.lock);
     reinterpret_cast<cues::Bank *>(mixer)->setGain(index, gain, applyGain);
 }
 OV_FAILURE_VOID

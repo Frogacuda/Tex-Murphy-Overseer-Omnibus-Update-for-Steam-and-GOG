@@ -14,16 +14,26 @@ struct CueOps
         game<Start>(audioEntry::startRoom)(mixer, slot, 0);
     }
 };
+// The caller holds the output lock across both profiles of every affected cue.
 static void applyGain(void *profile, float gain)
 {
-    auto voice = static_cast<Emitter *>(profile);
-    Level level{sizeof(Level)};
-    if (voice && SUCCEEDED(voice->getLevel(&level)))
-    {
-        level.model.gain = gain;
-        voice->setLevel(&level);
-    }
+    if (auto channel = channelFor(profile))
+        channel->v->source.model.gain = gain;
 }
+
+// Commit a camera pose in one transaction. The audio thread must never
+// see a new position paired with the previous frame's orientation.
+extern "C" void __fastcall PlaceListener(Session *session, void *, const Vec *position,
+                                         const Vec *forward, const Vec *up)
+try
+{
+    if (!session || !session->enabled || !position || !forward || !up) return;
+    auto &output = session->engine->out;
+    Guard lock(output.lock);
+    output.mixer.listener = {*position, *forward, *up};
+}
+OV_FAILURE_VOID
+
 struct RoomSound
 {
     unsigned flags;
@@ -55,19 +65,20 @@ try
     if (!prepare(slot, sound->data, 256, loops, next, spatial)) return -1;
     slot.source = slot.location = sound;
     slot.payload = sound->data + (at<unsigned>(slot.wave, 4) - slot.length + 8);
-    auto voice = static_cast<Emitter *>(slot.active);
-    voice->mute(FALSE);
+    auto channel = channelFor(slot.active);
+    Guard lock(channel->engine->out.lock);
+    auto &voice = *channel->v;
+    voice.muted = false;
     if (spatial)
     {
-        Level level{sizeof(Level), {sound->nearBack, sound->nearFront, sound->farBack,
-                                    sound->farFront, sound->gain * bank.master}};
-        voice->setLevel(&level);
-        Vec position = sound->position;
-        position.z = -position.z;
-        voice->move(&position);
-        voice->face(&sound->direction);
+        auto &source = voice.source;
+        source.model = {sound->nearBack, sound->nearFront, sound->farBack,
+                        sound->farFront, sound->gain * bank.master};
+        source.position = sound->position;
+        source.position.z = -source.position.z;
+        source.direction = sound->direction;
     }
-    else applyGain(voice, bank.master);
+    else voice.source.model.gain = bank.master;
     return index;
 }
 OV_FAILURE(-1)
@@ -98,8 +109,10 @@ try
     std::memmove(header + prefix - keep, header + offset, keep);
     stream.consumed = sqsh::compressedBytes - keep;
     stream.fetched = keep;
-    static_cast<Emitter *>(slot->active)->mute(FALSE);
-    applyGain(slot->active, bank.master);
+    auto channel = channelFor(slot->active);
+    Guard lock(channel->engine->out.lock);
+    channel->v->muted = false;
+    channel->v->source.model.gain = bank.master;
     return cues::speech;
 }
 OV_FAILURE(-1)

@@ -3,27 +3,31 @@ try
 {
     auto mixer = static_cast<Record>(context);
     auto &session = *static_cast<Session*>(context);
-    auto &events = session.events;
+    auto &output = session.engine->out;
+    HANDLE waits[] = {session.shutdown, output.refillWake};
+    bool more = false;
     for (;;)
     {
-        DWORD event = WaitForMultipleObjects(shutdownEvent + 1, events, FALSE, INFINITE);
-        if (event >= shutdownEvent)
-            return 0;
-        if (event >= packetEvents)
-            continue;
+        if (!more) {
+            if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) return 0;
+        } else if (WaitForSingleObject(session.shutdown, 0) != WAIT_TIMEOUT) return 0;
+
+        // Claim under the playback lock. Stop/restart cancels old tickets
+        // under the same lock before a worker can see the new owner.
         PlaybackLock guard(mixer);
-        int index = event / packetsPerCue, slot = event % packetsPerCue;
-        auto *cue = reinterpret_cast<cues::Slot*>(session.slots[index]);
-        if (!cue || cue->state != cues::playing)
-            continue;
-        auto channel = static_cast<Channel *>(static_cast<Emitter *>(cue->active));
+        int index, slot;
+        cues::Slot *cue;
         bool pending;
         {
-            Guard output(channel->engine->out.lock);
-            // A stop and restart may have overtaken this wake-up.
-            if (channel->v->owns(events[event]))
-                continue;
-            pending = channel->v->pending() != 0;
+            Guard outputLock(output.lock);
+            auto ticket = output.mixer.completed.take();
+            more = !output.mixer.completed.empty();
+            if (ticket >= Completions::capacity) continue;
+            index = ticket / packetsPerCue;
+            slot = ticket % packetsPerCue;
+            cue = reinterpret_cast<cues::Slot*>(session.slots[index]);
+            if (!cue || cue->state != cues::playing || !cue->active) continue;
+            pending = channelFor(cue->active)->v->pending() != 0;
         }
         auto &offset = cue->cursor;
         auto &remaining = cue->remaining;
