@@ -31,8 +31,8 @@ struct ControlColor {
     Color slots[16];
 };
 
-// Virtual declarations keep the slot order expected by callers in fixed code.
-// Only methods in methods.json supply implementations to the game.
+// Virtual declarations follow the slot order in the game dispatch tables.
+// The linker resolves each implementation referenced by those tables.
 class Window {
     int rootWindow;
     int painted;

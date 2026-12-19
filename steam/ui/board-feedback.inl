@@ -119,7 +119,6 @@ void StripPanel::close()
     auto* strip=reinterpret_cast<StripDrag*>(this);
     strip->dragging=0;
     strip->draw();
-    releaseStripResources();
 }
 void StripPanel::reset()
 {

@@ -49,7 +49,7 @@ Keep heading selection, hit testing, puzzle state and the order of overlapping s
 
 Keep [projection](steam/render/world/face-projection.inl), [DrawRoomFrame](steam/render/world/room-frame.inl) (3,852 bytes), [SplitSceneFace](steam/render/world/region-split.inl) (2,775 bytes) and [InitializeRoomResources](steam/render/world/room-data.inl) (2,041 bytes) on the CPU. Picking, clipping, pacing, callbacks and resource preparation still use this state. Check portal edges and animated cutouts after focus and mode changes.
 
-### G5. Animation frame presentation
+### G5. Animation frame presentation (deferred)
 
 [FLIC runs](steam/render/images/flic-runs.inl) and [frame updates](steam/render/images/flic-frames.inl) reconstruct frames from previous pixels. Keep decoding and palette changes together. Investigate presenting the reconstructed frame through the existing compositor when scaling repeats. Compare skipped lines, palette-only updates, partial frames and the last examination frame on both aspect settings.
 
@@ -58,11 +58,11 @@ Keep [projection](steam/render/world/face-projection.inl), [DrawRoomFrame](steam
 
 A synthetic comparison of the five composited raster modes matched 23,040 previous output pixels. [View tests](steam/tests/view-logic.cpp) cover opaque black, near-key colors, fractional stepping, inverse wash and unchanged pixels. Inspect interaction ovals, dragged items, the lab cages and the A.058 control panel during playtesting.
 
-### A3. Sound data boundaries
+### A3. Sound data boundaries (deferred)
 
 [ReadSceneWaveHeader](steam/game/scene-wave.inl) scans a 256-byte prefix. [Cue preparation](steam/audio/prepare.inl) passes 256 for room sounds. Establish the available byte count from the owning resource before sharing a length-aware reader. Compare short headers, additional RIFF chunks, SQSH packet boundaries, looping and narration completion. The [sound check](steam/tests/sound/check.cpp) recognizes the damaged R31 bank clip by the embedded Floor NE.gif directory entry and skips the remaining packets in that clip. Include that case when testing error recovery.
 
-### A4. Music transitions and dialogue movies
+### A4. Music transitions and dialogue movies (deferred)
 
 Keep [ApplySongBranch](steam/game/music-control.inl) and the [music service](steam/midi/music.cpp) distinct until both MIDI and recorded cues pass the same branch, pause and resume tests. [PresentSceneMovie](steam/render/media/movie-dialog.inl) (3,198 bytes) coordinates dialogue. Trace [movie controls](steam/render/media/movie-controls.inl) through [native playback](steam/render/native/play.cpp) before removing any duplicated timing work. Verify skip, held dialogue frames, subtitle progression and return from the load menu.
 

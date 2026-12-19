@@ -2,9 +2,9 @@
 
 ## Game integration
 
-The game retains its 32-bit calling conventions, object sizes and script identifiers. The build places compiled C++ methods and the remaining Steam x86 code at the addresses declared in [the layout files](steam/layout). Host entry points use the same calling conventions. See [Building.md](Building.md) for the source layout and regression tests.
+The game retains its 32-bit calling conventions, object sizes and script identifiers. MSVC links game methods directly with the host. Small jump entries preserve the addresses that existing tables and callbacks use. The [layout files](steam/layout) identify those entries, shared data and service aliases. Host entry points use the same calling conventions. See [Building.md](Building.md) for the source layout and regression tests.
 
-The modern code starts at [host.cpp](steam/render/host.cpp). It initializes the C++ runtime and enters the game. [Bindings.inc](tools/Bindings.inc) binds the game's service entry points to the new implementations. [Image.h](tools/Image.h) lays out sections, imports and relocations. The linker reads initialized globals, constants, import names and Windows resources from steam/data. The accompanying layout and relocation maps keep addresses stable for the game code. MSVC compiles both the game methods and host services. Keep the compiler target x86. Isolate any change to a game-facing structure at its adapter and check its size and offsets.
+The modern code starts at [host.cpp](steam/render/host.cpp). It initializes the C++ runtime and enters the game. [Bindings.inc](tools/Bindings.inc) binds the game's service entry points to the new implementations. [Image.h](tools/Image.h) lays out sections, imports and relocations. The image builder reads initialized globals, constants, import names and Windows resources from steam/data. The accompanying layout and relocation maps keep addresses stable for the game code. MSVC compiles both the game methods and host services. Keep the compiler target x86. Isolate any change to a game-facing structure at its adapter and check its size and offsets.
 
 ## Rendering and interaction
 

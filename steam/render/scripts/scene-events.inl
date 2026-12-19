@@ -146,7 +146,6 @@ extern "C" void __fastcall ResetInventoryPages(P self, void *)
     refreshSlots(self);
     invoke(gameEntry::inventoryScrollBounds, self);
     invoke(0x43ee6d, self, 0);
-    game<void(__cdecl *)()>(0x43fe7d)();
 }
 
 extern "C" void __fastcall PickInventoryEntry(P self, void *, int x, int y)

@@ -192,9 +192,7 @@ void TimedDisplay::advance(int)
     drawFrame(windowManager->Screen(), 0);
 }
 
-extern "C" void releaseStripResources();
 void StripTimer::finish()
 {
-    releaseStripResources();
     clear();
 }

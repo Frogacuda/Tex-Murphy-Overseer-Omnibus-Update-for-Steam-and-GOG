@@ -86,8 +86,6 @@ static void click(P s, P control, bool journal)
         int extent = *game<int *>(journal ? 0x564830 : 0x564848);
         at<int>(scroll, 0x8) = at<int>(scroll, 0x0) > 1 ? page * extent / (at<int>(scroll, 0x0) - 1) : 0;
         invoke(journal ? 0x43a951 : gameEntry::inventoryScrollBounds, s);
-        if (!journal)
-            game<void(__cdecl *)()>(0x43fe7d)();
         auto draw = [&]() { invoke(journal ? 0x43abb4 : 0x43ee6d, s, paint.canvas); };
         if (id)
             draw();
@@ -219,7 +217,6 @@ extern "C" void __fastcall PaintBagPane(P s,void *,int redraw) {
 
 static void moveThumb(P s,int pos,bool refresh) {
     controlPaint::Paint paint(s);
-    game<void(__cdecl *)()>(0x43fe7d)();
     invoke(gameEntry::restoreInventorySlider,s,paint.canvas);
     at<int>(s,0x104)=pos;
     invoke(gameEntry::inventoryScrollBounds,s);

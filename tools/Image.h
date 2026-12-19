@@ -1,6 +1,5 @@
 // Combine the reserved game layout with the MSVC host. Native RVAs stay
 // unchanged so stack unwinding, TLS, breakpoints and PDB lookups still work.
-constexpr U base=0x400000, extra=0x1f4000, runtimeStart=0x201000;
 struct Section {
     string name;
     U va, length, flags;
@@ -29,12 +28,14 @@ struct Image {
 };
 struct Layout {
     Buffer game=Buffer(extra), data=Buffer(4);
+    map<string,U> linked;
     map<string,U> symbols,slots,musicStack;
     set<U> relocs;
     map<U,U> redirected;
     vector<pair<U,U>> removed;
     explicit Layout(fs::path path){
         istringstream lines(readText("host.map"));
+        regex publicCode(R"(^\s+0007:[\da-fA-F]+\s+(\S+)\s+([\da-fA-F]+)\s+f\s+.*\s*$)");
         regex pattern(R"(^\s+0007:[\da-fA-F]+\s+[_@](\w+)(?:@\d+)?\s+([\da-fA-F]+)\s+(?:f\s+)?(?:game|music|adapter|host)\.obj\s*$)");
         regex music(R"(^\s+0007:[\da-fA-F]+\s+_(\w+)@(\d+)\s+[\da-fA-F]+\s+f\s+music\.obj\s*$)");
         const set<string> helpers{
@@ -51,6 +52,7 @@ struct Layout {
         string line;
         while(getline(lines,line)){
             smatch m;
+            if(regex_match(line,m,publicCode)) linked.emplace(m[1].str(),number(m[2].str()));
             if(regex_match(line,m,crt) && helpers.count(m[1].str()))
                 CHECK(symbols.emplace(m[1].str(),number(m[2].str())).second);
             if(regex_match(line,m,music)) musicStack[m[1].str()]=U(stoul(m[2].str()));
@@ -138,14 +140,9 @@ struct Layout {
     // implementations. Keep only standalone C++ methods and entry jumps.
     void replaceRuntime(){
         constexpr U first=0x5182d8, end=0x5277c0;
-        map<U,U> local;
-        for(auto item:JsonArray::Parse(json("../../steam/layout/methods.json"))){
-            auto row=item.GetObject();
-            local.emplace(number(text(row,L"va")),value(row,L"size"));
-        }
         set<U> entries;
         vector<pair<U,U>> keep;
-#define LOCAL_SERVICE(va, name) keep.emplace_back(va,va+local.at(va));
+#define LOCAL_SERVICE(va, name) keep.emplace_back(va,va+5);
 #include "../steam/game/runtime-local.inc"
 #undef LOCAL_SERVICE
         U cursor=first;
@@ -303,60 +300,35 @@ void compose(fs::path root){
     auto dir=root/"steam/data";
     auto metadata=JsonObject::Parse(json(dir/"layout.json"));
     Layout l(dir);
+    GameLinkage api(root/"steam/layout");
     vector<Section> sections;
     for(auto item:metadata.GetNamedArray(L"sections")){
         auto s=item.GetObject();
         U va=value(s,L"va"),n=value(s,L"size");
         auto name=text(s,L"name");
-        Buffer bytes=load(name==".text"?fs::path("game.text"):dir/text(s,L"file"));
-        CHECK(name==".text"?bytes.size()==0x128fc2:bytes.size()==n);
+        Buffer bytes=name==".text" ? host.sections.at(0).bytes.slice(0,n) : load(dir/text(s,L"file"));
+        CHECK(bytes.size()==n);
         l.game.copyAt(va,bytes);
         sections.push_back({name,va,value(s,L"length"),value(s,L"flags"),Buffer(n)});
     }
     CHECK(sections.size()==5 && sections.back().name==".rsrc");
-    // Check the two placement outputs belong to the same build.
-    vector<U> callTargets;
-    istringstream changes(readText("game.fixups"));
-    string hash;
-    CHECK(bool(changes>>hash));
-    CHECK(hash==digest(l.game.data()+sections.front().va,0x128fc2));
-    // Erase obsolete raster relocations before inserting current COFF fixups.
-    l.relocs.erase(l.relocs.lower_bound(methodBank-base),l.relocs.lower_bound(methodBankEnd-base));
-    while(changes>>ws && !changes.eof()){
-        U site;
-        string kind;
-        CHECK(bool(changes>>kind>>site));
-        CHECK(site>=base+0x1000 && site<=base+0x129fc2-4);
-        if(kind=="call")callTargets.push_back(site);
-        else{CHECK(kind=="data");l.fix(site);}
-    }
     l.apply();
     CHECK(l.symbols.count("gameOpen"));
     l.replaceRuntime();
-    auto hostEntry=[&](U va,string name){
-        CHECK(l.game.at(va-base)==0xcc);
-        l.jump(va,name);
-    };
-#define DIALOG(name, va, bytes, flag, mode, ctor, run, dtor) hostEntry(va,#name);
-#include "../steam/ui/dialogs.inc"
-#undef DIALOG
-#define FINISH(name, va, table, base) hostEntry(va,"finish" #name);
-#include "../steam/ui/finish-views.inc"
-#undef FINISH
-#define SURFACE(bits, vt, blank, buffer, rows, wrap, create, createRows) \
-    hostEntry(blank,"pixelBlank" #bits); \
-    hostEntry(buffer,"pixelBuffer" #bits); \
-    hostEntry(rows,"pixelRows" #bits); \
-    hostEntry(wrap,"pixelWrap" #bits); \
-    hostEntry(create,"pixelCreate" #bits); \
-    hostEntry(createRows,"pixelCreateRows" #bits);
-#include "../steam/ui/surfaces.inc"
-#undef SURFACE
-
-    // Resolve through the final image so redirects and runtime bridges count.
-    for(U target:callTargets){
-        auto op=l.game.at(target-base);
-        require(op!=0 && op!=0xcc,"Call into unassigned slot "+to_string(target));
+    // The game tables may reference only live services. Verify every
+    // public method survived composition with its linker's displacement.
+    for(auto &[name,target]:api.services){
+        require(l.linked.count(target)!=0,"Missing implementation "+target);
+        require(!l.linked.count(name) || l.linked.at(name)==l.linked.at(target),"Ambiguous service "+name);
+    }
+    const auto &runtime=host.sections.at(6);
+    for(auto &[va,name]:api.entries){
+        U p=va-base;
+        U target=p+5+l.game.read(p+1);
+        require(l.linked.count(name) && l.linked.at(name)==target+base &&
+                l.game.at(p)==0xe9 && target>=runtime.va && target-runtime.va<runtime.length &&
+                host.sections[0].bytes.read(p-0x1000+1)==l.game.read(p+1),
+                "Unbound game method "+name);
     }
     // Exported UI methods may be reached by name even without an internal
     // caller. An export table stores RVAs and is invisible to the relocation scan.
@@ -384,16 +356,26 @@ void compose(fs::path root){
     l.game.set(exportDirectory+24,kept);
     l.game.zero(names+4*kept,4*(nameCount-kept));
     l.game.zero(ordinals+2*kept,2*(nameCount-kept));
+    // A table or export must never point into padding between entry points.
+    auto checkEntry=[&](U va){
+        if(va<base+0x1000 || va>=base+0x12a000)return;
+        U p=va-base, destination;
+        if(l.game.at(p)==0xe9){
+            destination=p+5+l.game.read(p+1);
+        }else{
+            CHECK(l.game.word(p)==0x25ff && l.relocs.count(p+2));
+            U slot=l.game.read(p+2);
+            CHECK(slot>=base+extra && l.relocs.count(slot-base));
+            if(auto it=l.redirected.find(va);it!=l.redirected.end())CHECK(it->second==slot);
+            destination=l.data.read(slot-base-extra)-base;
+        }
+        CHECK(destination>=runtime.va && destination-runtime.va<runtime.length);
+    };
+    for(U p:l.relocs)if(p>=0x12a000 && p<extra)checkEntry(l.game.read(p));
     for(U i=0;i<functionCount;++i){
         U target=l.game.read(addresses+4*i)+base;
-        for(auto [first,last]:l.removed){
-            if(target<first || target>=last) continue;
-            // An exported method keeps its RVA only if that exact entry
-            // dispatches through the declared, relocated host slot.
-            auto it=l.redirected.find(target);
-            CHECK(it!=l.redirected.end() && l.game.word(target-base)==0x25ff &&
-                  l.relocs.count(target-base+2) && l.game.read(target-base+2)==it->second);
-        }
+        checkEntry(target);
+        for(auto [first,last]:l.removed)CHECK(target<first || target>=last);
     }
     auto desc=imports(l,metadata.GetNamedArray(L"imports"),host);
     U length=U(desc.size()*20),directory=l.reserve(length);
@@ -409,7 +391,7 @@ void compose(fs::path root){
     for(size_t i=0;i<slots;++i){
         auto& slot=host.sections[i];
         CHECK(slot.name==".slot"+to_string(i) && slot.va==sections[i].va);
-        CHECK(all_of(slot.bytes.begin(),slot.bytes.end(),[](Byte b){return b==0;}));
+        if(i) CHECK(all_of(slot.bytes.begin(),slot.bytes.end(),[](Byte b){return b==0;}));
     }
     CHECK(host.sections[slots].name==".runtime" && host.sections[slots].va==runtimeStart);
     sections.insert(sections.end(),host.sections.begin()+slots,host.sections.end());

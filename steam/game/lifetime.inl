@@ -1,13 +1,16 @@
 #include "lifetime.h"
 
-// The low bit distinguishes an explicit destruction from a deleting call.
-// Old virtual dispatch expects the original address as its return value.
-void* ObjectLifetime::dispose(unsigned flags)
-{
-    destroy();
-    if (flags & 1) releaseStorage(this);
-    return this;
-}
+// Each cleanup has a distinct thiscall target. Keep the deleting flag and
+// return convention of the original vtable, including non-deleting calls.
+#define CLEANUP(Type, target) \
+    struct Type { void destroy(); void* dispose(unsigned flags); }; \
+    void* Type::dispose(unsigned flags) { \
+        destroy(); \
+        if (flags & 1) releaseStorage(this); \
+        return this; \
+    }
+#include "cleanup.inc"
+#undef CLEANUP
 
 #pragma pack(push, 1)
 struct MovieCaptionStorage {

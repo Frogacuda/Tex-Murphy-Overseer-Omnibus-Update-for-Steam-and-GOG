@@ -1,5 +1,4 @@
-// Compile once with function-level linking. The build places each selected
-// implementation at its own game entry point after checking its ABI and size.
+// These game and UI methods link directly into the Win32 runtime.
 #include "game/lifetime.inl"
 #include "ui/window.inl"
 #include "game/script.inl"

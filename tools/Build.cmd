@@ -27,8 +27,10 @@ call %tools%\Dependencies.cmd ..\deps || exit /b 1
 for %%f in (conceal.inc row.inc port.h sse2.h threads.c) do copy /y "%native%\%%f" . >nul || exit /b 1
 OmniBuild.exe prepare || exit /b 1
 
-cl /nologo /c /std:c++17 /O2 /Oi- /Ob1 /Gy /Zl /GS- /arch:IA32 /Fomethods.obj ..\..\steam\methods.cpp || exit /b 1
-OmniBuild.exe assemble || exit /b 1
+set "gameSymbols="
+if /i "%cfg%"=="Debug" set "gameSymbols=/Z7"
+cl /nologo /c /std:c++17 /O2 /Oi- /Ob1 /Gy /MT /arch:IA32 %gameSymbols% /Fomethods.obj ..\..\steam\methods.cpp || exit /b 1
+OmniBuild.exe bindings || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHsc /Fegif-check.exe ..\..\steam\tests\gif-check.cpp || exit /b 1
 gif-check.exe || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHsc /Fepuzzle-check.exe ..\..\steam\tests\puzzle-cue.cpp || exit /b 1
@@ -64,7 +66,7 @@ if /i "%cfg%"=="Debug" (
 cl /nologo /std:c++17 /MT /EHsc /arch:SSE2 /I. /I%r% /Iittiam\common /Iittiam\decoder %cpp% /c %native%\play.cpp %r%\gpu.cpp %r%\game.cpp %r%\..\audio\adapter.cpp %r%\..\audio\output.cpp %r%\..\audio\mixer.cpp %r%\..\midi\music.cpp || exit /b 1
 rem The VC4 vector iterators propagate exceptions after partial construction.
 cl /nologo /std:c++17 /MT /EHs /arch:SSE2 /I. /I%r% %cpp% /c %r%\host.cpp || exit /b 1
-link /nologo /Brepro /merge:.text=.runtime %symbols% reserve.obj host.obj game.obj play.obj gpu.obj adapter.obj output.obj mixer.obj music.obj /out:host.exe /map:host.map /safeseh:no /manifest:no /subsystem:windows /opt:noref,noicf /base:0x400000 sse\select_sse.obj recovered.obj sse.lib dec.lib winmm.lib ole32.lib uuid.lib d3d11.lib dxgi.lib user32.lib gdi32.lib || exit /b 1
+link /nologo /Brepro /merge:.text=.runtime %symbols% @services.rsp reserve.obj methods.obj host.obj game.obj play.obj gpu.obj adapter.obj output.obj mixer.obj music.obj /out:host.exe /map:host.map /safeseh:no /manifest:no /subsystem:windows /opt:noref,noicf /base:0x400000 sse\select_sse.obj recovered.obj sse.lib dec.lib winmm.lib ole32.lib uuid.lib d3d11.lib dxgi.lib user32.lib gdi32.lib || exit /b 1
 OmniBuild.exe link ..\.. || exit /b 1
 copy /y Overseer-Omnibus-Fix.exe candidate\ >nul || exit /b 1
 copy /y ittiam\LICENSE candidate\MPEG2-LICENSE.txt >nul || exit /b 1

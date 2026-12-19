@@ -23,7 +23,7 @@ namespace fs = std::filesystem;
 using namespace std;
 using namespace winrt::Windows::Data::Json;
 using U = uint32_t;
-constexpr U methodBank=0x4fa710, methodBankEnd=0x500b30;
+constexpr U base=0x400000, extra=0x1f4000, runtimeStart=0x201000;
 using H = uint16_t;
 using Byte = unsigned char;
 void require(bool ok, string msg) { if (!ok) throw runtime_error(msg); }
@@ -90,42 +90,10 @@ auto json(fs::path file){return winrt::to_hstring(readText(file));}
 U value(JsonObject o,const wchar_t* name){return U(o.GetNamedNumber(name));}
 string text(JsonObject o,const wchar_t* name){return winrt::to_string(o.GetNamedString(name));}
 #include "Codecs.h"
-#include "Placement.h"
+#include "Linkage.h"
 #include "Image.h"
 #include "Audit.h"
 
-
-// LINK orders code sections ahead of ordinary data. Reserve the game
-// section indices and RVAs before .runtime so host PDB references stay
-// valid when compose() replaces these empty ranges with the final image.
-void reserveGameSections(){
-    auto layout=JsonObject::Parse(json("../../steam/data/layout.json"));
-    vector<U> starts;
-    for(auto item:layout.GetNamedArray(L"sections"))
-        starts.push_back(value(item.GetObject(),L"va"));
-    CHECK(starts.size()==5 && starts.front()==0x1000);
-    starts.push_back(extra);
-    starts.push_back(runtimeStart);
-
-    IMAGE_FILE_HEADER header{};
-    header.Machine=IMAGE_FILE_MACHINE_I386;
-    header.NumberOfSections=H(starts.size()-1);
-    U offset=sizeof(header)+header.NumberOfSections*sizeof(IMAGE_SECTION_HEADER);
-    Buffer obj(offset+runtimeStart-starts.front());
-    obj.put(0,header);
-    for(U i=0;i<header.NumberOfSections;++i){
-        CHECK(starts[i]<starts[i+1] && starts[i]%4096==0);
-        IMAGE_SECTION_HEADER section{};
-        string name=".slot"+to_string(i);
-        memcpy(section.Name,name.data(),name.size());
-        section.Characteristics=IMAGE_SCN_CNT_CODE|IMAGE_SCN_MEM_READ|
-                                IMAGE_SCN_MEM_EXECUTE|IMAGE_SCN_ALIGN_16BYTES;
-        section.SizeOfRawData=starts[i+1]-starts[i];
-        section.PointerToRawData=offset+starts[i]-starts.front();
-        obj.put(sizeof(header)+i*sizeof(section),section);
-    }
-    obj.write("reserve.obj");
-}
 
 void verify(fs::path folder, fs::path manifest) {
     const set<string> names{"Overseer-Omnibus-Fix.exe","Changes.txt","AC3-LICENSE.txt",
@@ -161,7 +129,7 @@ int main(int argc,char** argv) try {
     CHECK(argc>=2);
     string task=argv[1];
     if(task=="prepare")prepare();
-    else if(task=="assemble"){CHECK(argc==2);assemble();reserveGameSections();}
+    else if(task=="bindings"){CHECK(argc==2);reserveGameSections();}
     else if(task=="link") {CHECK(argc==3);compose(argv[2]);audit("Overseer-Omnibus-Fix.exe");}
     else if(task=="audit"){CHECK(argc==3);audit(argv[2]);}
     else if(task=="verify"){CHECK(argc==4);verify(argv[2],argv[3]);}

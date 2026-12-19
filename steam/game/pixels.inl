@@ -111,7 +111,7 @@ void PixelSurface<8>::CopyPalette(RasterColor* colors, int start, unsigned count
 
 template<> void PixelSurface<8>::DrawLabel(char*, int) {}
 
-// Only instantiate operations with a migrated entry in methods.json.
+// Instantiate the operations referenced by the game dispatch tables.
 template FontPixel PixelSurface<8>::PixelAt(int, int);
 template FontPixel PixelSurface<8>::Retreat(FontPixel, int);
 template FontPixel PixelSurface<8>::Advance(FontPixel, int);
