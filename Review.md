@@ -522,8 +522,6 @@ and still handled by the archive reader.
 
 ## Shared game routines awaiting play coverage
 
-* Leave the gear puzzle after turning a wheel. Reopen and confirm the
-  positions, then check that solving it and replaying starts fresh.
 * Browse several hint pages in both directions, close the book and switch
   groups. Confirm that the answer and score are still associated with
   the correct clue.
