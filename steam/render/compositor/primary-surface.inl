@@ -45,7 +45,7 @@ try
     startDisplay(*d);
     require(d->w <= 4096, "canvas aspect");
     at<unsigned>(v, 0x1aae) = d->w;
-    *game<unsigned *>(0x5f4000) = d->w; // first word of .ovdata (link.cjs)
+    gameAbi::canvasWidth = d->w;
     d->camera = {0, 0, float(d->w), float(d->h)};
     d->layer.resize(d->w * d->h);
     d->held.reserve(720 * 480);

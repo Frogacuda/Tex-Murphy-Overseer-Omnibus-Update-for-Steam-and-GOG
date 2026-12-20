@@ -1,5 +1,5 @@
 // Compile separately for IA32 to exercise the same x87 library calls as
-// the fixed-layout game methods. The other translation unit calls the CRT through pointers.
+// the game methods. The other translation unit calls the CRT through pointers.
 #include <cmath>
 
 void checkGameMath(double x, double* values) {

@@ -1,54 +1,58 @@
-// Reject old media dependencies, unsafe section flags and stale game entry points.
+// Read-only validation of the executable produced by MSVC LINK.
+struct Section {
+    string name;
+    U va, length, flags;
+    Buffer bytes;
+};
+struct Image {
+    Buffer file;
+    U opt;
+    vector<Section> sections;
+    explicit Image(Buffer bytes):file(move(bytes)),opt(file.read(60)+24){
+        CHECK(file.word(opt)==0x10b);
+        for(U i=0;i<file.word(opt-18);++i){
+            U p=opt+224+i*40;
+            sections.push_back({file.str(p,8),file.read(p+12),file.read(p+8),file.read(p+36),
+                                file.slice(file.read(p+20),file.read(p+16))});
+        }
+    }
+    U raw(U va) const{
+        U p=opt+224;
+        for(auto& s:sections){
+            if(va>=s.va && va-s.va<s.bytes.size())return file.read(p+20)+va-s.va;
+            p+=40;
+        }
+        throw runtime_error("Unmapped RVA "+to_string(va));
+    }
+};
+
+string lower(string s){for(auto& c:s)c=char(tolower((unsigned char)c));return s;}
 void audit(fs::path file){
     Image image(load(file));
     auto& f=image.file;
     U opt=image.opt;
     auto raw=[&](U rva){return image.raw(rva);};
     auto read=[&](U rva){return f.read(raw(rva));};
-    auto withinRuntime=[&](U va){
-        for(auto& s:image.sections)
-            if(s.name==".runtime" && (s.flags&IMAGE_SCN_MEM_EXECUTE) && va>=s.va && va-s.va<s.length)return true;
+    CHECK(f.read(opt+136) && (f.word(opt+70)&0x140)==0x140);
+    auto executable=[&](U rva){
+        for(auto& section:image.sections)
+            if(rva>=section.va && rva-section.va<section.length)
+                return (section.flags&IMAGE_SCN_MEM_EXECUTE)!=0;
         return false;
     };
-    auto branch=[&](U site,Byte opcode){
-        CHECK(f.at(raw(site))==opcode);
-        return site+5+read(site+1);
-    };
-    auto expect=[&](U va,string hex){
-        auto b=unhex(hex);CHECK(f.slice(raw(va),U(b.size()))==b);
-    };
-    CHECK(withinRuntime(f.read(opt+16)));
-    {
-        // Test the staged image, including the entry jumps used by the VC4
-        // frame records and the slots reached only through vtables.
-        auto service=[&](U va){CHECK(withinRuntime(branch(va-base,0xe9)));};
-#define CRT_ENTRY(name, va, symbol) service(va);
-#include "../steam/game/runtime-entries.inc"
-#undef CRT_ENTRY
-#define STATIC_SERVICE(va, symbol) service(va);
-#define GAME_SERVICE(va, name) service(va);
-#include "../steam/game/runtime-services.inc"
-#undef GAME_SERVICE
-#undef STATIC_SERVICE
-        for(U va:{0x51b2d0,0x51d370,0x51fe40,0x521d20,0x522370,0x527560})
-            CHECK(f.at(raw(va-base))==0xcc);
+    CHECK(executable(f.read(opt+16)));
+    U exports=f.read(opt+96);
+    CHECK(exports && read(exports+24)==526);
+    U functions=read(exports+28),ordinals=read(exports+36);
+    unsigned methods=0;
+    for(U i=0;i<read(exports+24);++i){
+        U ordinal=f.word(raw(ordinals+2*i));
+        CHECK(ordinal<read(exports+20));
+        U target=read(functions+4*ordinal);
+        CHECK(target);
+        if(executable(target))++methods;
     }
-    CHECK((f.word(opt+70)&0x140)==0x140);
-    CHECK(f.get<float>(raw(0x12f3dc))==0.00001f);
-    CHECK(f.get<float>(raw(0x12f3d8))==float(0.6f+0.00001));
-    CHECK(withinRuntime(read(0x12e338)-base));
-    CHECK(!read(0x15c4e4));
-    for(auto range:{pair<U,U>{0xbc475,0xbdfa6}, {0xbdfb0,0xbdff7},
-                    {0xba6b7,0xba732}, {0xbe790,0xbeaae}, {0x15e94c,0x15e98c}})
-        for(U site=range.first;site<range.second;++site) CHECK(!f.at(raw(site)));
-    for(U site:{0x8d1d0,0xa3d76,0xa3fe0,0x437af,0x9aad8,0x9ac17,0x9ad95,0x9b076,0x9c519,0x9cc9a,
-                0xf8614,0x11086f,0x1113d7,0x11050a,0x11245a,0x1124d2,0x11366b,0x1138f1,
-                0x7add,0x7d73,0x14dd1,0x5f479,0x91138,0x91a41,0x9ba40,
-                0xc7a2b,0xcab88,0xd398f,0xd4eb4,0x3ff49,0x313a0,0x2b069,0x62d58,0x631d5}){
-        expect(site,"ff25");
-        U slot=read(site+2)-base;
-        CHECK(slot>=extra && slot<runtimeStart && withinRuntime(read(slot)-base));
-    }
+    CHECK(methods==520);
     U root=raw(f.read(opt+112));
     auto child=[&](U dir,U id,bool nested){
         U count=f.word(dir+12)+f.word(dir+14);
@@ -61,7 +65,9 @@ void audit(fs::path file){
         }
         throw runtime_error("Missing manifest resource");
     };
-    U entry=child(child(child(root,24,true),1,true),0,false);
+    U manifest=child(child(root,24,true),1,true);
+    CHECK(f.word(manifest+12)==0 && f.word(manifest+14)==1);
+    U entry=child(manifest,f.read(manifest+16),false);
     auto xml=f.str(raw(f.read(entry)),f.read(entry+4));
     for(auto token:{">PerMonitorV2,PerMonitor</dpiAwareness>","{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}",
                     "requestedExecutionLevel level=\"asInvoker\"",">true</dpiAware>"})
@@ -81,15 +87,8 @@ void audit(fs::path file){
             if(f.read(q)>>31)continue;
             auto name=lower(f.str(raw(f.read(q))+2));
             CHECK(!name.starts_with("mci") && !name.starts_with("waveout"));
-            if(f.read(p+16)<0x200000)CHECK(name!="cocreateinstance");
         }
     }
-    CHECK(allowed==seen);
-    for(U v=0x12f248;v<0x12f2c0;v+=4) CHECK(!read(v));
-    for(U v=0x12f2c0;v<0x12f338;v+=4) CHECK(read(v)>=0x401000);
-    for(U va:{0x4ad44c,0x4ad512,0x4e7c5e,0x5012b1,0x502fb4,0x5031b7,0x5038e0,0x436065,0x4371e7,0x496950,0x513d74,0x513e33,0x513fdf}){
-        expect(va-base,"ff25");
-        CHECK(withinRuntime(read(read(va-base+2)-base)-base));
-    }
-    cout<<"Verified game entry points, manifest, imports and memory protections.\n";
+    CHECK(seen.count("kernel32.dll") && seen.count("user32.dll") && seen.count("d3d11.dll"));
+    cout<<"Verified linked exports, manifest, imports and memory protections.\n";
 }

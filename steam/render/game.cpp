@@ -1,6 +1,6 @@
 #include "settings/profile-value.h"
 // Host entry points share the display lifetime. Keep these includes in
-// dependency order. The fixed-layout game methods have their own translation unit.
+// dependency order. The game methods have their own translation unit.
 #include "../game-abi.h"
 #include "../game-addresses.h"
 #include "canvas/canvas-record.h"

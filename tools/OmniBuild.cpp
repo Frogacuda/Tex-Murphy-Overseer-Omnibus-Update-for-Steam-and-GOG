@@ -3,8 +3,6 @@
 #define NOMINMAX
 #include <windows.h>
 #include <bcrypt.h>
-#include <winrt/Windows.Data.Json.h>
-#include <winrt/Windows.Foundation.Collections.h>
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -18,12 +16,9 @@
 #include <sstream>
 #include <vector>
 #pragma comment(lib,"bcrypt.lib")
-#pragma comment(lib,"windowsapp.lib")
 namespace fs = std::filesystem;
 using namespace std;
-using namespace winrt::Windows::Data::Json;
 using U = uint32_t;
-constexpr U base=0x400000, extra=0x1f4000, runtimeStart=0x201000;
 using H = uint16_t;
 using Byte = unsigned char;
 void require(bool ok, string msg) { if (!ok) throw runtime_error(msg); }
@@ -81,19 +76,9 @@ struct Buffer : vector<Byte> {
     void write(fs::path path)const{save(path,data(),size());}
 };
 Buffer load(fs::path path){auto s=readText(path);return {s.begin(),s.end()};}
-Buffer unhex(string_view s){
-    CHECK(!(s.size()%2));Buffer out;
-    for(size_t i=0;i<s.size();i+=2)out.push_back(Byte(number(s.substr(i,2))));
-    return out;
-}
-auto json(fs::path file){return winrt::to_hstring(readText(file));}
-U value(JsonObject o,const wchar_t* name){return U(o.GetNamedNumber(name));}
-string text(JsonObject o,const wchar_t* name){return winrt::to_string(o.GetNamedString(name));}
 #include "Codecs.h"
-#include "Linkage.h"
-#include "Image.h"
+#include "Tables.h"
 #include "Audit.h"
-
 
 void verify(fs::path folder, fs::path manifest) {
     const set<string> names{"Overseer-Omnibus-Fix.exe","Changes.txt","AC3-LICENSE.txt",
@@ -125,17 +110,13 @@ void verify(fs::path folder, fs::path manifest) {
 }
 
 int main(int argc,char** argv) try {
-    winrt::init_apartment();
     CHECK(argc>=2);
     string task=argv[1];
     if(task=="prepare")prepare();
-    else if(task=="bindings"){CHECK(argc==2);reserveGameSections();}
-    else if(task=="link") {CHECK(argc==3);compose(argv[2]);audit("Overseer-Omnibus-Fix.exe");}
+    else if(task=="tables"){CHECK(argc==3);compileTables(argv[2]);}
     else if(task=="audit"){CHECK(argc==3);audit(argv[2]);}
     else if(task=="verify"){CHECK(argc==4);verify(argv[2],argv[3]);}
     else if(task=="hash"){CHECK(argc==3);auto b=load(argv[2]);cout<<digest(b.data(),b.size())<<"  "<<fs::path(argv[2]).filename().string()<<'\n';}
     else throw runtime_error("Unknown task "+task);
     return 0;
-} catch(const winrt::hresult_error& e){
-    cerr<<winrt::to_string(e.message())<<endl;return 1;
 } catch(const exception& e){cerr<<e.what()<<endl;return 1;}

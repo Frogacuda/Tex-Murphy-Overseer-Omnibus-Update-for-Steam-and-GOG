@@ -26,29 +26,28 @@ static void open(unsigned argument, unsigned second, unsigned construct, unsigne
     };
     auto close = [](void* self) { dialogFinish(self, 0); };
 #else
-    auto base = reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
     using Method = void (__thiscall*)(void*);
     using Constructor = void (__thiscall*)(void*, unsigned);
     using PairConstructor = void (__thiscall*)(void*, unsigned, unsigned);
-    auto* result = base + (0x5677f7 - 0x400000);
+    auto* result = gameAbi::lookup(0x5677f7);
     if (Mode == Playback) *result = 0;
-    auto show = [base, run, result](void* self) {
-        reinterpret_cast<Method>(base + (run - 0x400000))(self);
+    auto show = [run, result](void* self) {
+        reinterpret_cast<Method>(gameAbi::lookup(run))(self);
         if (Mode == Playback && *result == 1) {
-            auto cursor = [base]() {
-                auto* manager = *reinterpret_cast<unsigned char**>(base + (0x53e83c - 0x400000));
+            auto cursor = []() {
+                auto* manager = *reinterpret_cast<unsigned char**>(gameAbi::lookup(0x53e83c));
                 return *reinterpret_cast<void**>(manager + 0xd4);
             };
-            reinterpret_cast<Constructor>(base + (0x4d4373 - 0x400000))(cursor(), 1);
+            reinterpret_cast<Constructor>(gameAbi::lookup(0x4d4373))(cursor(), 1);
             using Schedule = void (__cdecl*)(int, int);
-            reinterpret_cast<Schedule>(base + (0x41f39e - 0x400000))(2000, 0);
-            reinterpret_cast<Method>(base + (0x4d39c1 - 0x400000))(cursor());
+            reinterpret_cast<Schedule>(gameAbi::lookup(0x41f39e))(2000, 0);
+            reinterpret_cast<Method>(gameAbi::lookup(0x4d39c1))(cursor());
         }
     };
-    auto close = reinterpret_cast<Method>(base + (destroy - 0x400000));
-    if (Mode == None || Mode == Playback) reinterpret_cast<Method>(base + (construct - 0x400000))(dialog);
-    else if (Mode == Scene || Mode == Choice) reinterpret_cast<PairConstructor>(base + (construct - 0x400000))(dialog, value, extra);
-    else reinterpret_cast<Constructor>(base + (construct - 0x400000))(dialog, value);
+    auto close = reinterpret_cast<Method>(gameAbi::lookup(destroy));
+    if (Mode == None || Mode == Playback) reinterpret_cast<Method>(gameAbi::lookup(construct))(dialog);
+    else if (Mode == Scene || Mode == Choice) reinterpret_cast<PairConstructor>(gameAbi::lookup(construct))(dialog, value, extra);
+    else reinterpret_cast<Constructor>(gameAbi::lookup(construct))(dialog, value);
 #endif
     // Only a completed constructor arms the cleanup. A failed status
     // suppresses the modal operation but still owns the dialog.

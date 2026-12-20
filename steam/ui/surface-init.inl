@@ -54,7 +54,6 @@ static void* init(Surface* self, void* table, U32 w, U32 h = 0, U32 rows = 0, U3
 #else
         invoke<int>(0x4a3d76, self, 0, -1);
         if (Bits == 8 && Kind != Wrap) invoke(0x4b7d0c, self);
-        if (Bits == 16) invoke(0x4ba6b7, self);
         if (Kind == Blank) invoke(0x4a3c56, self);
 #endif
 #if !defined(TEST_PIXEL_INIT) || defined(TEST_PIXEL_UNWIND)

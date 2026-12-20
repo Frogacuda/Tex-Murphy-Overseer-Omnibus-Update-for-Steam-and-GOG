@@ -1,6 +1,6 @@
 # Building Omnibus for Windows
 
-Install Visual Studio 2022 or newer with Desktop development with C++, MSVC x86 tools, and a recent Windows 10 or 11 SDK with C++/WinRT and fxc. Put Git for Windows and Windows tar.exe on PATH. The build uses the checked-in source, layout maps and resources. It requires no installed game, original executable, disc image, VC++ 4.2, Node.js or PowerShell.
+Install Visual Studio 2022 or newer with Desktop development with C++, MSVC x86 tools, and a recent Windows 10 or 11 SDK with fxc. Put Git for Windows and Windows tar.exe on PATH. The build uses the checked-in source, game records and resources. It requires no installed game, original executable, disc image, VC++ 4.2, Node.js or PowerShell.
 
 ## Build and run
 
@@ -11,32 +11,31 @@ msbuild Overseer.sln /p:Configuration=Release /p:Platform=Win32
 msbuild Overseer.sln /p:Configuration=Debug /p:Platform=Win32
 ```
 
-The solution runs `tools\Build.cmd` and builds its native C++20 helper in each configuration. Outputs go to `build\Release\candidate` and `build\Debug\candidate`. Each build refreshes its candidate and checksum list. Clean removes that configuration's build directory. Keep tested releases elsewhere.
+The solution builds a native C++ application. `tools\Build.cmd` invokes the same project for continuous integration. `tools\Prepare.cmd` runs the regression checks and prepares the data, decoder and shader inputs. MSVC compiles the player and LINK produces `Overseer-Omnibus-Fix.exe` with the application manifest embedded. `tools\Stage.cmd` checks the executable and copies it unchanged into `build\Release\candidate` or `build\Debug\candidate` with the notices and guide. Keep tested releases outside the build tree.
 
 For F5, copy your own installed game files into an ignored `play` directory beside the solution, with `play\DATA` and the other installed files at their usual relative paths. Rebuild after creating it. The build copies only `Omnibus-Debug.exe` or `Omnibus-Release.exe` there. The debugger uses that folder as the working directory. The game still uses the current Windows user's settings.
 
-Debug disables optimization and emits a full PDB for the modern C++ services. Keep `build\Debug\Overseer-Omnibus-Fix.pdb` in place while debugging. The fixed-layout C++ methods and codecs retain their normal optimization settings.
+Debug disables optimization and emits a full PDB for the modern C++ services. Keep `build\Debug\Overseer-Omnibus-Fix.pdb` in place while debugging. The game methods and codecs retain their normal optimization settings.
 
 ## Decoder sources
 
 On first build Git retrieves [Ittiam libmpeg2](https://github.com/ittiam-systems/libmpeg2) and [codec-ac3](https://github.com/pschatzmann/codec-ac3) at the exact commits in `tools/Dependencies.cmd`. Subsequent builds export those commits from `build/deps` offline. To prepare an offline machine, copy that entire cache from a completed build of the same revision. The helper checks hashes of seven generated decoder files. The FLAC reader is included in the checkout.
 
-## Source and layout
+## Source and linking
 
-The target is Win32 with SSE2 and Direct3D 11. The game uses fixed x86 addresses for callbacks, shared records and dispatch tables. MSVC compiles the game and host code. The build does not use an executable, a disc image or a historical assembly listing as a template.
+The target is Win32 with SSE2 and Direct3D 11. Add ordinary C++ files to `Overseer.vcxproj`. New helpers can call each other directly. Only adapters that implement an existing game interface need to know its numeric identifiers or calling conventions.
 
-- MSVC links `steam/methods.cpp` with the host, runtime and codecs. Game methods use optimized IA32 arithmetic in both configurations. Debug adds source information for these methods. Ordinary helpers and calls need no layout entry or size budget.
-- `tools/Linkage.h` generates `reserve.obj` with six compatibility sections. `steam/layout/methods.json` pairs stable game addresses with decorated names. Each entry holds a five-byte relative jump that LINK resolves to the compiled method. `globals.json` supplies symbols for shared storage, imports and address-sensitive callbacks.
-- `services.json` defines linker aliases for calls into host services. `steam/game/cleanup.inc` pairs each cleanup type with its destructor. Check argument order, register use, stack cleanup and return values when adding an alias. LINK cannot verify calling conventions across these names.
-- `tools/Image.h` combines the linked entries with initialized data, resources and static relocations under `steam/data`. `tools/Bindings.inc` assigns service slots and updates game tables. The build checks method destinations against `host.map` and checks code references in tables and exports before packaging.
-- `tools/Audit.h` inspects the resulting executable, including imports, memory protections, runtime entries and the embedded manifest.
+- `steam/methods.cpp` uses optimized IA32 arithmetic in both configurations. The Debug build adds source information. `steam/game/services.inc` names ABI-compatible aliases, including the Windows SDK imports. Check argument order, register use, stack cleanup and return values before adding an alias.
+- `steam/data` contains packed state, constants and dispatch records. See [game records](steam/data/README.md) for their source format. `tools/Tables.h` compiles data only. LINK resolves the symbols and owns all executable sections, imports, relocations and debug locations.
+- `steam/Overseer.def` preserves public names and ordinals. `steam/preferences.rc` contains editable control definitions. `steam/data/windows.res` supplies the remaining Windows resources.
+- `tools/Audit.h` reads the linked player and the staged copy to check exports, imports, memory protections and the embedded manifest.
 
 ### Finding an implementation
 
-- Start with [game methods](steam/methods.cpp) for C++ implementations and [host bindings](tools/Bindings.inc) for redirected calls. [game.cpp](steam/render/game.cpp) assembles the host adapters in dependency order. Its included files share declarations and compile as one unit.
+- Start with [game methods](steam/methods.cpp) for C++ implementations and [service aliases](steam/game/services.inc) for calls into the host. [game.cpp](steam/render/game.cpp) assembles the host adapters in dependency order. Its included files share declarations and compile as one unit.
 - Under [render](steam/render), session and scripts own state transitions. Puzzles, inventory, panels, widgets and settings handle interaction. World prepares geometry for [gpu.cpp](steam/render/gpu.cpp). Canvas handles readable pixel buffers, compositor combines layers, and media connects dialogue to native playback.
 - [Audio adapters](steam/audio/adapter.cpp) connect game cues to the [mixer](steam/audio/mixer.cpp) and [output](steam/audio/output.cpp). Score events enter through [music.cpp](steam/midi/music.cpp).
-- Use [named addresses](steam/game-addresses.h) with the [Win32 helpers](steam/game-abi.h). A pointer slot can change across sessions. Access the inline profile directly. Keep record checks beside the [canvas](steam/render/canvas/canvas-record.h) and [cue](steam/audio/cue-layout.inl) definitions.
+- Use [named identifiers](steam/game-addresses.h) with the [Win32 helpers](steam/game-abi.h). A pointer slot can change across sessions. Access the inline profile directly. Keep record checks beside the [canvas](steam/render/canvas/canvas-record.h) and [cue](steam/audio/cue-layout.inl) definitions.
 - Record potential replacements and required scene checks in the [modernization review](Modernization.md).
 
 ## Regression tests

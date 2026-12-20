@@ -20,7 +20,7 @@ public:
     int measure(char*);
     AAFont* initialize();
     int TextWidth(char*);
-    __declspec(dllexport) __forceinline int PairWidth(unsigned char, unsigned char);
+    __forceinline int PairWidth(unsigned char, unsigned char);
     int Attach(MovieFontData*, int);
     __forceinline unsigned firstGlyphHeight() const { return data->glyphs[0].height; }
     int DialogWidth();

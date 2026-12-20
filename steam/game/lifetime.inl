@@ -3,6 +3,7 @@
 // Each cleanup has a distinct thiscall target. Keep the deleting flag and
 // return convention of the original vtable, including non-deleting calls.
 #define CLEANUP(Type, target) \
+    __pragma(comment(linker, "/alternatename:?destroy@" #Type "@@QAEXXZ=" target)) \
     struct Type { void destroy(); void* dispose(unsigned flags); }; \
     void* Type::dispose(unsigned flags) { \
         destroy(); \

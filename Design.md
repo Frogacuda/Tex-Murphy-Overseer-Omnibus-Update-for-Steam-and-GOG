@@ -2,9 +2,9 @@
 
 ## Game integration
 
-The game retains its 32-bit calling conventions, object sizes and script identifiers. MSVC links game methods directly with the host. Small jump entries preserve the addresses that existing tables and callbacks use. The [layout files](steam/layout) identify those entries, shared data and service aliases. Host entry points use the same calling conventions. See [Building.md](Building.md) for the source layout and regression tests.
+The game retains its Win32 calling conventions, object sizes and script identifiers. MSVC links the player directly. The [public interface](steam/Overseer.def) keeps the existing export names and ordinals. See [Building.md](Building.md) for the build and tests.
 
-The modern code starts at [host.cpp](steam/render/host.cpp). It initializes the C++ runtime and enters the game. [Bindings.inc](tools/Bindings.inc) binds the game's service entry points to the new implementations. [Image.h](tools/Image.h) lays out sections, imports and relocations. The image builder reads initialized globals, constants, import names and Windows resources from steam/data. The accompanying layout and relocation maps keep addresses stable for the game code. MSVC compiles both the game methods and host services. Keep the compiler target x86. Isolate any change to a game-facing structure at its adapter and check its size and offsets.
+[Host startup](steam/render/host.cpp) selects double precision and runs the game initializers in order before starting a session. The [game adapters](steam/game-abi.h) resolve record identifiers relative to linked storage and look up callback identifiers in a sorted table. These identifiers remain stable when the linker moves functions or Windows rebases the executable. The [game records](steam/data/README.md) hold direct pointers for virtual calls and dispatch. Keep structure changes local to the owning adapter and check sizes and offsets.
 
 ## Rendering and interaction
 
@@ -18,7 +18,7 @@ Some windows write directly into the canvas. The compositor compares rows with t
 
 The camera can expand horizontally. The interface uses a height-based scale with square pixels. Pointer coordinates must use the inverse of the display transform. Side panels and their hit zones move together. Full-screen menus own the background, and inventory examinations use a centered frame with a matching matte. The drag overlay is composed after the scene so a redraw cannot erase the held object.
 
-[Dialogs.inc](tools/Dialogs.inc) rearranges existing controls and labels. [preferences.inl](steam/render/settings/preferences.inl) separates pending choices from saved settings. OK applies the selection and Cancel discards edits. Monitor changes reset the resolution choice. The aspect ratio takes effect at startup. All options share `%LOCALAPPDATA%\Overseer\Tex.ini`. Presentation holds display and speaker choices. Audio holds the MIDI output name. MIDI retains its original volume and mute controls.
+[The preferences resource script](steam/preferences.rc) rearranges existing controls and labels. [preferences.inl](steam/render/settings/preferences.inl) separates pending choices from saved settings. OK applies the selection and Cancel discards edits. Monitor changes reset the resolution choice. The aspect ratio takes effect at startup. All options share `%LOCALAPPDATA%\Overseer\Tex.ini`. Presentation holds display and speaker choices. Audio holds the MIDI output name. MIDI retains its original volume and mute controls.
 
 [Settings](steam/settings.h) imports the installation’s Sentry.ini and Tex.ini and the previous per-user Overseer-Presentation.ini when the destination is absent. It publishes a complete UTF-16 profile without replacing an existing one. The client’s startup probe checks for SYSTEM so a presentation-only profile still gets factory defaults. Default.ini and player saves stay in their original locations.
 

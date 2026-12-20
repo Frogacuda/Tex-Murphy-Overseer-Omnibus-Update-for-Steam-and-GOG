@@ -78,7 +78,7 @@ extern "C" void __fastcall MeasureInspectionCaption(P self,void *,int file) {
     width+=20;
     auto &r=at<raster::Region>(self,0x27f);
     if (at<int>(at<P>(puzzle::manager(),0x1c),12)==600) {
-        int left=(*game<int *>(0x5f4000)-width)/2;
+        int left=(int(gameAbi::canvasWidth)-width)/2;
         r={left,480,left+width,480-h};
     } else {
         int offset=at<int>(self,0x272),left=offset+(640-width)/2;

@@ -277,7 +277,7 @@ static void pauseLabel(bool show)
     P font = *game<P *>(0x53e860);
     int width = invoke<int>(gameEntry::smoothTextWidth,font,label);
     bool high = at<int>(at<P>(puzzle::manager(),0x1c),12)==600;
-    int x = ((high ? *game<int *>(0x5f4000) : 640)-width)/2;
+    int x = ((high ? int(gameAbi::canvasWidth) : 640)-width)/2;
     int y = high ? 160 : 100;
     controlPaint::Paint paint(nullptr);
     P canvas = paint.canvas;

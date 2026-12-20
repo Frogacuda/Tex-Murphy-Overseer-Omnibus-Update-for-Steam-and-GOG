@@ -1,7 +1,7 @@
 # Preserve source encodings on checkout.
 * -text whitespace=cr-at-eol
 *.bin binary
-*.rsrc binary
+*.res binary
 *.zip binary
 *.zip.00[1-3] binary
 

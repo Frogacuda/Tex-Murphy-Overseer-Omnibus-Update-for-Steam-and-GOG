@@ -5,7 +5,7 @@ using walking::Vec;
 static void advanceClock() {
     auto &frames=*game<DWORD *>(0x55f154);
     if (++frames<=10) return;
-    DWORD now=*game<DWORD *>(0x55f15c)=(*game<DWORD (WINAPI **)()>(0x599840))();
+    DWORD now=*game<DWORD *>(0x55f15c)=timeGetTime();
     auto &last=*game<DWORD *>(0x55f164);
     *game<DWORD *>(0x55f168)=(std::min)(now-last,500ul);
     last=now;
@@ -108,7 +108,6 @@ extern "C" int __fastcall DrawRoomFrame(P view,void *,Callback callback,int arg)
     HidePointerView(puzzle::cursor(),nullptr,0);
     dispatch(at<P>(puzzle::manager(),4),0x74,1);
     if (callback && callback(arg)) dispatch(at<P>(puzzle::manager(),4),0x74,1);
-    invoke(0x43fff1,at<P>(gameAbi::slot(gameSlot::rootView),0xb8));
     diagnostics(view,camera,scene,position);
     dispatch(renderer,0x30);
     P front=nullptr;

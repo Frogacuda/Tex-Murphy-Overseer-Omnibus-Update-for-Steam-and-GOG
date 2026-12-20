@@ -12,7 +12,6 @@ static void destroy(int address, int destructor)
 extern "C" void __cdecl CloseGameServices()
 try {
     using Action=void(__cdecl *)();
-    game<Action>(0x42a610)();
     if (P sound=service(gameSlot::mixer)) {
         invoke(0x4f28c4,sound);
         invoke(0x4f2a1c,sound);

@@ -1,6 +1,6 @@
 #pragma once
 
-// Shared Win32 addresses, before module rebasing. Read pointer slots anew
+// Shared game record identifiers. Read pointer slots anew
 // after session changes. The profile record lives inline at its address.
 namespace gameSlot {
 constexpr unsigned packReader = 0x53e838;
@@ -20,8 +20,7 @@ constexpr unsigned video = 0x564f14;
 constexpr unsigned profile = 0x567630;
 }
 
-// Frequently used game entry points. Addresses refer to the public
-// game call boundary, including any host redirects in tools/Bindings.inc.
+// Callback identifiers used by the host adapters.
 namespace gameEntry {
 constexpr unsigned resumePanelTransition = 0x40487e;
 constexpr unsigned foldPane = 0x405fe8;

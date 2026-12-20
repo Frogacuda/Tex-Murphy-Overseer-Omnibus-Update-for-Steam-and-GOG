@@ -6,19 +6,11 @@
 #include <dbghelp.h>
 #include <string>
 
-// Keep the compiler helpers available even when optimization removes all
-// native calls. The game enters them through fixed-address tail jumps.
-#define CRT_ENTRY(name, va, symbol) __pragma(comment(linker, "/include:" #symbol))
-#include "../game/runtime-entries.inc"
-#undef CRT_ENTRY
-
 #include "../game/runtime-services.h"
 #include <float.h>
-#define STATIC_SERVICE(va, symbol) __pragma(comment(linker, "/include:" #symbol))
-#define GAME_SERVICE(va, name)
-#include "../game/runtime-services.inc"
-#undef GAME_SERVICE
-#undef STATIC_SERVICE
+
+using Initializer = void (__cdecl *)();
+extern "C" Initializer gameInitializers[22];
 
 namespace
 {
@@ -104,11 +96,8 @@ int WINAPI WinMain(_In_ HINSTANCE module, _In_opt_ HINSTANCE, _In_ LPSTR argumen
         MessageBoxW(nullptr,L"Unable to initialize startup settings.",L"Overseer",MB_ICONERROR);
         return 1;
     }
-    auto* image = reinterpret_cast<unsigned char*>(module);
     // VC4 selected double precision before running global constructors.
     _controlfp(_PC_53, _MCW_PC);
-    using Initializer = void (__cdecl *)();
-    auto* first = reinterpret_cast<Initializer*>(image + 0x139008);
-    for (unsigned i = 0; i < 22; ++i) first[i]();
+    for (auto initialize : gameInitializers) initialize();
     return StartGame(module, arguments, show);
 }
