@@ -36,7 +36,7 @@ void beginDiagnostics()
     if (!CreateDirectoryW(folder,nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS) return;
     swprintf_s(diagnostics::file,L"%ls\\Omnibus.log",folder);
     swprintf_s(diagnostics::previous,L"%ls\\Omnibus.previous.log",folder);
-    diagnostics::log("Overseer Omnibus 1.3.0");
+    diagnostics::log("Overseer Omnibus 1.3.1");
     // Dumps may contain private process memory. Require an explicit opt-in.
     wchar_t flag[2]{}, library[MAX_PATH]{};
     if (GetEnvironmentVariableW(L"OVERSEER_CRASH_DUMP",flag,2)!=1 || flag[0]!=L'1') return;

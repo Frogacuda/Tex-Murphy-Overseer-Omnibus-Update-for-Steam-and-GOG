@@ -129,6 +129,26 @@ unsigned char board[0x1800];
 auto &result = *game<Record>(0x5677f7);
 Record piece(int i) { return board + 0x548 + 58*i; }
 
+void grille()
+{
+    memset(board, 0, sizeof board);
+    auto snap = game<Method<void,Record>>(0x49cc9a);
+    auto tile = piece(0);
+    const int *target = game<int *>(0x540f48);
+    for (int i=0; i<10; ++i, target+=3) {
+        int x=72+18*target[0], y=89+18*target[1];
+        at<int>(tile,8)=x+7;
+        at<int>(tile,12)=y-8;
+        tile[32]=0xff;
+        tile[33]=static_cast<unsigned char>(target[2]);
+        tile[34]=2;
+        tile[35]=7;
+        snap(board,tile);
+        assert(at<int>(tile,24)==x && at<int>(tile,28)==y);
+        assert(!tile[32] && tile[33]==target[2] && tile[34]==2 && tile[35]==7);
+    }
+}
+
 void domino()
 {
     memset(board, 0, sizeof board);
@@ -608,6 +628,7 @@ int main()
     conversation();
     lists();
     variables();
+    grille();
     domino();
     solutions();
     maze();

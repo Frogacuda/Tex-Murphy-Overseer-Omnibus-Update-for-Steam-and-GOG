@@ -1,5 +1,5 @@
 TEX MURPHY - OVERSEER
-Omnibus Fix 1.3.0 for Windows
+Omnibus Fix 1.3.1 for Windows
 
 This update uses your installed game data. The program is based on the
 Steam edition. It includes the video decoder and requires no codec pack,
@@ -22,11 +22,14 @@ INSTALL
 Keep the new filename to avoid Windows 95 compatibility settings tied to
 the original program path. The game needs write access to its save folder.
 
-UPGRADING FROM 1.2.0
+UPGRADING FROM EARLIER VERSIONS
 
 Replace the previous Omnibus files with the files in this ZIP. Existing
 saves and settings use the same format. If conversation choices were
-missing, load your save in 1.3.0 and speak to the character again.
+missing, load your save in 1.3.1 and speak to the character again.
+
+To rotate the grille from Slade's briefcase, hold the left mouse button
+on the grille and press the left or right arrow key. Release to place it.
 
 DISPLAY
 

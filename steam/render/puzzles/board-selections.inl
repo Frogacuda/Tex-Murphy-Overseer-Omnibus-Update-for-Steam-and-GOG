@@ -40,6 +40,18 @@ extern "C" void __fastcall PickUpBoardTile(P self, void *, P tile, int x, int y)
     invoke(0x432cb3, self, tile);
 }
 
+extern "C" void __fastcall SnapGridTarget(P, void *, P drag)
+{
+    auto snap = [](int value, int origin) {
+        return value <= origin ? value : origin + ((value-origin+9)/18)*18;
+    };
+    at<int>(drag, 0x18) = snap(at<int>(drag, 8), 0);
+    at<int>(drag, 0x1c) = snap(at<int>(drag, 12), 17);
+    // Only the cell index resets. The next bytes hold orientation,
+    // rotation step and draw order, including while dragging the grille.
+    drag[0x20] = 0;
+}
+
 extern "C" int __fastcall MatchGridTarget(P self, void *)
 {
     int col = (at<int>(self, 0x550) - 72) / 18;

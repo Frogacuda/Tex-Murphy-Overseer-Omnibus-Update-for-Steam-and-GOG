@@ -135,13 +135,3 @@ extern "C" void __fastcall AppendTranscript(P owner, void *, char *line, int spe
     dispatch(list, 0xb4);
 }
 }
-
-extern "C" void __fastcall SnapGridTarget(P, void *, P drag)
-{
-    auto snap = [](int value, int origin) {
-        return value <= origin ? value : origin + ((value-origin+9)/18)*18;
-    };
-    at<int>(drag, 0x18) = snap(at<int>(drag, 8), 0);
-    at<int>(drag, 0x1c) = snap(at<int>(drag, 12), 17);
-    at<int>(drag, 0x20) = 0;
-}
