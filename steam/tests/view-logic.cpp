@@ -1,4 +1,5 @@
 #include <cassert>
+#include "../render/scripts/response-label.h"
 #include <initializer_list>
 #include <cstdio>
 #include "../render/sequence-clock.h"
@@ -554,8 +555,23 @@ static void checkPanels()
     }
 }
 
+static void checkResponseLabels()
+{
+    const char ask[] = "^1\0Ask about";
+    const char offer[] = "^2\0Offer from inventory";
+    const auto notebook = scriptChoice::decode(ask);
+    const auto inventory = scriptChoice::decode(offer);
+    assert(notebook.action == 1 && notebook.text == ask + 3);
+    assert(inventory.action == 2 && inventory.text == offer + 3);
+    for (auto label : {"End conversation", "", "^", "^1 text", "^x"}) {
+        const auto plain = scriptChoice::decode(label);
+        assert(plain.action == 0 && plain.text == label);
+    }
+}
+
 int main()
 {
+    checkResponseLabels();
     boardTest::check();
     speechTest::check();
     planeTest::checkDamage();
@@ -570,5 +586,5 @@ int main()
     checkProjection();
     checkClock();
     checkGlyphs();
-    puts("Verified world submission, sprite coverage, board overlays, speech transitions, UI damage, panel timing, control states, save migration, region splits, keyed scans, face clipping, projection, sequence deadlines and in-place palette blending.");
+    puts("Verified response labels, world submission, sprite coverage, board overlays, speech transitions, UI damage, panel timing, control states, save migration, region splits, keyed scans, face clipping, projection, sequence deadlines and in-place palette blending.");
 }

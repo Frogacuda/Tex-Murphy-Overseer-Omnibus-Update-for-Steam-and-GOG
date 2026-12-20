@@ -1,3 +1,5 @@
+#include "response-label.h"
+
 extern "C" P __fastcall FindWindowAtPoint(P self, void *, P root, int x, int y)
 {
     if (at<int>(self, 0x18)) return at<P>(self, 0x10);
@@ -126,13 +128,8 @@ extern "C" void __fastcall PresentScriptChoices(P self, void *, int count)
     invoke(0x42dfa4, panel(0xb0));
     self[0x22] = 0;
     for (int i = 0; i < count; ++i) {
-        P label = invoke<P>(0x4143ef, self);
-        int style = 0;
-        if (*label == '^' && label[1] && label[2]) {
-            style = label[1]-'0';
-            label += 3;
-        }
-        invoke(0x42c656, panel(0xb0), label, style);
+        const auto choice = scriptChoice::decode(invoke<P>(0x4143ef, self));
+        invoke(0x42c656, panel(0xb0), choice.text, choice.action);
     }
     at<P>(self, 0x1c) = at<P>(self, 0x14);
     if (self[0x21]) {
