@@ -1,3 +1,5 @@
+#include "../puzzles/chess-turn.h"
+
 namespace turnPanel {
 using views::invoke;
 using views::dispatch;
@@ -37,7 +39,6 @@ extern "C" void __fastcall RightTurnMarker(P s, void *, int row, int present)
 
 extern "C" void __fastcall RefreshTurnPanel(P s, void *, int present)
 {
-    constexpr int order[] = {5,1,6,2,3,0,7,4};
     auto rows = game<int *>(0x539450);
     Pixel color{};
     for (int offset : {0x101, 0x105}) {
@@ -48,22 +49,19 @@ extern "C" void __fastcall RefreshTurnPanel(P s, void *, int present)
             invoke(gameEntry::drawCanvasRectangle, canvas, 433, rows[i], 565, rows[i]+17);
         at<P>(canvas, 0x64) = at<P>(s, 0x540);
     }
-    short *stream = at<short *>(s, 0x1337);
-    int mask = at<int>(s, 0x137b) = *stream++;
-    short targets[8]{};
-    for (int i = 0; i < 8; ++i)
-        if (mask & (1 << i)) targets[i] = *stream++;
+    const chess::Turn turn(at<P>(s, 0x1337));
+    at<int>(s, 0x137b) = turn.mask;
     for (int row = 0; row < 8; ++row) {
         P entry = s + 0x137f + 13*row;
-        int id = at<int>(entry, 0) = order[row];
-        int label = id == 4 && (mask & 0x100) ? 8 : id;
-        bool active = (mask & (1 << id)) != 0;
+        int id = at<int>(entry, 0) = turn.move(row);
+        int label = turn.label(id);
+        bool active = turn.active(id);
         s[0x1357+row] = s[0x1373+row] = active;
         marker(s, row, false, false);
         marker(s, row, true, false);
         if (active) {
             at<int>(entry, 4) = label;
-            at<int>(entry, 8) = targets[id];
+            at<int>(entry, 8) = turn.targets[id];
         } else if (entry[12] == 2) continue;
         entry[12] = active;
         int shade = active ? 224 : 64;

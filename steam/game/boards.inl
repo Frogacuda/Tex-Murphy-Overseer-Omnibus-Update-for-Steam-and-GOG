@@ -14,6 +14,8 @@ struct BlockBoard {
 int BlockBoard::supported(Block* piece, int row, int column)
 {
     int height = span(piece->box.top, piece->box.bottom) / 60;
+    if (unsigned(row) >= 5 || unsigned(column) >= 8 || height < 1 || height > 5 - row)
+        return 0;
     return row + height == 5 || cells[row + height][column] != -1;
 }
 
@@ -23,6 +25,11 @@ int BlockBoard::supported(Block* piece, int row, int column)
 int BlockBoard::Wide(Block* piece, int row, int column)
 {
     int width = span(piece->box.left, piece->box.right) / 60;
+    if (unsigned(row) >= 5 || unsigned(column) >= 8 || width < 1 || width > 8 - column)
+        return 0;
+    // DropDomino can check the bottom row directly. The bytes after the
+    // board are occupancy masks and must never determine floor support.
+    if (row == 4) return 1;
     auto below = &cells[row + 1][column];
     bool left = false, right = false;
     for (int i = 0; i < width; ++i) {

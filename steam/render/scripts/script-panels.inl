@@ -127,10 +127,9 @@ extern "C" void __fastcall PresentScriptChoices(P self, void *, int count)
     at<P>(self, 0x18) = at<P>(self, 0x14)-1;
     invoke(0x42dfa4, panel(0xb0));
     self[0x22] = 0;
-    for (int i = 0; i < count; ++i) {
-        const auto choice = scriptChoice::decode(invoke<P>(0x4143ef, self));
-        invoke(0x42c656, panel(0xb0), choice.text, choice.action);
-    }
+    scriptChoice::readRows(count,
+        [&] { return invoke<P>(0x4143ef, self); },
+        [&](P text, int action) { invoke(0x42c656, panel(0xb0), text, action); });
     at<P>(self, 0x1c) = at<P>(self, 0x14);
     if (self[0x21]) {
         invoke(0x4772c6, panel(0xac), 1);

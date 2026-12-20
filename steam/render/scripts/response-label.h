@@ -16,4 +16,15 @@ inline Response<Char> decode(Char *record)
         return {record + 3, record[1] - '0'};
     return {record, 0};
 }
+
+// Each slot consumes an offset, including the trailing empty slots in
+// two-answer menus. Resume at the selector tests following the last slot.
+template<class Read, class Add>
+inline void readRows(int slots, Read read, Add add)
+{
+    for (int i = 0; i < slots; ++i) {
+        const auto choice = decode(read());
+        if (*choice.text) add(choice.text, choice.action);
+    }
+}
 }

@@ -631,6 +631,20 @@ and still handled by the archive reader.
 
 ## Shared game routines awaiting play coverage
 
+[Linked gameplay tests](steam/tests/script-check.cpp) cover the command
+and puzzle dispatch tables, conversation resumption, domino footprints and
+support, snap tolerance, queens, the magic square, letter and tile matching,
+chess turn records and brain movement. The launcher test intercepts calls
+before the modal dialog opens. A passing test cannot confirm artwork, event
+routing, replay or persistence across a save.
+
+* In a conversation, choose a topic, return to the notebook and close it.
+  Check an ordinary answer and an inventory offer where available.
+* On the domino board, drop a horizontal piece on the bottom row and try
+  an overlapping placement. An unsupported piece above the floor should
+  still trigger the warning. Reopen the puzzle and verify the board.
+* In the brain puzzle, test a focus change during motion and a move through
+  the goal. Check the stage transition and the result after returning.
 * Check chess move selection and replay, domino overlap, wheel direction,
   the slot panel and word tile removal. The word board retains the backing
   artwork used for hit tests and erase. Moving tiles and the actor panel's
