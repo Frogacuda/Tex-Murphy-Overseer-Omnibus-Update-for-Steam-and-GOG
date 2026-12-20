@@ -135,6 +135,7 @@ void Entry::HideCursor()
 
 void Entry::GetEntry(char* out, int capacity)
 {
+    if (!out || capacity <= 0) return;
     const char* source = GetText();
     int length = 0;
     while (length + 1 < capacity && source[length]) {

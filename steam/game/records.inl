@@ -74,7 +74,10 @@ void ByteRaster::setInk(unsigned value) { ink = (value & 255) != 0; }
 #pragma pack(push, 1)
 class ScoreHistory {
     char reserved[0x1dd];
-    unsigned values[11];
+    unsigned group;
+    // Each page starts at a clue index. The largest group contains 37
+    // clues, so byte indices allow even a one-clue-per-page layout.
+    unsigned char pages[40];
     int position;
 public:
     unsigned back();
@@ -85,12 +88,22 @@ public:
 
 unsigned ScoreHistory::back()
 {
-    position -= 2;
-    return values[position];
+    // Painting pushes the next boundary again. Slot one is page zero.
+    position = position > 2 && position <= 40 ? position - 2 : 1;
+    return current();
 }
 
-unsigned ScoreHistory::current() { return values[position]; }
-void ScoreHistory::push(unsigned value) { values[++position] = value; }
+unsigned ScoreHistory::current()
+{
+    return position >= 1 && position <= 40 ? pages[position-1] : 0;
+}
+
+void ScoreHistory::push(unsigned value)
+{
+    if (unsigned(position) < sizeof(pages) && value <= 255)
+        pages[position++] = static_cast<unsigned char>(value);
+}
+static_assert(sizeof(ScoreHistory) == 0x20d);
 
 // The settings block is copied as a unit. The first two values also have
 // individual setters in the same dispatch table.

@@ -46,10 +46,10 @@ void StatusBadge::show() { draw(1); }
 
 void Box::press(int x, int y)
 {
-    // The original gate is the right edge of the ninth hit region.
-    if (!regions[8].right) return;
+    // A miss cancels only after the opening click has had time to clear.
+    if (!mode) return;
     int selected = Find(x, y);
-    if (stage >= 3 || selected >= 0) choose(selected);
+    if (ticks >= 3 || selected >= 0) choose(selected);
 }
 
 void OwnerControl::update(int requested)

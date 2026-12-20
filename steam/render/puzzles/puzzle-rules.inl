@@ -203,6 +203,9 @@ extern "C" void __fastcall LetterGridKey(P self, void *, int key)
     invoke(0x4419e8, self, key);
     invoke(gameEntry::flashGridLetter, self, 0);
     int &row = at<int>(self, 0x5b7), &col = at<int>(self, 0x5bb);
+    int last = at<int>(self, 0x5b3);
+    if (unsigned(last) >= 5 || unsigned(row) > unsigned(last)) return;
+    auto endColumn = [&] { return std::clamp(at<int>(self, 0x5c3+row*4), 1, 21)-1; };
     switch (key) {
     case VK_BACK: case VK_DELETE:
         at<int>(self, 0x5d7) = 0;
@@ -214,9 +217,9 @@ extern "C" void __fastcall LetterGridKey(P self, void *, int key)
     case VK_UP: invoke(0x49794b, self); break;
     case VK_DOWN: invoke(0x4977ac, self); break;
     case VK_HOME: col = 0; break;
-    case VK_END: col = at<int>(self, 0x5c3+row*4)-1; break;
+    case VK_END: col = endColumn(); break;
     case VK_PRIOR: row = col = 0; break;
-    case VK_NEXT: row = at<int>(self, 0x5b3); col = at<int>(self, 0x5c3+row*4)-1; break;
+    case VK_NEXT: row = at<int>(self, 0x5b3); col = endColumn(); break;
     }
     invoke(gameEntry::flashGridLetter, self, 1);
 }

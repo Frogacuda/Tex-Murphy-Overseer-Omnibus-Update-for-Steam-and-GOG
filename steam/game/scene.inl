@@ -72,7 +72,7 @@ void SceneTrack::Stop() { playing = 0; }
 
 void SceneTrack::SetFrame(int requested)
 {
-    if (requested < 0) return;
+    if (requested < 0 || !model || model->frameCount <= 0) return;
     playing = 0;
     const int last = model->frameCount - 1;
     frame = requested > last ? last : requested;

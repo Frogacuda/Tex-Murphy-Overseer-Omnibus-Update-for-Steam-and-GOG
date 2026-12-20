@@ -75,13 +75,16 @@ struct Box {
     int pieces[4], indices[4];
     char gap139[16];
     int Add(int);
-    Rect regions[9];
-    int reserved1d9, stage, reserved1e1;
+    Rect regions[4], layout[4];
+    int active, labelVisible, mode, originX, originY;
+    unsigned ticks;
+    void* label;
     int count;
     int Find(int, int);
     void choose(int);
     void press(int, int);
 };
+static_assert(sizeof(Box) == 0x1e9);
 
 struct OwnerControl {
     char reserved[0x88];

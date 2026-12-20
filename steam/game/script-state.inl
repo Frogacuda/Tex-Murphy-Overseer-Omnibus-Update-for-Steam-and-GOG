@@ -80,7 +80,9 @@ void ScriptMachine::randomByte()
     unsigned end = ReadWord();
     int destination = ReadWord();
     auto span = static_cast<unsigned short>(end - start);
-    scriptBytes[destination] = static_cast<unsigned char>(start + gameRandom() % span);
+    // Equal endpoints specify a constant. Still consume all three words.
+    if (span) start += gameRandom() % span;
+    scriptBytes[destination] = static_cast<unsigned char>(start);
 }
 
 void ScriptMachine::Opcode28()

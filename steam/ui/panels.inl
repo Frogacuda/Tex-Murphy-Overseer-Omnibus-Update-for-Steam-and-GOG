@@ -184,6 +184,16 @@ struct ThreeDialPanel : SmallStatusPanel {
 void ThreeDialPanel::reset()
 {
     restore();
+    // Each lever moves an even number of teeth (32, 18 or 34).
+    // A partial turn or an invalid position cannot reach the solution.
+    const int teeth[] = {32,18,34};
+    bool resume = payload[0] == 1 && (payload[1] || payload[2] || payload[3]);
+    for (int i = 0; i < 3; ++i)
+        if (payload[i+1] >= teeth[i] || (payload[i+1] & 1)) resume = false;
+    if (resume) {
+        for (int i = 0; i < 3; ++i) dials[i].position = payload[i+1];
+        return;
+    }
     dials[0].position = 22;
     dials[1].position = 14;
     dials[2].position = 22;
@@ -235,7 +245,7 @@ struct BoardPanel : SmallStatusPanel {
 void BoardPanel::loadBoard()
 {
     restore();
-    restoredIndex = static_cast<signed char>(payload[1]);
+    restoredIndex = payload[1] < 5 ? int(payload[1]) : -1;
     memcpy(board, payload + 4, sizeof(board));
 }
 

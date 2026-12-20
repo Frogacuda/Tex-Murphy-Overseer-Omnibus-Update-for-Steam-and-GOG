@@ -29,12 +29,12 @@ template<class Visit>
 static void visitTravelPlaces(P s, Visit mark)
 {
     P list = game<P>(0x56872b);
-    for (int n = at<short>(list, 0x2); n < at<short>(list, 0x0) && n - at<short>(list, 0x2) < at<int>(s, 0xd6);
-         ++n)
+    int start = at<short>(list, 2), count = at<short>(list, 0);
+    if (start < 0 || unsigned(count) > travelList::flags) count = 0;
+    for (int n = start; n >= 0 && n < count && n - start < at<int>(s, 0xd6); ++n)
     {
-        int id = at<short>(list, 10 + 2 * n);
-        if (id >= 0)
-            mark(game<P>(0x53b2b0)[id]);
+        int place = travelList::place(game<P>(0x53b2b0), at<short>(list, 10 + 2*n));
+        if (place >= 0) mark(place);
     }
     if (at<int>(s, 0xd2) < 0)
         return;

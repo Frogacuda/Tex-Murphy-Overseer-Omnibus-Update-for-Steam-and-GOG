@@ -305,6 +305,294 @@ void letterGrid()
     assert(!match(board));
 }
 
+void profileLists()
+{
+    auto player = game<Record>(gameSlot::profile);
+    memset(player, 0, 0x1ba6);
+    auto topics = game<Method<void,int,int>>(0x446641);
+    auto destinations = game<Method<void,int,int>>(0x44692f);
+    auto primary = game<Method<void,int,int>>(0x44672e);
+    auto secondary = game<Method<void,int,int>>(0x446768);
+    auto &count = at<short>(player,0xaf1);
+    topics(player,7,1);
+    assert(count==1 && at<short>(player,0xafb)==7);
+    topics(player,0,1);
+    topics(player,9,1);
+    assert(count==3 && at<short>(player,0xafb)==0 && at<short>(player,0xafd)==9);
+    topics(player,7,2);
+    topics(player,7,1);
+    assert(count==2);
+    topics(player,7,8);
+    topics(player,7,1);
+    assert(count==3);
+    primary(player,383,1);
+    secondary(player,24,1);
+    assert(at<short>(player,0x771)==383 && at<short>(player,0x13cf)==24);
+    unsigned char before[0x1ba6];
+    memcpy(before,player,sizeof before);
+    primary(player,384,1);
+    secondary(player,25,1);
+    topics(player,-1,1);
+    topics(player,128,1);
+    destinations(player,128,1);
+    assert(!memcmp(before,player,sizeof before));
+    for (short invalid : {-1,128,129}) {
+        count = invalid;
+        topics(player,6,1);
+        assert(count==invalid && !player[0xa71+6]);
+    }
+    count = 3;
+    start({});
+    assert((game<Method<int,unsigned>>(0x4149ac)(machine,0)==-1));
+    // The stash opcode must not overwrite its backup on a second call.
+    slot(0x53b118) = nullptr;
+    destinations(player,1,1);
+    destinations(player,59,1);
+    destinations(player,3,1);
+    destinations(player,64,1);
+    auto travel = player + 0x107b;
+    assert(at<short>(travel,128)==2 && at<short>(travel,138)==1 && at<short>(travel,140)==59);
+    assert(travel[3]==1 && travel[64]==1);
+    travel[1] = 2;
+    at<short>(travel,130) = 1;
+    unsigned char saved[394];
+    memcpy(saved,travel,sizeof saved);
+    start({0x9e,0x9e,0x9f});
+    step();
+    assert(player[0x1ba5] && !at<short>(travel,128) && travel[1]==2);
+    assert(!travel[3] && !travel[59] && !travel[64]);
+    step();
+    assert(!memcmp(saved,travel+394,sizeof saved));
+    step();
+    assert(!player[0x1ba5] && !memcmp(saved,travel,sizeof saved));
+    start({0x78,42,0,42,0,5,0});
+    step();
+    assert(pc==program+264 && *game<Record>(0x5677f7+5)==42);
+}
+
+void hintBook()
+{
+    memset(board,0,sizeof board);
+    auto push = game<Method<void,unsigned>>(0x40fe22);
+    auto back = game<Method<unsigned>>(0x40fdc6);
+    auto current = game<Method<unsigned>>(0x40fdf9);
+    at<int>(board,0x1dd) = 7;
+    at<int>(board,0x20d) = -1;
+    for (unsigned i=0;i<=37;++i) {
+        push(board,i);
+        assert(current(board)==i);
+    }
+    for (unsigned i=36;i>0;--i) {
+        assert(back(board)==i-1);
+        push(board,i);
+        assert(current(board)==i);
+    }
+    assert(back(board)==0);
+    for (unsigned i=1;i<=50;++i) push(board,i);
+    assert(at<int>(board,0x209)==40 && current(board)==39);
+    assert(at<int>(board,0x1dd)==7 && at<int>(board,0x20d)==-1);
+}
+
+void gridMovement()
+{
+    memset(board,0,sizeof board);
+    auto &row = at<int>(board,0x5b7);
+    auto &col = at<int>(board,0x5bb);
+    auto up = game<Method<void>>(0x49794b);
+    auto down = game<Method<void>>(0x4977ac);
+    auto left = game<Method<void>>(0x497839);
+    auto right = game<Method<void>>(0x4978c1);
+    at<int>(board,0x5b3) = 4;
+    for (int i=0;i<5;++i) at<int>(board,0x5c3+i*4) = 3;
+    memset(board+0x4df,' ',105);
+    memcpy(board+0x4df,"A B",3);
+    board[0x4df+84] = 'C';
+    up(board);
+    assert(row==4);
+    down(board);
+    right(board);
+    assert(row==0 && col==2);
+    left(board);
+    assert(col==0);
+    row=1; col=1;
+    down(board); up(board); left(board); right(board);
+    assert(row==1 && col==1);
+    at<int>(board,0x5c3+4)=0;
+    left(board); right(board);
+    assert(row==1 && col==1);
+}
+
+void puzzleRecords()
+{
+    unsigned char profile[0x1ba6]{};
+    auto bind = [&](int id) {
+        memset(board,0,sizeof board);
+        int size = 0;
+        auto record = game<Method<Record,unsigned,int,int*>>(0x446263)(profile,id,0,&size);
+        assert(size >= (id==18 ? 25 : 155));
+        at<Record>(board,0x1ad) = record;
+        at<Record>(board,0x1b1) = record+17;
+        at<Record>(board,0x1b5) = record+21;
+    };
+    for (int selected=-1;selected<5;++selected) {
+        bind(15);
+        at<int>(board,0x5f9) = selected;
+        for (int i=0;i<5;++i) board[0x577+26*i] = 'A'+i;
+        game<Method<void>>(0x45837a)(board);
+        bind(15);
+        game<Method<void>>(0x458328)(board);
+        assert(at<int>(board,0x601)==selected);
+        for (int i=0;i<5;++i) assert(board[0x577+26*i]=='A'+i);
+    }
+    auto reset = game<Method<void>>(0x41b4ef);
+    auto save = game<Method<void>>(0x41b540);
+    auto dials = [&](int a,int b,int c) {
+        assert(at<int>(board,0x4f7)==a && at<int>(board,0x54f)==b && at<int>(board,0x5a7)==c);
+    };
+    bind(18);
+    reset(board);
+    dials(22,14,22);
+    // One clockwise turn of the 32-tooth wheel.
+    at<int>(board,0x54f) = 0;
+    at<int>(board,0x5a7) = 20;
+    save(board);
+    bind(18);
+    reset(board);
+    dials(22,0,20);
+    for (int invalid : {0,1,32,255}) {
+        at<int>(board,0x4f7)=invalid;
+        at<int>(board,0x54f)=at<int>(board,0x5a7)=0;
+        save(board);
+        bind(18);
+        reset(board);
+        dials(22,14,22);
+    }
+}
+
+void narrowText()
+{
+    using Wrap = char* (__cdecl *)(char*,int,unsigned char,char*,int*,void*,unsigned char);
+    auto wrap = game<Wrap>(gameEntry::wrapMovieCaption);
+    unsigned char font[1024]{};
+    memset(font+0x218,8,256);
+    char text[] = "AB", line[8]{};
+    int width = 0;
+    for (int limit : {-1,0,7,8,15}) {
+        assert(wrap(text,limit,0,line,&width,font,0)==text+1);
+        assert(width==8 && !strcmp(line,"A"));
+    }
+    assert(wrap(text,16,0,line,&width,font,0)==text+2 && !strcmp(line,"AB"));
+    assert(wrap(text,7,1,line,&width,font,0)==text+2 && !line[0] && !width);
+    auto copy = game<Method<void,char*,int>>(0x4cf9c1);
+    copy(board,text,0);
+    copy(board,nullptr,1);
+    assert(!strcmp(text,"AB"));
+}
+
+void animationFrames()
+{
+    unsigned char track[48]{}, model[180]{};
+    auto set = game<Method<void,int>>(0x513dd2);
+    set(track,0);
+    at<Record>(track,4) = model;
+    at<int>(track,20) = 1;
+    set(track,3);
+    assert(!at<int>(track,0) && !at<int>(model,0x90) && at<int>(track,20));
+    at<int>(model,0xa8) = 4;
+    set(track,-1);
+    assert(at<int>(track,20));
+    set(track,10);
+    assert(at<int>(track,0)==3 && at<int>(model,0x90)==3 && !at<int>(track,20));
+}
+
+void scoreBranches()
+{
+    auto table = game<Record>(0x563cf4);
+    auto &group = *game<Record>(0x563938);
+    auto &request = *game<Record>(0x5639c8);
+    auto &pending = *game<Record>(0x5639cc);
+    auto &delayed = *game<Record>(0x56394c);
+    auto &immediate = *game<Record>(0x56393c);
+    memset(table,0,100);
+    table[91] = table[99] = 1;
+    group = 0;
+    start({0x23,10, 0x60,9, 0x61,5, 0x62,8});
+    step();
+    assert(group==9 && request==91 && pending && delayed);
+    step();
+    assert(request==99);
+    step();
+    assert(request==91 && immediate);
+    step();
+    assert(group==0 && request==8);
+    group=9;
+    request=91;
+    pending=delayed=immediate=0;
+    start({0x23,0, 0x23,11, 0x60,10, 0x61,255, 0x62,10, 0x24,0,1, 0x24,11,0});
+    for (int i=0;i<7;++i) {
+        step();
+        assert(group==9 && request==91 && !pending && !delayed && !immediate);
+    }
+    assert(pc==program+273);
+}
+
+void listRows()
+{
+    memset(board,0,sizeof board);
+    int offsets[] = {0,120,240};
+    unsigned char data[360]{};
+    memset(data+8,'X',100);
+    memcpy(data+128,"Selected",9);
+    at<int>(board,0x84) = 3;
+    at<int>(board,0x88) = 1;
+    at<int*>(board,0xb0) = offsets;
+    at<Record>(board,0xd8) = data;
+    auto copy = game<Method<int,int,char*,int>>(0x4e5439);
+    char label[112];
+    for (int limit : {0,1,2,80,100,101,102}) {
+        memset(label,'?',sizeof label);
+        int length = copy(board,0,label,limit);
+        assert(label[limit]=='?');
+        if (!limit) { assert(!length); continue; }
+        assert(length==std::min(100,limit-1) && !label[length]);
+        assert(!memcmp(label,data+8,length));
+    }
+    assert(!copy(board,-1,label,80) && !label[0]);
+    auto remove = game<Method<void,int>>(0x4e527f);
+    remove(board,-1);
+    remove(board,3);
+    assert(at<int>(board,0x84)==3);
+    remove(board,0);
+    assert(at<int>(board,0x88)==0 && copy(board,0,label,80)==8 && !strcmp(label,"Selected"));
+    remove(board,0);
+    assert(at<int>(board,0x88)==-1 && at<int>(board,0x84)==1);
+}
+
+void actionGrid()
+{
+    memset(board,0,sizeof board);
+    auto add = game<Method<int,int>>(0x481cbd);
+    auto find = game<Method<int,int,int>>(0x482782);
+    auto press = game<Method<void,int,int>>(0x48227e);
+    for (int i=0;i<4;++i) {
+        assert(add(board,1<<i));
+        Record r = board + 0x149 + 16*i;
+        at<int>(r,0)=i*40;
+        at<int>(r,8)=i*40+29;
+        at<int>(r,12)=29;
+        assert(find(board,i*40,0)==i && find(board,i*40+29,29)==i);
+        assert(find(board,i*40+30,29)==-1);
+    }
+    assert(!add(board,16));
+    press(board,10,10); // mode zero ignores clicks
+    at<int>(board,0x1d1)=1;
+    at<int>(board,0x1dd)=2;
+    press(board,200,10); // ignore a miss while the panel is opening
+    assert(!at<int>(board,0x111));
+    at<int>(board,0x1e5)=5;
+    assert(find(board,0,0)==-1);
+}
+
 void turns()
 {
     unsigned char record[] = {0,0x31,1, 10,0, 20,0, 30,0};
@@ -327,6 +615,16 @@ int main()
     turns();
     tiles();
     puzzleDispatch();
+    profileLists();
+    hintBook();
+    gridMovement();
+    puzzleRecords();
+    narrowText();
+    animationFrames();
+    scoreBranches();
+    listRows();
+    actionGrid();
+    puts("Verified profile lists, clue history, puzzle saves, text navigation and frame limits.");
     puts("Verified puzzle dispatch, board rules, scene lists, conversation responses and script branches.");
     return 0;
 }

@@ -1,3 +1,4 @@
+#include "../game/travel-list.h"
 #include "settings/profile-value.h"
 // Host entry points share the display lifetime. Keep these includes in
 // dependency order. The game methods have their own translation unit.

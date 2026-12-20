@@ -12,10 +12,9 @@ int ListBox::GetCurSel()
 }
 
 // Rows are variable length. Sorting changes the index, leaving row storage in place.
-// Callers use nonnegative indices. Preserve the original upper-bound check.
 lbstruct* ListBox::GetItem(int index)
 {
-    if (count <= 0 || index >= count)
+    if (index < 0 || index >= count)
         return nullptr;
     return reinterpret_cast<lbstruct*>(items + offsets[index]);
 }
@@ -85,7 +84,7 @@ int ListBox::FindItem(char* label)
 
 int ListBox::GetItem(int index, char* destination)
 {
-    if (index < 0) return 0;
+    if (!destination || index < 0) return 0;
     auto row = GetItem(index);
     if (!row) return 0;
     int length = 0;
@@ -95,19 +94,16 @@ int ListBox::GetItem(int index, char* destination)
 
 int ListBox::GetItem(int index, char* destination, int capacity)
 {
+    if (!destination || capacity <= 0) return 0;
     auto row = GetItem(index);
-    if (!row) return 0;
-    unsigned length = 0;
-    while (row->text[length]) ++length;
-    if (length < static_cast<unsigned>(capacity)) {
-        for (unsigned i = 0; i <= length; ++i) destination[i] = row->text[i];
-    } else {
-        // Original truncation reserves two bytes and only writes the final one.
-        for (int i = 0; i < capacity - 2; ++i) destination[i] = row->text[i];
-        destination[capacity - 1] = 0;
-    }
     int copied = 0;
-    while (destination[copied]) ++copied;
+    if (row) {
+        while (copied < capacity - 1 && row->text[copied]) {
+            destination[copied] = row->text[copied];
+            ++copied;
+        }
+    }
+    destination[copied] = 0;
     return copied;
 }
 

@@ -32,8 +32,11 @@ void ScriptMachine::dispatchSceneAction()
 
 void ScriptMachine::applyMusicSection()
 {
-    musicGroup = static_cast<unsigned char>(*cursor++ - 1);
-    requestedBranch = static_cast<unsigned char>(10 * musicGroup + *cursor++);
+    unsigned group = *cursor++;
+    unsigned section = *cursor++;
+    if (!group || group > 10 || section >= 10) return;
+    musicGroup = static_cast<unsigned char>(group - 1);
+    requestedBranch = static_cast<unsigned char>(10 * musicGroup + section);
     applySection();
 }
 

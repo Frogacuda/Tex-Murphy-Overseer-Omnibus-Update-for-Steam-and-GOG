@@ -18,7 +18,9 @@ int ItemSelection::selectAt(int x, int y)
 {
     int index = hit(x, y);
     if (index < 0) return 0;
-    selected = itemLookup[index];
+    int place = travelList::place(itemLookup, index);
+    if (place < 0) return 0;
+    selected = place;
     return 1;
 }
 

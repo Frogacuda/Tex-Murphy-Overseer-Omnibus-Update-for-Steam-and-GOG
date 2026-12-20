@@ -134,6 +134,7 @@ extern "C" void __fastcall ClickWheelLever(P s, void *, P msg)
     invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
     bool upper = y - at<int>(s, 0x18) <= 105;
     int index = at<int>(msg, 0x1c) - 2200;
+    if (unsigned(index) >= 3) return;
     at<int>(s, 0x643) = (upper ? 1 : -1) * (index == 1 ? -1 : 1);
     at<int>(s, 0x65b) = 1;
     invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);

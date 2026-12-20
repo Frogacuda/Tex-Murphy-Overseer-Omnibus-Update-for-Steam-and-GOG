@@ -136,11 +136,12 @@ void ListBox::ShowForCombo()
 
 void ListBox::removeRow(int index)
 {
+    if (index < 0 || index >= count) return;
     moveItemBytes(offsets + index, offsets + index + 1, (count - index - 1) * sizeof(int));
     if (currentSelection > index) --currentSelection;
-    if (currentSelection == index) currentSelection = -1;
+    else if (currentSelection == index) currentSelection = -1;
     --count;
-    SetScroll();
+    if (scrollBar) SetScroll();
 }
 
 // Both scrollbars use Up/Down and Page Up/Down as single steps.

@@ -63,6 +63,7 @@ extern "C" void __fastcall PaintCluePage(P self,void *,int index)
     int group = at<int>(self,0x111+4*at<int>(self,0x1dd));
     int *clues = at<int *>(self,0x221) = game<int **>(0x53a178)[group];
     while (clues[count]!=-1) ++count;
+    const int start = index;
     int row = 0;
     while (index<count && row<12) {
         if (!CaptionFitsPanel(self,nullptr,index,row,515)) { row=12; break; }
@@ -89,7 +90,7 @@ extern "C" void __fastcall PaintCluePage(P self,void *,int index)
         }
         ++index;
     }
-    enable(self,2214,row>=12 && index<count);
+    enable(self,2214,row>=12 && index<count && index>start && at<int>(self,0x209)<39);
     invoke(0x40fe22,self,index);
 }
 
@@ -126,6 +127,9 @@ extern "C" void __fastcall SelectClueControl(P self,void *,P child,int)
         enable(self,2213,false);
         enable(self,2214,false);
     } else if (id==2213 || id==2214) {
+        int depth = at<int>(self,0x209);
+        if (groups || depth < 2 || depth > 40 || (id==2213 && depth==2)) return;
+        if (id==2214 && (depth==40 || invoke<int>(0x40fdf9,self)>=at<int>(self,0x21d))) return;
         for (int n=2201;n<=2212;++n) enable(self,n,false);
         invoke(0x40ebef,self,1);
         PaintCluePage(self,nullptr,invoke<int>(id==2213 ? 0x40fdc6 : 0x40fdf9,self));

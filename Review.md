@@ -20,31 +20,6 @@ Addresses identify the Win32 game layout.
   at the title screen.
 
 
-### P1. Empty columns in the character grid
-
-MoveDown at 0x004977AC wraps until it finds a nonblank character. A valid
-current selection ensures termination even when it is the only choice.
-Check whether loading a puzzle or changing its text can leave the cursor
-in an entirely blank column. Include translated grids if available.
-No hang has been observed with a valid starting cell.
-
-### A1. Animation tracks with no frames
-
-SetFrame at 0x00513DD2 clamps to the model's frame count minus one. A
-zero-frame model would store -1 in both objects on a nonnegative request.
-Verify whether empty tracks can reach this method before choosing between
-rejecting an empty model and treating the request as a no-op.
-
-### U1. Score panel history bounds
-
-The history used by the score panel starts at offset 0x1DD and has eleven
-four-byte entries before the position at 0x209. The
-back operation at 0x0040FDC6 subtracts two before indexing. Push at
-0x0040FE22 increments first. Neither checks the resulting position.
-Inspect initialization and the callers' depth checks. Exercise repeated
-forward/back navigation at the first and last pages before deciding
-whether any guard belongs in the panel or in the history operations.
-
 ### M1. Entries reached through computed addresses
 
 Direct call searches missed several live services. For example, the game
@@ -78,22 +53,6 @@ floor division for a positive divisor. A negative divisor pushes the
 remainder farther below zero instead. Check the raster call at 0x004B07A4
 for a strictly positive denominator before changing the rule.
 
-### U2. Truncation in list boxes
-
-The bounded ListBox::GetItem (0x004E5439) copies capacity minus two bytes
-on truncation and writes a terminator at capacity minus one. The intervening
-byte retains old destination data and can affect the reported length. Check
-long device labels and translated text at calls 0x00499FEE and 0x004E123A.
-Both overloads require a writable destination for a valid row. The bounded
-one also assumes a nonnegative index and a capacity of at least two.
-
-### U3. Empty word searches
-
-The original findWord (0x0041F2AC) uses REPNE SCASW. With zero entries
-the following branch depends on the caller's zero flag. C++ consistently
-returns no match in this case. ChangeItem already skips empty searches.
-Check whether the index at 0x004149AC can be queried before population.
-
 ### M2. Math unwind callback
 
 The unwind helper at 0x0051B0C1 has no direct incoming reference in the
@@ -107,12 +66,6 @@ At 0x004E1686 the original ComboBox::ShowHidden tests bit 1 of a value
 that can only be zero or one. It therefore shows the combo box even when
 already visible. Its children only have their hidden flags cleared. Check
 whether the extra Show call is needed for repainting before suppressing it.
-
-### U5. Text entry destination size
-
-Entry::GetEntry (0x004CF9C1) expects at least one writable byte. For zero
-capacity the old routine would terminate before the buffer. Check the
-capacities passed by callers before adding an explicit empty-buffer path.
 
 ### P2. Marker board record count
 
@@ -136,68 +89,6 @@ The handler at 0x0044F334 reads a selector and computes a bit mask,
 then takes the jump unconditionally. Its C++ version skips the selector
 and reads the same destination. Confirm the intended opcode semantics
 before introducing a branch condition.
-
-### U6. Caption lines narrower than one glyph
-
-WrapMovieCaption can return the original text pointer and an empty line
-when the first glyph exceeds the limit and overflow is retained. Check
-callers for forward progress on narrow layouts and long translated words.
-
-### U7. Puzzle state and save fields
-
-The board saves its index from +0x5f9 and restores a signed byte into
-+0x601. ThreeDialPanel saves the positions but resets them to 22, 14, 22
-on entry. Check resume versus initialization before changing either path.
-
-### S3. Item list capacities and script operands
-
-ChangeItem (0x004467A2) inserts by shifting every existing entry one
-position. It trusts the saved count and the identifier from the caller.
-Check the largest inventory and secondary-list sizes in authored scripts
-and saves before adding bounds rules. Item zero has special ordering.
-
-The stash command at 0x0045281D clears identifiers from 0 through 128
-inclusive. The address for scene flag 128 is also the low byte of the
-count at player offset 0x10FB. With five locked entries, both versions
-clear the count and preserve five in the backup. This may intentionally
-empty the list. Check stash and restore with locked items before altering
-the loop or changing the record layout.
-
-The random-byte command (0x00452940) takes the remainder after division
-by a 16-bit interval. Equal endpoints give a zero divisor. Check the
-authored ranges and establish how an empty interval should be handled.
-
-### S4. Argument widths in scene dispatch
-
-The 28 active puzzle launchers use the low words of script arguments.
-Four empty entries ignore both arguments. Dispatch now zero-extends
-the operands and rejects indices outside the 32-entry table before
-reading either the callback or its flags.
-
-### U8. Hit testing in the nine-region panel
-
-The click handler at 0x0048227E uses the right edge of the ninth region
-as an input gate even when fewer than nine regions are active. At stage
-three or higher it passes a miss (-1) to the selection handler. Verify
-the intended behavior with a click outside the active regions before
-changing either condition.
-
-### S5. Music group and section indices
-
-At 0x00452FFA a one-based script operand is decremented as a byte. Zero
-selects group 255, which can read 2,550 bytes beyond the beginning of
-the section table at 0x00563CF4. The two section selectors at 0x004530DD
-and 0x00453209 also trust the script operand before applying fallback
-rules. Check the table extent and shipped operands, including any intended
-sentinels, before changing these paths. No failure observed in play.
-
-### U9. Removing a list row before the selection
-
-ListBox at 0x004E527F decrements the selected index when a preceding row
-is removed, then clears the selection if the adjusted index equals the
-removed index. With three rows, select the second and remove the first.
-Check whether callers expect the same item to stay selected at row zero
-or explicitly clear and reselect after removal.
 
 ### G1. GIF input and dictionary bounds
 
@@ -631,6 +522,12 @@ and still handled by the archive reader.
 
 ## Shared game routines awaiting play coverage
 
+* Leave the gear puzzle after turning a wheel. Reopen and confirm the
+  positions, then check that solving it and replaying starts fresh.
+* Browse several hint pages in both directions, close the book and switch
+  groups. Confirm that the answer and score are still associated with
+  the correct clue.
+
 [Linked gameplay tests](steam/tests/script-check.cpp) cover the command
 and puzzle dispatch tables, conversation resumption, domino footprints and
 support, snap tolerance, queens, the magic square, letter and tile matching,
@@ -670,6 +567,43 @@ routing, replay or persistence across a save.
   lock, and the restored background after exiting a puzzle.
 
 ## Resolved
+
+The [linked checks](steam/tests/script-check.cpp) exercise these rules with
+synthetic records. The interactive follow-ups above still apply.
+
+* P1. The phrase grid has five rows of 21 bytes followed by the answer
+  buffer. Limit arrow navigation to one pass over a row or column. Keep
+  the cursor in place if there is no selectable letter.
+* A1. Frame selection ignores an absent or empty model. A valid request
+  still stops playback and clamps to the last frame.
+* U1. Hint navigation keeps the group separate from its page history.
+  Store one byte per boundary in the existing 40 bytes. The longest group
+  has 37 clues. Backtracking cannot consume the group or overwrite the
+  next field, even with one clue per page.
+* U2, U5, U9. Bounded list and entry copies reserve one terminator and
+  handle empty destinations. Removing a preceding list row preserves the
+  selected item. Removing the selected row clears the selection.
+* U3. Empty word lists return no match, including before a scene loads.
+* U6. A retained line consumes at least one glyph if the layout is too
+  narrow. Truncation mode still skips the rest of an overlong line.
+* U7. The five-answer panel saves its current row and restores a separate
+  startup selection. Invalid indices become no selection. Gear records
+  retain their existing four bytes. Restore reachable partial positions,
+  and start fresh for new, solved or invalid records. Each lever moves
+  an even number of teeth on wheels with 32, 18 and 34 positions.
+* S3. List updates validate the packed flag capacity and count. A first
+  insertion cannot promote an unused zero entry. Stashing preserves the
+  backup and clears the visible count explicitly. Only the first 64 of
+  128 travel flags have map storage. Equal random endpoints yield the
+  specified value and consume all operands.
+* S4. The puzzle dispatcher passes two unsigned words, checks the slot
+  before reading it and retains four unused slots. Tests cover all 32.
+* U8. The interaction menu has four hit rectangles, four layout rectangles
+  and a separate mode field. In click mode an outside click cancels after
+  three timer ticks. A negative selection is the existing cancel result.
+* S5. The eight score tables each hold 100 flags after a four-byte header.
+  Script groups run from 1 through 10 and sections from 0 through 9.
+  Invalid requests leave pending playback alone.
 
 * Q1. Removed the unused WinMan message queue and its three queue-only
   exports. The Windows pump delivers timer callbacks directly. Cancellation

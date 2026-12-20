@@ -98,10 +98,11 @@ extern "C" void __fastcall FillTravelPanel(P s, void *)
 {
     *game<P>(0x53b28a) = *game<P>(0x53b28d) = (*game<P>(0x567cf3) & 3) == 1 ? 34 : 10;
     P list = game<P>(0x56872b);
-    int start = at<short>(list, 0x2), count = at<short>(list, 0x0) - start;
+    int start = at<short>(list, 0x2), total = at<short>(list, 0x0);
+    int count = start >= 0 && unsigned(total) <= travelList::flags ? total - start : 0;
     for (int j = 0; j < at<int>(s, 0xd6); ++j)
     {
-        int place = j < count ? game<P>(0x53b2b0)[at<short>(list, 10 + 2 * (j + start))] : -1;
+        int place = j < count ? travelList::place(game<P>(0x53b2b0), at<short>(list, 10 + 2 * (j + start))) : -1;
         invoke(0x425552, s, j, place);
     }
     invoke(0x42604a, s, at<int>(s, 0xd2));

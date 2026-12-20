@@ -46,16 +46,19 @@ extern "C" void* moveItemBytes(void*, const void*, unsigned);
 
 extern "C" void ChangeItem(int id, unsigned char action, unsigned char* flags, ItemList* list)
 {
-    // Removed items ignore further edits until an explicit reset.
+    // Each packed list immediately follows its byte flags. There is room
+    // for one word per flag before the next record, even for travel (128).
+    const unsigned capacity = unsigned(list) - unsigned(flags);
+    if (capacity != 384 && capacity != 128 && capacity != 25) return;
+    const int count = list->count;
+    if (unsigned(id) >= capacity || unsigned(count) > capacity) return;
     if ((flags[id] & 2) && action != 8) return;
     if (action == 8) action = 0;
+    auto* ids = list->entries();
+    auto* found = findWord(ids, static_cast<unsigned short>(id), count);
+    if (action == 1 && !found && unsigned(count) == capacity) return;
     itemStateChanged = 1;
     flags[id] = action ? (flags[id] & 4) | action : 0;
-    if (action == 4) return;
-
-    auto* ids = list->entries();
-    const int count = list->count;
-    auto* found = count ? findWord(ids, static_cast<unsigned short>(id), count) : nullptr;
     if (action == 1 && !found) {
         moveItemBytes(ids + 1, ids, count * 2);
         ids[0] = static_cast<unsigned short>(id);
@@ -70,10 +73,11 @@ extern "C" void ChangeItem(int id, unsigned char action, unsigned char* flags, I
 void ItemState::change(int id, int action)
 {
     auto* list = reinterpret_cast<ItemList*>(items);
+    const int before = list->count;
     ChangeItem(id, static_cast<unsigned char>(action), inventory, list);
     // Item zero stays first when another item is inserted at the front.
     auto* ids = list->entries();
-    if (static_cast<unsigned char>(action) == 1 && ids[1] == 0) {
+    if (before > 0 && list->count > before && ids[1] == 0) {
         ids[1] = ids[0];
         ids[0] = 0;
     }

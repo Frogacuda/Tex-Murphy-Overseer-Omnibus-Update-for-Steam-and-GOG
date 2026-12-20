@@ -24,6 +24,7 @@ Rect::Rect(int x1, int y1, int x2, int y2, int normalize)
 
 int Box::Find(int x, int y)
 {
+    if (unsigned(count) > 4) return -1;
     for (int i = 0; i < count; ++i) {
         const auto& r = regions[i];
         if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)

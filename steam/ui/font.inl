@@ -150,6 +150,8 @@ extern "C" char* WrapMovieCaption(char* text, int limit, unsigned char mode,
     char* separator = nullptr;
     short breakWidth = 0;
     *width = 0;
+    char* begin = line;
+    if (limit < 0) limit = 0;
     while (*width <= limit) {
         unsigned char ch = *text++;
         if (!ch) {
@@ -175,6 +177,9 @@ extern "C" char* WrapMovieCaption(char* text, int limit, unsigned char mode,
             line = separator;
             *width = breakWidth;
         } else {
+            // A retained line must consume at least one glyph, even when
+            // the available width is narrower than that glyph.
+            if (!(mode & 1) && line == begin + 1) break;
             *width -= advance;
             --text;
             --line;

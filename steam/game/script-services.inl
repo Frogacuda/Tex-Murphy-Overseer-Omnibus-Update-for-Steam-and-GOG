@@ -1,4 +1,5 @@
 #include "script-services.h"
+#include "travel-list.h"
 
 void ScriptMachine::Opcode67() { playerServices.setHeight(ReadSignedWord()); }
 void ScriptMachine::Opcode86() { playerServices.saveProfile(); }
@@ -66,24 +67,34 @@ extern "C" {
     extern unsigned char itemLookup[], itemProperties[];
 }
 
+// The 128 saved flags include reserved space. The destination map ends
+// after 64 bytes, immediately before the panel rectangles.
+static bool listedDestination(int id)
+{
+    int place = travelList::place(itemLookup, id);
+    return place >= 0 && !(itemProperties[9 * place] & 1);
+}
+
 int ItemPanelService::available(int id)
 {
-    return !(itemProperties[9 * itemLookup[id]] & 1);
+    return listedDestination(id);
 }
 
 void ItemState::changeScene(int id, int value)
 {
     unsigned char action = static_cast<unsigned char>(value);
-    if (!itemPanel->available(id)) {
+    if (unsigned(id) >= travelList::flags) return;
+    if (!listedDestination(id)) {
         current[id] = action == 8 ? 0 : action;
         itemStateChanged = 1;
         return;
     }
     auto* list = reinterpret_cast<ItemList*>(current + 128);
+    const int before = list->count;
     ChangeItem(id, action, current, list);
     auto ids = list->entries();
     // This list reserves its first position for item one.
-    if (action == 1 && ids[1] == 1) {
+    if (before > 0 && list->count > before && ids[1] == 1) {
         ids[1] = ids[0];
         ids[0] = 1;
     }
@@ -98,7 +109,10 @@ void ScriptMachine::Opcode9F()
 void ScriptMachine::stashItems()
 {
     inventoryPlayer.save();
-    for (int i = 0; i <= 128; ++i) inventoryPlayer.changeScene(i, 0);
+    // Locked destinations may survive individual removals. Empty the
+    // visible list explicitly, preserving the backup and page header.
+    for (int i = 0; i < travelList::flags; ++i) inventoryPlayer.changeScene(i, 0);
+    reinterpret_cast<ItemList*>(inventoryPlayer.current + travelList::flags)->count = 0;
     if (itemPanel) itemPanel->resetSelection();
 }
 
@@ -117,11 +131,13 @@ struct InventoryFilter {
 void InventoryFilter::Apply(ItemList* list)
 {
     short count = list->count;
+    if (unsigned(count) > travelList::flags) return;
     auto entries = reinterpret_cast<short*>(list->entries());
     auto out = entries;
     for (int i = 0; i < count; ++i) {
         *out = entries[i];
-        if (itemProperties[9 * itemLookup[entries[i]]]) --list->count;
+        int place = travelList::place(itemLookup, entries[i]);
+        if (place < 0 || itemProperties[9 * place]) --list->count;
         else ++out;
     }
 }

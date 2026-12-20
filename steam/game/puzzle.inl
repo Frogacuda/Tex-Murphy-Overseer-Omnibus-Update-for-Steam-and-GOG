@@ -16,45 +16,40 @@ void WorldClock::Sync()
 
 struct CharacterGrid {
     char reserved[0x4df];
-    char grid[10][21];
+    char grid[5][21], answer[5][21];
     char padding[2];
     int lastRow, row, column;
-    int reservedField, lengths[10];
+    int reservedField, lengths[5];
+    void move(int horizontal, int vertical);
     void MoveLeft();
     void MoveRight();
     void MoveUp();
     void MoveDown();
 };
 
-// Row lengths exclude the unused end of each line.
-void CharacterGrid::MoveLeft()
+// The second 105 bytes hold the player's answer. Search only the
+// original five rows and stop after one revolution if a line is blank.
+void CharacterGrid::move(int horizontal, int vertical)
 {
-    do {
-        if (--column < 0) column = lengths[row] - 1;
-    } while (grid[row][column] == ' ');
+    if (unsigned(lastRow) >= 5 || unsigned(row) > unsigned(lastRow) || unsigned(column) >= 21) return;
+    const int limit = horizontal ? lengths[row] : lastRow + 1;
+    if (limit <= 0 || limit > 21) return;
+    int x = column, y = row;
+    for (int i = 0; i < limit; ++i) {
+        if (horizontal) x = (x + limit + horizontal) % limit;
+        else y = (y + limit + vertical) % limit;
+        if (x < lengths[y] && grid[y][x] && grid[y][x] != ' ') {
+            row = y;
+            column = x;
+            return;
+        }
+    }
 }
 
-void CharacterGrid::MoveRight()
-{
-    do {
-        if (++column >= lengths[row]) column = 0;
-    } while (grid[row][column] == ' ');
-}
-
-void CharacterGrid::MoveUp()
-{
-    do {
-        if (--row < 0) row = lastRow;
-    } while (!grid[row][column] || grid[row][column] == ' ');
-}
-
-// Navigation starts on a populated cell. Skip holes in the same column.
-void CharacterGrid::MoveDown()
-{
-    do {
-        if (++row > lastRow) row = 0;
-    } while (!grid[row][column] || grid[row][column] == ' ');
-}
+void CharacterGrid::MoveLeft()  { move(-1, 0); }
+void CharacterGrid::MoveRight() { move(1, 0); }
+void CharacterGrid::MoveUp()    { move(0, -1); }
+void CharacterGrid::MoveDown()  { move(0, 1); }
 #pragma pack(pop)
 
 struct FlagRecord {

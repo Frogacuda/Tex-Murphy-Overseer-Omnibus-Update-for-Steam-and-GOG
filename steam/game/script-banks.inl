@@ -2,7 +2,7 @@
 // variable bank. A conditional branch consumes two bytes before the target.
 extern "C" {
     extern unsigned char state2E[], state5C[], state5D[], state42[], lockedState[];
-    extern unsigned char scoreMode, musicGroup, availableBranches[];
+    extern unsigned char scoreMode, musicGroup, availableBranches[100];
 }
 
 void ScriptMachine::Opcode2E()
@@ -65,7 +65,7 @@ void ScriptMachine::awardModeScore()
 void ScriptMachine::chooseMusicGroup()
 {
     unsigned char next = static_cast<unsigned char>(*cursor++ - 1);
-    if (next == musicGroup) return;
+    if (next >= 10 || next == musicGroup) return;
     unsigned section = next * 10;
     if (availableBranches[section] != 1) {
         if (availableBranches[section + 1] != 1) return;
@@ -76,8 +76,9 @@ void ScriptMachine::chooseMusicGroup()
     branchPending = branchDelay = 1;
 }
 
-static __forceinline void chooseSection(unsigned char section)
+static __forceinline bool chooseSection(unsigned char section)
 {
+    if (musicGroup >= 10 || section >= 10) return false;
     unsigned base = musicGroup * 10;
     if (availableBranches[base + section] == 1) {
         requestedBranch = static_cast<unsigned char>(base + section);
@@ -87,24 +88,22 @@ static __forceinline void chooseSection(unsigned char section)
     } else {
         requestedBranch = static_cast<unsigned char>(base + 1);
     }
+    return true;
 }
 
 void ScriptMachine::queueMusicBranch()
 {
-    chooseSection(*cursor++);
-    branchPending = 1;
+    if (chooseSection(*cursor++)) branchPending = 1;
 }
 
 void ScriptMachine::startMusicBranch()
 {
-    chooseSection(*cursor++);
-    branchStart = 1;
+    if (chooseSection(*cursor++)) branchStart = 1;
 }
 
 void ScriptMachine::delayMusicBranch()
 {
-    chooseSection(*cursor++);
-    branchDelay = 1;
+    if (chooseSection(*cursor++)) branchDelay = 1;
 }
 
 extern "C" void handleSongCompletion()
@@ -121,12 +120,12 @@ extern "C" void handleSongCompletion()
         unsigned base = 10u * musicGroup;
         // An empty group must not trap the scene thread in the random draw.
         unsigned candidate = 1;
-        while (candidate <= 7 && base + candidate <= 255 &&
+        while (candidate <= 7 && base + candidate < sizeof(availableBranches) &&
                availableBranches[base + candidate] != 1) ++candidate;
-        if (candidate <= 7 && base + candidate <= 255) {
+        if (candidate <= 7 && base + candidate < sizeof(availableBranches)) {
             do {
                 candidate = gameRandom() % 10;
-            } while (!candidate || candidate > 7 || base + candidate > 255 ||
+            } while (!candidate || candidate > 7 || base + candidate >= sizeof(availableBranches) ||
                      availableBranches[base + candidate] != 1);
             playingBranch = static_cast<unsigned char>(base + candidate);
             branchMusic(songHandle, playingBranch);
