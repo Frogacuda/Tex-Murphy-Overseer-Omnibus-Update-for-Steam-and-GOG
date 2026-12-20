@@ -5,14 +5,11 @@
 #include <d3d11.h>
 #include <wrl/client.h>
 #include "world/submission.h"
+#include "compositor/voice-plane.h"
 #include <cmath>
 namespace native
 {
 using Microsoft::WRL::ComPtr;
-struct Rect
-{
-    float x, y, w, h;
-};
 // Bounds in logical UI pixels, evaluated at the final display resolution.
 struct UiEllipses
 {
@@ -45,12 +42,6 @@ struct CanvasDamage
 {
     D3D11_BOX dirty{}, visible{};
     uint64_t revision = 0;
-};
-struct VoicePlane
-{
-    const Pixel *pixels = nullptr;
-    int x=0, y=0, w=0, h=0;
-    bool docked=false;
 };
 Rect fit(unsigned w, unsigned h, unsigned uiW, unsigned uiH);
 // One coordinate space for WinMan, camera, input and both CPU surfaces.

@@ -4,9 +4,13 @@ extern "C" void __fastcall VoicePaint(P owner, void *, int flags)
 try
 {
     auto d = display.get();
-    bool previous = d && d->narration.remove(owner);
+    bool previous = d && d->narration.owner==owner;
+    if (previous) d->narration.clear();
     game<gameAbi::Method<void,int>>(0x49ad95)(owner,flags);
-    if (previous && display.get()==d && d->narration.ink.empty()) d->present(false);
+    if (previous && display.get()==d && d->narration.ink.empty()) {
+        d->narration.remove(owner);
+        d->present(false);
+    }
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall VoiceReset(P owner, void *, P text, int flags)
@@ -22,7 +26,7 @@ extern "C" void __fastcall VoiceBackground(P owner, void *, P canvas)
 try
 {
     if (display)
-        display->narration.begin(owner,at<int>(canvas,8),at<int>(canvas,12));
+        display->narration.begin(owner,at<int>(canvas,8),at<int>(canvas,12),display->puzzle,display->examine);
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall VoiceShadow(P canvas, void *, char *text, int flags)

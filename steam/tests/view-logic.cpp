@@ -443,6 +443,59 @@ void check() {
 }
 }
 
+#include "../render/compositor/voice-plane.h"
+namespace speechTest {
+using native::VoicePlane;
+#include "../render/compositor/text-layers.inl"
+
+static void check()
+{
+    alignas(int) unsigned char window[40]{};
+    std::vector<Pixel> canvas(1067*600,0x123456);
+    VoiceLayer voice;
+    auto paint=[&](int w,int h,bool puzzle,bool examine,int x,int y) {
+        at<int>(window,0x14)=x;
+        at<int>(window,0x18)=y;
+        at<int>(window,0x1c)=x+399;
+        at<int>(window,0x20)=y+59;
+        assert(voice.begin(window,w,h,puzzle,examine));
+        int px=x+8, py=y+6;
+        auto row=[&](int i){return canvas.data()+i*1067;};
+        voice.line(row,[&]{row(py)[px]=0xffffff;},px,py);
+        assert(row(py)[px]==0x123456 && voice.plane().pixels);
+        return voice.plane();
+    };
+    auto checkPuzzle=[](VoicePlane v) {
+        assert(v.sourceW==640 && v.sourceH==480 && !v.docked);
+        auto r=v.project({240,0,1440,1080});
+        assert(r.x==510 && r.y==945 && r.w==900 && r.h==135);
+    };
+    // Anasazi Ruin. The room paragraph extends past the right edge of
+    // the 640-wide board that replaces the room while Tex is speaking.
+    auto caption=paint(1067,600,false,false,272,6);
+    assert(caption.x+caption.w>640);
+    auto onScreen=caption.project({0,0,2134,1200});
+    assert(onScreen.x==544 && onScreen.y==12 && onScreen.w==800 && onScreen.h==120);
+    assert(voice.plane().sourceW==1067 && voice.plane().sourceH==600);
+    voice.remove(window);
+    auto shortLine=paint(1067,600,false,false,120,6);
+    auto refreshed=paint(640,480,true,false,120,6);
+    assert(shortLine.sourceW==refreshed.sourceW && shortLine.sourceH==refreshed.sourceH);
+    voice.remove(window);
+    checkPuzzle(paint(640,480,true,false,120,420));
+    voice.clear();
+    checkPuzzle(paint(1067,600,false,false,120,420));
+    assert(voice.remove(window) && !voice.plane().pixels);
+    auto room=paint(1067,600,false,false,120,420);
+    assert(room.sourceW==1067 && room.sourceH==600);
+    voice.remove(window);
+    checkPuzzle(paint(1067,600,false,true,333,480));
+    voice.remove(window);
+    auto bottom=paint(1067,600,false,false,300,540);
+    assert(bottom.docked && bottom.w==640 && bottom.h==80);
+}
+}
+
 namespace planeTest {
 struct Box { unsigned left,top,front,right,bottom,back; };
 struct CanvasDamage { Box dirty{},visible{}; unsigned long long revision=0; };
@@ -504,6 +557,7 @@ static void checkPanels()
 int main()
 {
     boardTest::check();
+    speechTest::check();
     planeTest::checkDamage();
     checkPanels();
     checkSave();
@@ -516,5 +570,5 @@ int main()
     checkProjection();
     checkClock();
     checkGlyphs();
-    puts("Verified world submission, sprite coverage, board overlays, UI damage, panel timing, control states, save migration, region splits, keyed scans, face clipping, projection, sequence deadlines and in-place palette blending.");
+    puts("Verified world submission, sprite coverage, board overlays, speech transitions, UI damage, panel timing, control states, save migration, region splits, keyed scans, face clipping, projection, sequence deadlines and in-place palette blending.");
 }

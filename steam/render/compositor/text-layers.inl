@@ -43,19 +43,32 @@ struct VoiceLayer : SubtitleLayer
 {
     P owner = nullptr;
     int x = 0, y = 0, width = 0, height = 0;
-    bool docked = false;
-    bool begin(P window, int w, int h)
+    VoicePlane layout{};
+    bool begin(P window, int w, int h, bool puzzle, bool examine)
     {
         clear();
-        owner = nullptr;
         int l=at<int>(window,0x14), t=at<int>(window,0x18);
         int r=at<int>(window,0x1c), b=at<int>(window,0x20);
-        if (l<0 || t<0 || l>=w || t>=h || r<=l || b<=t) return false;
+        if (l<0 || t<0 || l>=w || t>=h || r<=l || b<=t) {
+            owner=nullptr;
+            return false;
+        }
+        int cols=std::min(w-1,r)-l+1, rows=std::min(h-1,b)-t+1;
+        // RefreshSpeech can repaint during the handoff to another view.
+        if (owner==window && x==l && y==t && width==cols && height==rows)
+            return true;
         owner=window;
-        x=l; y=t;
-        width=std::min(w-1,r)-l+1;
-        height=std::min(h-1,b)-t+1;
-        docked=b>=h-1 && width<=600 && h>=570 && w>=690;
+        x=l; y=t; width=cols; height=rows;
+        bool docked=b>=h-1 && width<=600 && h>=570 && w>=690;
+        layout={nullptr,x,y,docked?640:width,docked?80:height,unsigned(w),unsigned(h),docked};
+        if (!docked && (puzzle || examine) && w>=640 && h>=480) {
+            layout.sourceW=640;
+            layout.sourceH=480;
+            if (!puzzle) {
+                layout.x-=(w-640)/2;
+                layout.y-=(h-480)/2;
+            }
+        }
         return true;
     }
     bool remove(P window)
@@ -68,7 +81,7 @@ struct VoiceLayer : SubtitleLayer
     template<class Row, class Draw>
     void line(Row row, Draw draw, int &penX, int &penY)
     {
-        if (!docked)
+        if (!layout.docked)
             return paint(row, draw, x, y, width, height);
         int oldX=penX, oldY=penY;
         int index=(oldY-y-6)/20;
@@ -81,6 +94,8 @@ struct VoiceLayer : SubtitleLayer
     VoicePlane plane() const
     {
         if (!owner || ink.empty()) return {};
-        return {ink.data(),x,y,docked?640:width,docked?80:height,docked};
+        auto result=layout;
+        result.pixels=ink.data();
+        return result;
     }
 };

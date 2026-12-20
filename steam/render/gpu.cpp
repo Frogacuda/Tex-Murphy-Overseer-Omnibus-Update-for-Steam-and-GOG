@@ -604,17 +604,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
         }
         if (voice.pixels)
         {
-            auto r=strip;
-            if (!voice.docked)
-            {
-                // Use the transform of the surface that owns the text.
-                // An interactive prompt keeps its authored position.
-                auto area=puzzle || examine ? output(640,480) : canvas;
-                float sx=area.w/(puzzle || examine ? 640 : w), sy=area.h/(puzzle || examine ? 480 : h);
-                int x=voice.x, y=voice.y;
-                if (examine && !puzzle) { x-=int(w-640)/2; y-=int(h-480)/2; }
-                r={area.x+x*sx,area.y+y*sy,voice.w*sx,voice.h*sy};
-            }
+            auto r = voice.docked ? strip : voice.project(output(voice.sourceW, voice.sourceH));
             renderText(voice.pixels,voice.w,voice.h,r);
         }
         ctx->OMSetRenderTargets(0, nullptr, nullptr);
