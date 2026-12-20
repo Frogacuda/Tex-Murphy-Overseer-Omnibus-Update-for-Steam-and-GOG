@@ -289,7 +289,8 @@ try
             return E_INVALIDARG;
         remaining -= run.count;
         for (unsigned j = 0; j < run.count; j++, v += 3)
-            g.triangles(v, 3, run.handle);
+            g.triangles(v, 3, run.handle, repeatAxes(v[0].u,v[0].v) |
+                        repeatAxes(v[1].u,v[1].v) | repeatAxes(v[2].u,v[2].v));
     }
     g.draw(d.camera);
     return 0;

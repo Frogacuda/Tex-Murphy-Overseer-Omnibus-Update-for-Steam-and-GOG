@@ -78,7 +78,7 @@ try
     {
         if (!faces[i] || starts[i] < 0 || counts[i] < 3)
             continue;
-        g.triangles(v + starts[i], counts[i], unsigned(faces[i][3]));
+        g.triangles(v + starts[i], counts[i], unsigned(faces[i][3]), v[starts[i]].repeatMask);
     }
     if (d.flips < 3)
         report("polygons %d triangles %u draws %u", polys, g.submission.vertices / 3, unsigned(g.submission.batches.size()));

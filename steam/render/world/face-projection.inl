@@ -1,7 +1,8 @@
+#include "texture-address.h"
 namespace projection {
 using pose::ClipVertex;
 
-static void emit(P camera, ClipVertex *vertices, const short *indices, int count, bool depth)
+static void emit(P camera, ClipVertex *vertices, const short *indices, int count, bool depth, unsigned repeatMask)
 {
     int &next = at<int>(camera, 0x384);
     P projected = at<P>(camera, 0x3b4);
@@ -17,8 +18,10 @@ static void emit(P camera, ClipVertex *vertices, const short *indices, int count
         if (depth) {
             if (!indices && vertex.z > at<float>(camera, 0x3a4)) at<float>(camera, 0x3a4) = vertex.z;
             at<float>(out, 8) = float((double(at<float>(camera, 0x3ac))-float(inverseZ))*at<float>(camera, 0x3a8));
-            at<unsigned>(out, 20) = 0xff000000u;
         }
+        // The old specular word is unused by the shader. Keep the authored
+        // addressing here so clipping a repeat out of view cannot change it.
+        at<unsigned>(out, 20) = repeatMask;
         at<float>(out, 24) = vertex.u;
         at<float>(out, 28) = vertex.v;
     }
@@ -46,7 +49,7 @@ static void project(P camera, P meshData, int faces, P face, bool depth)
         int count = at<short>(face, 0), first = at<unsigned short>(face, 2);
         const short *indices = at<short *>(meshData, alternate ? 0x44 : 0xc) + first;
         const float *uv = at<float *>(meshData, alternate ? 0x50 : 0x14) + 2*first;
-        unsigned common = 0xff, combined = 0;
+        unsigned common = 0xff, combined = 0, repeatMask = 0;
         for (int j = 0; j < count; ++j) {
             if (unsigned(indices[j]) >= unsigned(alternate ? secondary : primary)) {
                 common = 0xff;
@@ -55,6 +58,7 @@ static void project(P camera, P meshData, int faces, P face, bool depth)
             auto &point = vertices[indices[j]];
             point.u = uv[j*2];
             point.v = uv[j*2+1];
+            repeatMask |= native::repeatAxes(point.u, point.v);
             common &= point.mask;
             combined |= point.mask;
         }
@@ -75,7 +79,7 @@ static void project(P camera, P meshData, int faces, P face, bool depth)
         at<int *>(camera, 0x3bc)[slot] = at<int>(camera, 0x384);
         at<int *>(camera, 0x3c0)[slot] = count;
         at<P *>(camera, 0x3c8)[slot] = face;
-        emit(camera, vertices, indices, count, depth);
+        emit(camera, vertices, indices, count, depth, repeatMask);
         ++slot;
     }
 }

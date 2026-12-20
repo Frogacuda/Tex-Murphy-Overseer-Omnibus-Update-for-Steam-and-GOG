@@ -185,26 +185,21 @@ void Gpu::init(HWND window, unsigned w, unsigned h, bool warp)
         {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0}};
     check(dev->CreateInputLayout(fields, 3, world, sizeof(world), &layout));
     D3D11_SAMPLER_DESC sm = {};
-    sm.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
     sm.MaxLOD = D3D11_FLOAT32_MAX;
-    sm.MaxAnisotropy = 1;
     sm.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    sm.AddressU = sm.AddressV = sm.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-    check(dev->CreateSamplerState(&sm, &repeat));
-    sm.AddressU = sm.AddressV = sm.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-    check(dev->CreateSamplerState(&sm, &clamp));
-    sm.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
-    check(dev->CreateSamplerState(&sm, &pointClamp));
-    sm.AddressU = sm.AddressV = sm.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-    check(dev->CreateSamplerState(&sm, &pointRepeat));
-    if (!software)
-    {
-        sm.Filter = D3D11_FILTER_ANISOTROPIC;
-        sm.MaxAnisotropy = 8;
-        check(dev->CreateSamplerState(&sm, &anisoRepeat));
-        sm.AddressU = sm.AddressV = sm.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-        check(dev->CreateSamplerState(&sm, &anisoClamp));
-    }
+    sm.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    auto createSamplers = [&](Samplers &states, D3D11_FILTER filter) {
+        sm.Filter = filter;
+        sm.MaxAnisotropy = filter == D3D11_FILTER_ANISOTROPIC ? 8 : 1;
+        for (unsigned mask = 0; mask < states.size(); ++mask) {
+            sm.AddressU = (mask & repeatU) ? D3D11_TEXTURE_ADDRESS_WRAP : D3D11_TEXTURE_ADDRESS_CLAMP;
+            sm.AddressV = (mask & repeatV) ? D3D11_TEXTURE_ADDRESS_WRAP : D3D11_TEXTURE_ADDRESS_CLAMP;
+            check(dev->CreateSamplerState(&sm, &states[mask]));
+        }
+    };
+    createSamplers(linear, D3D11_FILTER_MIN_MAG_MIP_LINEAR);
+    createSamplers(point, D3D11_FILTER_MIN_MAG_MIP_POINT);
+    if (!software) createSamplers(aniso, D3D11_FILTER_ANISOTROPIC);
     D3D11_RASTERIZER_DESC rs = {};
     rs.FillMode = D3D11_FILL_SOLID;
     rs.CullMode = D3D11_CULL_NONE;
@@ -263,11 +258,11 @@ void Gpu::refresh(unsigned slot, const Image &im)
     ctx->UpdateSubresource(texture.Get(), 0, nullptr, texturePixels.data(), im.w * 4, 0);
     ctx->GenerateMips(textures[slot].Get());
 }
-void Gpu::triangles(const Vertex *src, unsigned n, unsigned slot)
+void Gpu::triangles(const Vertex *src, unsigned n, unsigned slot, unsigned repeatMask)
 {
     if (n < 3 || n > 4096 || slot >= 256 || !textures[slot])
         return;
-    submission.append(src,n,slot,keyed[slot]);
+    submission.append(src,n,slot,repeatMask);
 }
 void Gpu::draw(Rect rect)
 {
@@ -312,9 +307,7 @@ void Gpu::draw(Rect rect)
     ctx->VSSetShader(vs.Get(), nullptr, 0);
     ID3D11PixelShader *active = nullptr;
     const bool useAniso = !software && anisotropic;
-    auto wrapSampler = (!trilinear ? pointRepeat : useAniso ? anisoRepeat : repeat).GetAddressOf();
-    auto edgeSampler = (!trilinear ? pointClamp : useAniso ? anisoClamp : clamp).GetAddressOf();
-    ctx->PSSetSamplers(0, 1, wrapSampler);
+    const auto &samplers = !trilinear ? point : useAniso ? aniso : linear;
     for (auto b : submission.batches)
     {
         auto shader = software && !keyed[b.slot] ? psOpaque.Get() : ps.Get();
@@ -323,7 +316,7 @@ void Gpu::draw(Rect rect)
             ctx->PSSetShader(shader, nullptr, 0);
             active = shader;
         }
-        ctx->PSSetSamplers(0, 1, b.bounded ? edgeSampler : wrapSampler);
+        ctx->PSSetSamplers(0, 1, samplers[b.repeatMask].GetAddressOf());
         ctx->PSSetShaderResources(0, 1, textures[b.slot].GetAddressOf());
         ctx->Draw(b.count, b.first);
     }
@@ -394,7 +387,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
         ctx->OMSetBlendState(nullptr, nullptr, ~0u);
         ctx->VSSetShader(vsUI.Get(), nullptr, 0);
         ctx->PSSetShader(psOpaque.Get(), nullptr, 0);
-        ctx->PSSetSamplers(0, 1, clamp.GetAddressOf());
+        ctx->PSSetSamplers(0, 1, linear[0].GetAddressOf());
         ctx->PSSetShaderResources(0, 1, scaledScene.GetAddressOf());
         ctx->Draw(3, 0);
         ID3D11ShaderResourceView *empty = nullptr;
@@ -468,7 +461,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
                     shader = psLinearRange.Get();
             }
             ctx->PSSetShader(shader, nullptr, 0);
-            ctx->PSSetSamplers(0, 1, clamp.GetAddressOf());
+            ctx->PSSetSamplers(0, 1, linear[0].GetAddressOf());
             ctx->PSSetShaderResources(0, 1,
                                       sprite     ? &sprite
                                       : text       ? subtitleView.GetAddressOf()

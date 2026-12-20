@@ -1,18 +1,20 @@
 #pragma once
 #include "../maps.h"
+#include "texture-address.h"
 
 namespace native {
 struct Vertex
 {
     float x, y, z, rhw;
-    Pixel color, spec;
+    Pixel color;
+    unsigned repeatMask;
     float u, v;
 };
 static_assert(sizeof(Vertex) == 32);
 struct Batch
 {
     unsigned slot, first, count;
-    bool bounded;
+    unsigned repeatMask;
 };
 // Own the last draw for device recovery. Write into reusable storage so
 // the common triangle and quad paths need only one capacity check per face.
@@ -25,17 +27,14 @@ struct Submission {
         batches.clear();
         vertices = 0;
     }
-    void append(const Vertex *src, unsigned n, unsigned slot, bool keyed) {
-        if (n < 3 || n > 4096) return;
-        bool bounded = keyed && std::all_of(src,src+n,[](const Vertex &v) {
-            return v.u >= -0.0001f && v.u <= 1.0001f && v.v >= -0.0001f && v.v <= 1.0001f;
-        });
+    void append(const Vertex *src, unsigned n, unsigned slot, unsigned repeatMask) {
+        if (n < 3 || n > 4096 || repeatMask > 3) return;
         unsigned added = 3*(n-2);
         require(added <= UINT32_MAX/sizeof(Vertex)-vertices, "room vertex buffer too large");
         if (vertices + added > points.size())
             points.resize(std::max<size_t>(vertices+added,points.size()*3/2+256));
-        if (batches.empty() || batches.back().slot != slot || batches.back().bounded != bounded)
-            batches.push_back({slot,vertices,0,bounded});
+        if (batches.empty() || batches.back().slot != slot || batches.back().repeatMask != repeatMask)
+            batches.push_back({slot,vertices,0,repeatMask});
         auto out = points.data()+vertices;
         out[0] = src[0];
         out[1] = src[1];

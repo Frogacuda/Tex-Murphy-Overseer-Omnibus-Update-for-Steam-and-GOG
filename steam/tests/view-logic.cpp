@@ -117,8 +117,11 @@ static void checkProjection()
     assert(at<float>(projected, 0) == 640 && at<float>(projected, 36) == -80);
     assert(at<float>(projected, 24) == 1 && at<float>(projected, 60) == 1);
     assert(at<unsigned>(projected, 16) == 0);
+    assert(at<unsigned>(projected, 20) == 0);
+    uv[4] = 1.5f; // Only the vertex behind the near plane extends beyond the tile.
     points[0].z = 0;
     projection::ProjectDepthFaces(camera, nullptr, data, 1, face);
+    assert(at<unsigned>(projected, 116) == native::repeatU);
     assert(starts[1] == 3 && sizes[1] == 4 && faces[1] == face);
     assert(at<unsigned>(projected, 112) == 0xffffffffu && at<float>(camera, 0x3a4) == 2);
     assert(at<int>(camera, 0x384) == 7 && at<int>(camera, 0x388) == 1);
@@ -138,6 +141,9 @@ constexpr Pixel transparent = 0x00111012;
 
 static void checkSubmission()
 {
+    assert(native::repeatAxes(-0.00001f,1.00001f)==0);
+    assert(native::repeatAxes(0.5f,-0.25f)==native::repeatV);
+    assert(native::repeatAxes(-1,2)==(native::repeatU|native::repeatV));
     native::Submission frame;
     std::vector<native::Vertex> reference;
     for (unsigned count : {3u,4u,5u,6u,4096u}) {
@@ -147,12 +153,12 @@ static void checkSubmission()
             face[i].color=count;
             face[i].u=count==5 ? 2.f : 1.f;
         }
-        frame.append(face.data(),count,count==4096 ? 8 : 7,true);
+        frame.append(face.data(),count,count==4096 ? 8 : 7,native::repeatAxes(face[0].u,face[0].v));
         for (unsigned i=2;i<count;++i)
             for (unsigned index : {0u,i-1,i}) reference.push_back(face[index]);
     }
     assert(frame.batches.size()==4 && frame.batches[0].count==9);
-    assert(frame.batches[0].bounded && !frame.batches[1].bounded);
+    assert(frame.batches[0].repeatMask == 0 && frame.batches[1].repeatMask == native::repeatU);
     assert(frame.batches[1].first==9 && frame.batches[2].first==18);
     assert(frame.batches[3].slot==8 && frame.batches[3].first==30);
     auto restored=frame;

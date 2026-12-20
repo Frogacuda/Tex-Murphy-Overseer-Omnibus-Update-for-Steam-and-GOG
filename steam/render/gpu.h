@@ -117,7 +117,8 @@ struct Gpu
     unsigned textW=0, textH=0;
     Rect output(unsigned w, unsigned h) const;
     bool trilinear = true, allowMSAA = true, software = false, cubicMovies = true, expandMovieRange = false;
-    ComPtr<ID3D11SamplerState> repeat, clamp, pointRepeat, pointClamp, anisoRepeat, anisoClamp;
+    using Samplers = std::array<ComPtr<ID3D11SamplerState>, 4>;
+    Samplers linear, point, aniso;
     ComPtr<ID3D11RasterizerState> raster, clipped;
     ComPtr<ID3D11BlendState> cutout, over, invert;
     UiTexture panelTexture, tipTexture, tipLabelTexture, itemTexture, cursorTexture;
@@ -133,7 +134,7 @@ struct Gpu
     void init(HWND window, unsigned w, unsigned h, bool warp = false);
     void upload(unsigned slot, const Image &im);
     void refresh(unsigned slot, const Image &im);
-    void triangles(const Vertex *src, unsigned n, unsigned slot);
+    void triangles(const Vertex *src, unsigned n, unsigned slot, unsigned repeatMask);
     void draw(Rect rect);
     void compose(const Pixel *pixels, unsigned w, unsigned h, bool world, const MovieFit *movie = nullptr,
                  const Pixel *picture = nullptr, bool immediate = false, const Pixel *artwork = nullptr,
