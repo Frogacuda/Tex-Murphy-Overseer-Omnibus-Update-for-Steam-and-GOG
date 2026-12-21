@@ -16,6 +16,10 @@ This source tree builds a side-by-side update executable for the Windows Steam e
 
 NOTE: While this is designed as a potential replacement for OVERSEER.EXE, both Steam and GOG currently launch the title with Windows 95 compatibility mode, which creates problems. Either disable this behavior before renaming the file, or leave the distinctly named file in the game directory and launch it directly to bypass this.
 
+**[Download the latest Omnibus Patch for Windows](https://github.com/Frogacuda/Tex-Murphy-Overseer-Omnibus-Update-for-Steam-and-GOG/releases/latest/download/Overseer-Omnibus-Fix.zip)**
+
+[Release notes and previous versions](https://github.com/Frogacuda/Tex-Murphy-Overseer-Omnibus-Update-for-Steam-and-GOG/releases)
+
 ## Playing
 
 Extract the player ZIP beside the original executable. Launch **Overseer-Omnibus-Fix.exe** directly. Keep its filename so compatibility settings attached to OVERSEER.EXE do not follow it. Back up saves before testing.
