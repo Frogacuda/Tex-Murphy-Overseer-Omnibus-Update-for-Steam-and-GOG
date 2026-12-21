@@ -28,21 +28,36 @@ extern "C" void __fastcall DrawClueScore(P self, void *, unsigned char redraw)
     if (redraw) clueDisplay::paint(self, {540, 92, 623, 111});
 }
 
+namespace clueDisplay {
+// The directory and the answers share twelve buttons. Only store the
+// current page in the dialog. The selected group slot is free until entry.
+static void directory(P self,int first,bool redraw)
+{
+    int available[82], total=0;
+    for (int i=0;i<82;++i)
+        if (game<P>(0x56862b)[i]==1 && game<int **>(0x53a178)[i])
+            available[total++]=i;
+    if (first<0 || (first && first>=total)) return;
+    at<int>(self,0x1dd)=first;
+    int count=at<int>(self,0x10d)=std::min(12,total-first);
+    views::invoke(0x40ebef,self,int(redraw));
+    for (int n=0;n<12;++n) {
+        P row=views::invoke<P>(gameEntry::dialogItem,self,2201+n);
+        if (row) views::dispatch(row,n<count ? 0xd0 : 0xd4);
+        if (n>=count) continue;
+        int group=at<int>(self,0x111+4*n)=available[first+n];
+        auto text=views::invoke<char *>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),12000+group);
+        label(self,82,145+24*n,false,text);
+    }
+    if (P back=views::invoke<P>(gameEntry::dialogItem,self,2213)) views::dispatch(back,first ? 0xd0 : 0xd4);
+    if (P next=views::invoke<P>(gameEntry::dialogItem,self,2214)) views::dispatch(next,first+count<total ? 0xd0 : 0xd4);
+    if (redraw) paint(self,{73,139,598,426});
+}
+}
+
 extern "C" void __fastcall ListClues(P self, void *, unsigned char redraw)
 {
-    views::invoke(0x40ebef, self, int(redraw));
-    int &count = at<int>(self, 0x10d);
-    count = 0;
-    for (int i = 0; i < 82; ++i) {
-        if (game<P>(0x56862b)[i] != 1 || !game<int *>(0x53a178)[i]) continue;
-        at<int>(self, 0x111 + count * 4) = i;
-        P row = views::invoke<P>(gameEntry::dialogItem, self, 2201 + count);
-        views::dispatch(row, 0xd0);
-        auto text = views::invoke<char *>(gameEntry::lookupGameString, gameAbi::slot(gameSlot::resources), 12000 + i);
-        clueDisplay::label(self, 82, 145 + count * 24, false, text);
-        ++count;
-    }
-    if (redraw) clueDisplay::paint(self, {73, 139, 598, 426});
+    clueDisplay::directory(self,0,redraw!=0);
 }
 
 extern "C" void __fastcall RefreshClues(P self, void *, unsigned char redraw)

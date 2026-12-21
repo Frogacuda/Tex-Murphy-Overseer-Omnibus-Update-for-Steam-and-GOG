@@ -27,7 +27,7 @@ extern "C" P __fastcall ConfigIconSetup(P s, void *, int id, P canvas)
 extern "C" void __fastcall PaintWrappedPanel(P s, void *)
 {
     P canvas = at<P>(s, 0x101);
-    invoke(gameEntry::enableDrawingKey, s, canvas);
+    game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey)(canvas);
     actionIcons::rgb(canvas, 255, 0, 0);
     using Wrap = char *(__cdecl *)(char *, int, int, char *, int *, P, int);
     auto text = reinterpret_cast<char *>(

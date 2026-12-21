@@ -110,14 +110,14 @@ struct LargeStatusPanel {
     char reserved[0x119];
     unsigned count;
     char reserved11d[0x548 - 0x11d];
-    PuzzlePiece pieces[23];
+    PuzzlePiece pieces[50]; // Same capacity as InitializeBoardPieces.
     char beforeChain[0x10a0 - 0x548 - sizeof(pieces)];
     PuzzlePiece* head;
     int reserved10a4;
     Status* saved;
     struct Record { short x, y; unsigned char state, order; };
-    struct Layout { unsigned short count; Record records[23]; };
-    Layout* layout;
+    static_assert(sizeof(Record) == 6);
+    unsigned char* layout; // Packed count followed by one record per piece.
     unsigned char* state;
     char gap2[20];
     Settings* control;
@@ -302,13 +302,12 @@ void LargeStatusPanel::save()
     // Store pieces in array order with a separate drawing order from the list.
     unsigned char order = 0;
     for (auto piece = head; piece; piece = piece->next) piece->order = order++;
-    layout->count = static_cast<unsigned short>(count);
+    const auto savedCount = static_cast<unsigned short>(count);
+    memcpy(layout, &savedCount, sizeof savedCount);
     for (unsigned i = 0; i < count; ++i) {
-        auto& dst = layout->records[i];
-        dst.x = short(pieces[i].left);
-        dst.y = short(pieces[i].top);
-        dst.state = pieces[i].state;
-        dst.order = pieces[i].order;
+        const auto& piece = pieces[i];
+        const Record dst{short(piece.left), short(piece.top), piece.state, piece.order};
+        memcpy(layout + sizeof savedCount + i * sizeof dst, &dst, sizeof dst);
     }
     *state = current;
 }

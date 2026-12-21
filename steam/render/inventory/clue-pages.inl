@@ -63,6 +63,9 @@ extern "C" void __fastcall PaintCluePage(P self,void *,int index)
     int group = at<int>(self,0x111+4*at<int>(self,0x1dd));
     int *clues = at<int *>(self,0x221) = game<int **>(0x53a178)[group];
     while (clues[count]!=-1) ++count;
+    // The selected clue persists across pages. Its button only belongs to
+    // the page that actually displays it. Completed pages have no button.
+    at<int>(self,0x215) = -1;
     const int start = index;
     int row = 0;
     while (index<count && row<12) {
@@ -105,18 +108,27 @@ extern "C" void __fastcall SelectClueControl(P self,void *,P child,int)
     if (id==9) dispatch(self,0x14);
     else if (id>=2201 && id<=2212) {
         if (groups) {
+            if (id-2201 >= at<int>(self,0x10d)) return;
             at<int>(self,0x1dd) = id-2201;
+            enable(self,2213,false);
+            enable(self,2214,false);
             groups = 0;
             invoke(0x40f200,self);
         } else {
             int index = at<int>(self,0x20d);
-            int clue = at<int *>(self,0x221)[index];
+            int row = at<int>(self,0x215);
+            int *clues = at<int *>(self,0x221);
+            if (row != id-2201 || !clues || index < 0 || index >= at<int>(self,0x21d)) return;
+            int clue = clues[index];
+            if (unsigned(clue) >= 1024 || (game<P>(0x56822b)[clue]&3)) return;
+            // Consume the offer before redrawing. Repeated input must not
+            // reveal the same clue or charge the player twice.
+            at<int>(self,0x215) = -1;
             game<void(__cdecl *)(int)>(0x40fcff)(clue);
             game<P>(0x56822b)[clue] |= 2;
             *game<short *>(0x56773d) -= 4;
             *game<P>(0x569631) = 1;
             DrawClueScore(self,nullptr,1);
-            int &row = at<int>(self,0x215);
             enable(self,2201+row,false);
             invoke(gameEntry::clearPanelMark,self,row);
             PaintPanelAnswer(self,nullptr,&index,&row);
@@ -124,11 +136,11 @@ extern "C" void __fastcall SelectClueControl(P self,void *,P child,int)
     } else if (id==2093 && !groups) {
         groups = 1;
         RefreshClues(self,nullptr,1);
-        enable(self,2213,false);
-        enable(self,2214,false);
+    } else if (groups && (id==2213 || id==2214)) {
+        clueDisplay::directory(self,at<int>(self,0x1dd)+(id==2213 ? -12 : 12),true);
     } else if (id==2213 || id==2214) {
         int depth = at<int>(self,0x209);
-        if (groups || depth < 2 || depth > 40 || (id==2213 && depth==2)) return;
+        if (depth < 2 || depth > 40 || (id==2213 && depth==2)) return;
         if (id==2214 && (depth==40 || invoke<int>(0x40fdf9,self)>=at<int>(self,0x21d))) return;
         for (int n=2201;n<=2212;++n) enable(self,n,false);
         invoke(0x40ebef,self,1);

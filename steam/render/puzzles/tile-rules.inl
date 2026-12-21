@@ -198,7 +198,7 @@ extern "C" void __fastcall RemoveWordTile(P s, void *, P tile)
     } while (source.top <= source.bottom);
     boardPieces::translate(box, 1000, 1000);
     int id = at<int>(s, 0x123b) = at<int>(tile, 0x0);
-    invoke(0x40e71f, s, 654 + 2 * id);
+    game<void(__cdecl *)(int)>(0x40e71f)(654 + 2 * id);
     s[0x122b + id] = 2;
     invoke(gameEntry::updateAtmButtons, s, 1);
     invoke(0x418716, s);

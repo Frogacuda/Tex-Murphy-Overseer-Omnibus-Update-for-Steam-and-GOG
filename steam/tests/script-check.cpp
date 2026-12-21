@@ -149,6 +149,74 @@ void grille()
     }
 }
 
+void sharedSnapTargets()
+{
+    memset(board,0,sizeof board);
+    at<int>(board,0x53c)=2;
+    at<short>(board,0x140)=40;
+    at<short>(board,0x142)=60;
+    auto tile=piece(0);
+    at<int>(tile,8)=42;
+    at<int>(tile,12)=59;
+    for (auto id : {0x430f6a,0x490999}) {
+        for (int angle=0;angle<8;++angle) {
+            memset(tile+24,0xff,12);
+            tile[33]=static_cast<unsigned char>(angle);
+            tile[34]=2;
+            tile[35]=7;
+            game<Method<void,Record>>(id)(board,tile);
+            assert(at<int>(tile,24)==40 && at<int>(tile,28)==60);
+            assert(tile[32]==1 && tile[33]==angle && tile[34]==2 && tile[35]==7);
+        }
+    }
+}
+
+void pieceRecords()
+{
+    unsigned char profile[0x1ba5], expected[sizeof profile];
+    for (int j=0;j<13;++j) {
+        auto def=game<Record>(0x53b8f8)+118*j;
+        int count=def[28], size=0;
+        unsigned id=at<unsigned>(def,35);
+        assert(id==unsigned(j+1) && count>0 && count<=50);
+        memset(profile,0xa5,sizeof profile);
+        auto record=game<Method<Record,unsigned,int,int*>>(0x446263)(profile,id,0,&size);
+        assert(size>=23+6*count && record>=profile && record+size<=profile+sizeof profile);
+        memset(record,0xa5,size);
+        memcpy(expected,profile,sizeof profile);
+        auto layout=expected+(record-profile)+17;
+        at<short>(layout,0)=short(count);
+        layout[2+6*count]=3;
+
+        memset(board,0,sizeof board);
+        at<int>(board,0x119)=count;
+        at<Record>(board,0x10a0)=piece(count-1);
+        at<Record>(board,0x10a8)=record;
+        at<Record>(board,0x10ac)=record+17;
+        at<Record>(board,0x10b0)=record+19+6*count;
+        board[0x11fd]=3;
+        // Reverse the drawing order so it cannot be confused with storage order.
+        for (int i=0;i<count;++i) {
+            auto tile=piece(i);
+            at<Record>(tile,0x32)=i ? piece(i-1) : nullptr;
+            at<int>(tile,8)=i-20;
+            at<int>(tile,12)=400-i;
+            tile[33]=i%8;
+            tile[34]=def[34];
+            auto dst=layout+2+6*i;
+            at<short>(dst,0)=short(i-20);
+            at<short>(dst,2)=short(400-i);
+            dst[4]=i%8;
+            dst[5]=static_cast<unsigned char>(count-1-i);
+        }
+        game<Method<void>>(0x43547d)(board);
+        assert(!memcmp(profile,expected,sizeof profile));
+        board[0x11fd]=0;
+        game<Method<void>>(0x434eba)(board);
+        assert(board[0x11fd]==3);
+    }
+}
+
 void domino()
 {
     memset(board, 0, sizeof board);
@@ -197,9 +265,29 @@ void solutions()
     at<int>(piece(0),8) = -4;
     result = 0;
     assert(!check(board) && !result);
-    at<int>(board,0x121) = 3;
-    piece(0)[33] = 4;
-    assert(check(board) && result);
+    // Both card layouts have a second bank of targets for a half turn.
+    for (int variant : {3,5}) {
+        at<int>(board,0x121) = variant;
+        count = game<Record>(0x53b8f8)[118*variant+28];
+        at<int>(board,0x53c) = count;
+        for (int i=0;i<count;++i) {
+            auto target = board+0x13c+4*(count+i);
+            at<int>(piece(i),8) = at<short>(target,0) = short(40+20*i);
+            at<int>(piece(i),12) = at<short>(target,2) = short(200-10*i);
+            piece(i)[33] = 4;
+        }
+        result = 0;
+        assert(check(board) && result);
+        for (int i=0;i<count;++i) {
+            result = 0;
+            piece(i)[33] = 2;
+            assert(!check(board) && !result);
+            piece(i)[33] = 4;
+            at<int>(piece(i),8) += 6;
+            assert(!check(board) && !result);
+            at<int>(piece(i),8) -= 6;
+        }
+    }
     memset(board,0,sizeof board);
     count = 9;
     auto magic = game<Method<int>>(0x44c87c);
@@ -396,6 +484,35 @@ void hintBook()
     auto push = game<Method<void,unsigned>>(0x40fe22);
     auto back = game<Method<unsigned>>(0x40fdc6);
     auto current = game<Method<unsigned>>(0x40fdf9);
+    // Bricks with a completed first page. A repeated click on its former
+    // directory row must not read clue -1, spend points or draw answer 25.
+    unsigned char button[0x30]{};
+    at<int>(button,0x24)=2207;
+    auto select = game<Method<void,Record,int>>(0x40e163);
+    int clues[18]{160};
+    at<int*>(board,0x221)=clues;
+    at<int>(board,0x21d)=18;
+    auto& score=*game<short*>(0x56773d);
+    const auto before=score;
+    auto ignored = [&](int index,int row) {
+        at<int>(board,0x20d)=index;
+        at<int>(board,0x215)=row;
+        select(board,button,100);
+        assert(score==before && at<int>(board,0x215)==row);
+    };
+    ignored(-1,25);
+    ignored(-1,6);
+    ignored(18,6);
+    ignored(0,-1);
+    ignored(0,5);
+    auto& flags=game<Record>(0x56822b)[160];
+    const auto savedFlags=flags;
+    for (int state : {1,2,3}) {
+        flags=static_cast<unsigned char>(state);
+        ignored(0,6);
+    }
+    flags=savedFlags;
+    memset(board,0,sizeof board);
     at<int>(board,0x1dd) = 7;
     at<int>(board,0x20d) = -1;
     for (unsigned i=0;i<=37;++i) {
@@ -629,6 +746,8 @@ int main()
     lists();
     variables();
     grille();
+    sharedSnapTargets();
+    pieceRecords();
     domino();
     solutions();
     maze();

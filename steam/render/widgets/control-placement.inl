@@ -152,8 +152,9 @@ extern "C" void __fastcall RestoreSliderTrack(P self, void *, P canvas)
 extern "C" void __fastcall PaintPanelAnswer(P self, void *, int *index, int *row)
 {
     using views::invoke;
-    P item = invoke<P>(gameEntry::dialogItem,self,*row+2201);
-    views::dispatch(item,0xd4);
+    if (unsigned(*row) >= 12 || *index < 0 || *index >= at<int>(self,0x21d)) return;
+    if (P item = invoke<P>(gameEntry::dialogItem,self,*row+2201))
+        views::dispatch(item,0xd4);
     int id = at<int *>(self,0x221)[*index]+13000;
     P text = invoke<P>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),id);
     controlPaint::Paint paint(nullptr);

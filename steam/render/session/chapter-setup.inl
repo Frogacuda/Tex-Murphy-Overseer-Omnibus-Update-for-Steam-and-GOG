@@ -98,7 +98,7 @@ static void filename(char *name, int n)
 
 extern "C" int __fastcall SelectGameChapter(P s, void *, int id, short *data)
 {
-    invoke(0x415149, s);
+    game<void(__cdecl *)()>(0x415149)();
     invoke(0x4f2984, gameAbi::slot(gameSlot::mixer));
     P caption = at<P>(gameAbi::slot(gameSlot::rootView), 0xc4);
     invoke(gameEntry::clearVoiceCaption, caption);
