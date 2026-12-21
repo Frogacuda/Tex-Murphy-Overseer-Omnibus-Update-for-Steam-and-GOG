@@ -3,10 +3,12 @@ extern "C" int __cdecl ReadMovieText(const char *path, P *out, int *count, unsig
     if (!path || !out || !count) return 0;
     *out = nullptr;
     *count = 0;
-    OFSTRUCT info{};
-    HFILE file = OpenFile(path, &info, OF_READ | OF_SHARE_DENY_WRITE);
-    if (file == HFILE_ERROR) return 0;
-    struct Close { HFILE file; ~Close() { _lclose(file); } } close{file};
+    // OpenFile truncates the resolved path to the 128-byte OFSTRUCT field.
+    HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return 0;
+    struct Close { HANDLE file; ~Close() { CloseHandle(file); } } close{handle};
+    HFILE file = reinterpret_cast<HFILE>(handle);
     movieArchive::Footer footer{};
     int skipped = 0;
     LONG end = _llseek(file, 0, FILE_END);
