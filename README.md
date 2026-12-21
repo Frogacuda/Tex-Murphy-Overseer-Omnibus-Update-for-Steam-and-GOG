@@ -1,3 +1,5 @@
+![Tex Murphy: Overseer — Omnibus Patch for Bugfix, Compatibility & Remaster](.github/overseer-omnibus.png)
+
 # Tex Murphy: Overseer Omnibus Update and Bugfix
 
 **1.3.1 for Windows**
