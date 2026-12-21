@@ -14,8 +14,8 @@ extern "C" void __fastcall FillHelpHistory(P self, void *)
         int row = invoke<int>(gameEntry::addListRow, list, label, 0);
         invoke(0x4e5322, list, row, id);
     }
-    if (invoke<int>(0x4e54fe, list)) {
-        int row = at<int>(history, 0x2f3);
+    int row = at<int>(history, 0x2f3);
+    if (row >= 0 && row < invoke<int>(0x4e54fe, list)) {
         at<int>(self, 0x109) = row;
         invoke(gameEntry::chooseRow, list, row);
         at<int>(self, 0x105) = invoke<int>(0x4e5370, list, row);
@@ -30,17 +30,18 @@ extern "C" void __fastcall HandleHelpHistory(P self, void *, P sender, int event
     case 2:
         invoke(gameEntry::endDialog, self, -1);
         break;
-    case 0x805: {
+    case 0x805:
+    case 0x806: {
         int row = invoke<int>(gameEntry::currentSelection, list);
+        if (row < 0 || row >= invoke<int>(0x4e54fe, list)) return;
         at<int>(self, 0x109) = row;
         at<int>(self, 0x105) = invoke<int>(0x4e5370, list, row);
-        if (event != 502) return;
-        [[fallthrough]];
-    }
-    case 0x806:
-        invoke(gameEntry::endDialog, self, at<int>(self, 0x105));
+        if (at<int>(sender, 0x24) == 0x806 || event == 502)
+            invoke(gameEntry::endDialog, self, at<int>(self, 0x105));
         break;
+    }
     case 0x807: {
+        at<int>(self, 0x109) = at<int>(self, 0x105) = -1;
         P history = gameAbi::slot(gameSlot::helpHistory);
         at<int>(history, 0x2f7) = 0;
         at<int>(history, 0x2f3) = -1;

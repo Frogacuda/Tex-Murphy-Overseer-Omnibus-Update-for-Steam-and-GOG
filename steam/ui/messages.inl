@@ -37,8 +37,8 @@ char* RetailSelectionHistory::getLabel() { return label; }
 char* RetailSelectionHistory::getValue() { return recordData; }
 int RetailSelectionHistory::getSelection() { return selection; }
 int RetailSelectionHistory::previous() { return position < 1 ? -1 : history[--position]; }
-int RetailSelectionHistory::next() { return position == count - 1 ? -1 : history[++position]; }
-int RetailSelectionHistory::at(int index) { return index < count ? history[index] : -1; }
+int RetailSelectionHistory::next() { return position < -1 || position >= count-1 ? -1 : history[++position]; }
+int RetailSelectionHistory::at(int index) { return index >= 0 && index < count ? history[index] : -1; }
 
 void WinMan::ClearKeyboardMessages(Window* window) { drainKeyboardMessagesA(window); }
 void WinMan::ClearMouseMessages(Window* window) { drainMouseMessagesA(window); }

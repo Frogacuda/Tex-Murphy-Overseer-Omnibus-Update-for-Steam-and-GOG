@@ -41,11 +41,9 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
 {
     int id = at<int>(button, 0x24);
     auto show = [&](int page, bool remember = true) {
-        if (page < 0)
-            return;
-        if (remember)
-            invoke(0x421764, gameAbi::slot(gameSlot::helpHistory), page);
-        invoke(0x420580, s, page);
+        if (page < 0 || !helpEvents::selectPage(s, page)) return false;
+        if (remember) invoke(0x421764, gameAbi::slot(gameSlot::helpHistory), page);
+        return true;
     };
     switch (id)
     {
@@ -53,18 +51,25 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
         invoke(gameEntry::endDialog, s, 2);
         break;
     case 0x802:
-        if (event == 500)
-            show(invoke<int>(0x44d66d, at<P>(s, 0x105), invoke<int>(0x44d693, at<P>(s, 0x105))));
+        if (event == 500) {
+            P list = at<P>(s, 0x105);
+            int row = invoke<int>(0x44d693, list);
+            if (row >= 0 && row < invoke<int>(0x4e54fe, at<P>(list, 0)))
+                show(invoke<int>(0x44d66d, list, row));
+        }
         break;
     case 0x808:
         show(30);
         break;
     case 0x80b:
-        show(invoke<int>(0x421838, gameAbi::slot(gameSlot::helpHistory)), false);
+    case 0x80c: {
+        P history = gameAbi::slot(gameSlot::helpHistory);
+        int &position = at<int>(history, 0x2f3);
+        int previous = position;
+        int page = invoke<int>(id == 0x80b ? 0x421838 : 0x421884, history);
+        if (!show(page, false)) position = previous;
         break;
-    case 0x80c:
-        show(invoke<int>(0x421884, gameAbi::slot(gameSlot::helpHistory)), false);
-        break;
+    }
     case 0x809:
     case 0x80a:
     case 0x831: {
@@ -80,11 +85,10 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
         {
             at<unsigned char>(s, 0x111) = 0;
             int page = invoke<int>(0x4c23ce, dialog);
-            if (page >= 0)
+            if (show(page, false))
             {
-                show(page, false);
                 P history = gameAbi::slot(gameSlot::helpHistory);
-                if (at<int>(history, 0x2f7) > at<int>(dialog, 0x109))
+                if (unsigned(at<int>(dialog, 0x109)) < at<unsigned>(history, 0x2f7))
                     at<int>(history, 0x2f3) = at<int>(dialog, 0x109);
             }
         }

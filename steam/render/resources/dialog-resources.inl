@@ -188,7 +188,9 @@ extern "C" int __fastcall CreateFormWindow(P self, void *)
     static_assert(sizeof(DLGTEMPLATE) == 18 && sizeof(DLGITEMTEMPLATE) == 18);
     unsigned resource = 0;
     auto form = invoke<DLGTEMPLATE *>(0x4d9a84, at<P>(self, 0x94), at<int>(self, 0x8c), &resource);
-    if (!form) {
+    // This parser consumes standard dialog templates. Extended templates
+    // (including the unused screen saver warning) have different field offsets.
+    if (!form || form->style == 0xffff0001u) {
         at<int>(self, 0x88) = -1;
         if (P message = views::allocate(0x115)) {
             invoke(gameEntry::initGameMessage, message, game<P>(0x55ea6c), game<P>(0x55ea64), 2);

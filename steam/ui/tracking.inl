@@ -137,10 +137,13 @@ void ListBox::ShowForCombo()
 void ListBox::removeRow(int index)
 {
     if (index < 0 || index >= count) return;
+    if (selectedCount > 0 && IsItemSelected(index)) --selectedCount;
     moveItemBytes(offsets + index, offsets + index + 1, (count - index - 1) * sizeof(int));
     if (currentSelection > index) --currentSelection;
     else if (currentSelection == index) currentSelection = -1;
     --count;
+    int lastTop = count > visibleItems ? count - visibleItems : 0;
+    if (topItem > lastTop) topItem = lastTop;
     if (scrollBar) SetScroll();
 }
 

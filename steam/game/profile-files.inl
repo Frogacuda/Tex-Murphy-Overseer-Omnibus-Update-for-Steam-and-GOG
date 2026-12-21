@@ -58,9 +58,19 @@ int RetailSelectionHistory::open()
     auto* file=packReader->open(this+1,0);
     stream=int(file);
     if (!file) return 0;
-    if (gameFile()->read(file,prefix,0x112)==-1) return 0;
-    offsets=static_cast<int*>(allocateGameObject(4*offsetCount));
-    gameFile()->read(file,offsets,4*offsetCount);
+    // Only expose a complete directory. A cancelled or failed open can be retried.
+    if (gameFile()->read(file,prefix,0x112)!=0x112 || !offsetCount || offsetCount>0x1fffffff) {
+        packReader->closeStream(stream);
+        return 0;
+    }
+    const int bytes=int(sizeof(int)*offsetCount);
+    offsets=static_cast<int*>(allocateGameObject(bytes));
+    if (!offsets || gameFile()->read(file,offsets,bytes)!=bytes) {
+        if (offsets) freeGameObject(offsets);
+        offsets=nullptr;
+        packReader->closeStream(stream);
+        return 0;
+    }
     active=1;
     return 1;
 }
@@ -74,14 +84,18 @@ struct ExamTable {
 #pragma pack(pop)
 int ExamTable::load(int index)
 {
+    if (index < 0) return 0;
     auto* f=packReader->open(examArchive,0);
     if (!f) return 0;
-    signed char header[8];
-    gameFile()->read(f,header,8);
-    bool valid=*reinterpret_cast<short*>(header+1)>index;
+    unsigned char header[8]{}, next[sizeof record];
+    auto* reader = gameFile();
+    bool valid = reader->read(f,header,sizeof header) == sizeof header &&
+                 index < (header[1] | header[2] << 8) &&
+                 (header[3] | header[4] << 8) == sizeof record &&
+                 reader->seek(f,index * int(sizeof record),1) != -1 &&
+                 reader->read(f,next,sizeof next) == sizeof next;
     if (valid) {
-        gameFile()->seek(f,index*20,1);
-        gameFile()->read(f,record,20);
+        memcpy(record,next,sizeof next);
         current=index;
     }
     packReader->closeStream(int(f));

@@ -2,7 +2,7 @@
 
 # Tex Murphy: Overseer Omnibus Update and Bugfix
 
-**1.3.2 for Windows**
+**1.3.3 for Windows**
 
 This repo builds a replacement executable for the digital (Steam, GOG) versions of Tex Murphy Overseer in order to address a wide number of compatibility issues and bugs, and to rehabilitate the game's technical foundation so that it can be enjoyed on modern PCs. It was created by first rebuilding the original retail code from the DVD-Rom edition of the game, as well as the Steam distro through byte-matched decompilation. Once verified source code was recovered, select systems like rendering, sound, and video playback were rebuilt from scratch to leverage modern Windows configurations and performance targets. Foundational timing, interaction, animation and gameplay systems were audited and a large number of errors corrected. Safeguards against unthrottled gameplay loops help to reduce the presentation of any yet-unidentified bugs related to the increased performance of modern PCs. Community playtesting has helped to identify a number of additional bugs that have been addressed and ensure compatibility on a variety of configurations. 
 

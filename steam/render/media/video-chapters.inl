@@ -37,8 +37,9 @@ extern "C" void __fastcall ChooseVideoChapter(P self, void *)
 {
     using views::invoke;
     P list = invoke<P>(gameEntry::dialogItem, self, 2501);
+    if (!list) return;
     int row = invoke<int>(gameEntry::currentSelection, list);
-    if (row < 0) return;
+    if (row < 0 || row >= invoke<int>(0x4e54fe, list)) return;
     unsigned index = invoke<unsigned>(0x4e5370, list, row);
     if (index >= 25) return;
     P entry = game<P>(0x53fac0) + index * 2;

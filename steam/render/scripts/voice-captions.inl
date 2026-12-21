@@ -9,15 +9,26 @@ extern "C" int __cdecl ReadMovieText(const char *path, P *out, int *count, unsig
     struct Close { HFILE file; ~Close() { _lclose(file); } } close{file};
     movieArchive::Footer footer{};
     int skipped = 0;
-    if (!LookupMovieFooter(file, 0x726c7454, &footer, &skipped)) return 0;
-    LONG base = _llseek(file, 0, FILE_CURRENT);
+    LONG end = _llseek(file, 0, FILE_END);
+    LONG base;
     DWORD header[8], entry[4];
-    if (base < 0 || _lread(file, header, sizeof(header)) != sizeof(header) ||
-        language >= (footer.span-48)/16 ||
-        _llseek(file, language*16, FILE_CURRENT) < 0 ||
-        _lread(file, entry, sizeof(entry)) != sizeof(entry)) return 0;
+    // A later subtitle revision can omit a track present in the preceding
+    // block. Only an empty entry permits fallback, never a corrupt record.
+    for (;;) {
+        if (!findFooterBefore(file, end, 0x726c7454, &footer, &skipped)) return 0;
+        base = _llseek(file, 0, FILE_CURRENT);
+        if (base < 0 || base >= end || footer.length < 48 ||
+            _lread(file, header, sizeof(header)) != sizeof(header) ||
+            header[0] != 0x74706353 || (header[1] != 10 && header[1] != 11) ||
+            language >= (footer.length-32)/16 ||
+            _llseek(file, language*16, FILE_CURRENT) < 0 ||
+            _lread(file, entry, sizeof(entry)) != sizeof(entry)) return 0;
+        if (entry[1] || entry[2]) break;
+        end = base;
+    }
     DWORD offset = entry[0], bytes = entry[2];
-    if (!bytes || offset > footer.span-16 || bytes > footer.span-16-offset ||
+    if (!entry[1] || offset < 48 + language*16 || offset > footer.length ||
+        bytes > footer.length-offset || entry[1] > bytes/21 ||
         _llseek(file, base + offset, FILE_BEGIN) < 0) return 0;
     P data = views::allocate(bytes);
     if (!data) return 0;
@@ -34,7 +45,7 @@ extern "C" int __cdecl ReadMovieText(const char *path, P *out, int *count, unsig
         }
         pos += span;
     }
-    if (!valid || !entry[1]) {
+    if (!valid) {
         game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(data);
         return 0;
     }

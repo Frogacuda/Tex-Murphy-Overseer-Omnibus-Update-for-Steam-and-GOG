@@ -478,6 +478,131 @@ void profileLists()
     assert(pc==program+264 && *game<Record>(0x5677f7+5)==42);
 }
 
+void captionRevisions()
+{
+    // Two subtitle revisions. The older one exactly fills its sector.
+    DWORD data[256]{};
+    constexpr DWORD text = 0x726c7454, signature = 0x544f4f46;
+    for (int start : {0,128}) {
+        auto block = data + start;
+        block[0] = 0x74706353;
+        block[1] = start ? 11 : 10;
+        block[2] = 21;
+        block[8] = 472;
+        block[118] = 24;
+        block[123] = start ? 'B' : 'A';
+        block[124] = 496;
+        block[125] = 512;
+        block[126] = text;
+        block[127] = signature;
+    }
+    data[9] = 1;
+    data[10] = 24;
+    char path[MAX_PATH]{};
+    assert(GetTempFileNameA(".", "cap", 0, path));
+    auto check = [&](int version, char expected) {
+        FILE *file{};
+        assert(!fopen_s(&file,path,"wb"));
+        assert(fwrite(data,1,sizeof data,file)==sizeof data);
+        assert(!fclose(file));
+        Record records{};
+        int count = 0;
+        auto read = game<int(__cdecl *)(const char*,Record*,int*,unsigned)>(0x4437af);
+        assert(read(path,&records,&count,0)==version);
+        if (version) {
+            assert(count==1 && records && records[20]==expected);
+            game<void(__cdecl *)(Record)>(gameEntry::freeGameObject)(records);
+        } else assert(!count && !records);
+    };
+    check(10,'A');
+    data[128+9] = 1;
+    data[128+10] = 24;
+    check(11,'B');
+    data[128+124] = 495; // Last byte lies in padding, outside the declared data.
+    check(0,0);
+    assert(DeleteFileA(path));
+}
+
+void helpNavigation()
+{
+    unsigned char history[0x2fb]{}, list[0x180]{}, button[0x30]{};
+    auto push = game<Method<void,int>>(0x421764);
+    auto back = game<Method<int>>(0x421838);
+    auto next = game<Method<int>>(0x421884);
+    auto get = game<Method<int,int>>(0x4218d9);
+    auto load = game<Method<Record,int>>(0x421496);
+    auto label = game<Method<int,int,char*>>(0x42162f);
+    int offsets[] = {-1,-1,-1};
+    at<int*>(history,0x116) = offsets;
+    at<int>(history,15) = 3;
+    at<int>(history,0x2f3) = -1;
+    char name[256]{};
+    for (int id : {-1,3,500}) {
+        push(history,id);
+        assert(!label(history,id,name) && !load(history,id));
+    }
+    assert(get(history,-1)==-1 && next(history)==-1 && back(history)==-1);
+    for (int i=0;i<60;++i) push(history,i%3);
+    assert(get(history,0)==1 && get(history,49)==2 && get(history,50)==-1);
+    assert(next(history)==-1 && back(history)==1 && next(history)==2);
+
+    // An empty search or cleared history can still receive OK.
+    memset(board,0,sizeof board);
+    at<int>(button,0x24)=0x806;
+    for (int row : {-1,0,1}) {
+        at<int>(list,0x88)=row;
+        at<Record>(board,0x105)=list;
+        at<int>(board,0x10d)=924;
+        game<Method<void,Record,int>>(0x41fa32)(board,button,100);
+        assert(at<int>(board,0x10d)==-1);
+        at<Record>(board,0x101)=list;
+        at<int>(board,0x105)=-1;
+        game<Method<void,Record,int>>(0x41feb7)(board,button,100);
+    }
+}
+
+void jigsawClues()
+{
+    // A group ID in the open, completion or hint tables must name a
+    // directory entry. A clue ID in that position can overwrite other banks.
+    auto requirements=game<int**>(0x53a178);
+    for (unsigned address : {0x53a360u,0x53a3c8u,0x53a410u}) {
+        auto row=game<short*>(address);
+        while (*row!=-1) {
+            assert(unsigned(*row)<1024);
+            for (++row; *row!=-1; ++row)
+                assert(unsigned(*row)<81 && requirements[*row]);
+            ++row;
+        }
+    }
+
+    unsigned char saved[0x1ba6];
+    auto profile=game<Record>(gameSlot::profile);
+    memcpy(saved,profile,sizeof saved);
+    memset(profile,0,sizeof saved);
+    auto& changed=*game<Record>(0x569631);
+    auto before=changed;
+    auto discover=game<void(__cdecl *)(int)>(0x40e71f);
+    auto groups=game<Record>(0x56862b);
+    auto& score=*game<unsigned short*>(0x56773d);
+    auto travel=game<Record>(0x5686ab);
+    constexpr unsigned travelSize=394;
+    game<Method<void>>(0x446b6a)(profile);
+    discover(554); // Examine Gideon's jigsaw pieces.
+    assert(groups[65]==1 && score==1);
+    assert(!memcmp(travel,travel+travelSize,travelSize));
+    game<Method<void>>(0x446a95)(profile);
+    assert(!travel[43]);
+    discover(554);
+    assert(groups[65]==1 && score==1);
+    discover(555);
+    assert(groups[65]==2 && score==2);
+    game<void(__cdecl *)(int)>(0x40e80d)(554);
+    assert(groups[65]==2 && score==2);
+    memcpy(profile,saved,sizeof saved);
+    changed=before;
+}
+
 void hintBook()
 {
     memset(board,0,sizeof board);
@@ -699,9 +824,15 @@ void listRows()
     remove(board,-1);
     remove(board,3);
     assert(at<int>(board,0x84)==3);
+    at<int>(board,0x8c) = 1;
+    at<int>(board,0x90) = 2;
     remove(board,0);
+    assert(at<int>(board,0x8c)==0);
     assert(at<int>(board,0x88)==0 && copy(board,0,label,80)==8 && !strcmp(label,"Selected"));
+    data[124] = 1;
+    at<int>(board,0xac) = 1;
     remove(board,0);
+    assert(!at<int>(board,0xac));
     assert(at<int>(board,0x88)==-1 && at<int>(board,0x84)==1);
 }
 
@@ -756,6 +887,9 @@ int main()
     tiles();
     puzzleDispatch();
     profileLists();
+    captionRevisions();
+    helpNavigation();
+    jigsawClues();
     hintBook();
     gridMovement();
     puzzleRecords();

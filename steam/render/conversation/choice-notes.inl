@@ -44,7 +44,7 @@ extern "C" void __fastcall LoadChoiceNotes(P self, void *)
     clear(self);
     int &used = at<int>(self, 0x134);
     used = 0;
-    for (int i = 0; i < *game<short *>(0x568121) && used < capacity; ++i) {
+    for (int i = 0; i < capacity && i < *game<short *>(0x568121) && used < capacity; ++i) {
         int id = game<short *>(0x56812b)[i];
         char text[257]{};
         views::invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id + 10000, text, 256);
@@ -76,6 +76,9 @@ extern "C" void __fastcall LoadChoiceNotes(P self, void *)
         }
     }
     at<int>(self, 0x138) = (used + rows - 1) / rows;
+    // Reloading an earlier save can shorten the notebook while the panel survives.
+    int &page = at<int>(self, 0x13c);
+    if (page < 0 || page >= at<int>(self, 0x138)) page = 0;
 }
 
 namespace views

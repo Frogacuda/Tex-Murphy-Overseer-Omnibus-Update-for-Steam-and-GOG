@@ -269,12 +269,14 @@ and display on copies of old profiles before changing the on-disk format.
 
 ### Clue dependencies
 
-The shipped open-group list contains the pair 554 and 565. Group 565
-writes at 0x568860, well beyond the 81 groups evaluated for completion.
-Check whether the original table omitted a separator or intended another
-ID. The completion list also passes its table position to the award lookup
+Examining item 191 awards clue 554. The opening table now targets group
+65, whose two steps are 554 and 555. The original value 565 wrote to
+travel backup flag 43 and left the jigsaw group closed. The linked test
+checks all three clue-to-group tables and a travel save/restore cycle.
+
+The completion list passes its table position to the award lookup
 instead of the completed group number. Its last position is below 71,
-the only group with a listed award. Preserve both behaviors pending review.
+the only group with a listed award. Preserve this behavior pending review.
 
 ### Player files and examination records
 

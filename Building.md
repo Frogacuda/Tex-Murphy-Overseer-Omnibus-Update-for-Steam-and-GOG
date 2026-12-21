@@ -50,12 +50,12 @@ Run `build\Release\OmniBuild.exe audit build\Release\Overseer-Omnibus-Fix.exe` f
 
 GitHub Actions runs the Release build and its tests on pushes and pull requests to main, on version tags and on manual runs. Download the Overseer-Win32 artifact for the player ZIP and SHA-256 file. A pushed version tag also creates a draft GitHub release. The release job alone can write to the repository.
 
-For each release, update the version in the player guide, decoder notices, manifest, startup log and README. Add matching release notes under distribution using the tag as the filename, such as v1.3.2.md. Tag the tested commit with the same version prefixed by v. A mismatch with the player guide fails packaging.
+For each release, update the version in the player guide, decoder notices, manifest, startup log and README. Add matching release notes under distribution using the tag as the filename, such as v1.3.3.md. Tag the tested commit with the same version prefixed by v. A mismatch with the player guide fails packaging.
 
 To reproduce the unsigned package locally after a Release build, run the following in PowerShell from the repository root.
 
 ```powershell
-.\tools\Package.ps1 -Tag v1.3.2
+.\tools\Package.ps1 -Tag v1.3.3
 ```
 
 The packager requires a new output directory under build/release-assets for each version. It checks the candidate against the tested hashes, audits the executable and verifies all six files after extracting the ZIP.
