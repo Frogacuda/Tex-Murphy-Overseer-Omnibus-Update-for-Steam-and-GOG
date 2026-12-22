@@ -42,7 +42,7 @@ Extract the player ZIP beside the original executable. Launch **Overseer-Omnibus
 
 ## Optional HQ music
 
-Extract the assembled [music ZIP](https://github.com/Frogacuda/Tex-Murphy-Overseer-Omnibus-Update-for-Steam-and-GOG/releases/download/v1.3.3/HQMUSIC.zip) beside the executable. The recordings go in `DATA\HQMUSIC` under that directory. Choose **HQ Remastered** under Config > Audio. Without the pack the game lists available MIDI devices.
+Extract the assembled [music ZIP](https://github.com/Frogacuda/Tex-Murphy-Overseer-Omnibus-Update-for-Steam-and-GOG/releases/download/v1.3.3/HQMUSIC.zip) beside the executable. The recordings go in `DATA\HQMUSIC` under that directory. Choose **HQ Remastered** under Config > Audio. Without the pack the game lists available MIDI devices. User-created music files are supported, but must align with the timing of the originals in order for dynamic transitions to work correctly. 
 
 ## Controls
 
