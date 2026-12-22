@@ -14,7 +14,7 @@ These replacement systems also offer some meaningful quality and feature upgrade
 
 Care has been taken not to reverse engineer third-party dependencies; the new audio system is a clean room replacement based on the game's source and public documentation. It is not an exact replica of RSX, but it offers the same core feature set with some modest improvements.
 
-This repo contains no AI-generated assets, using only the pre-existing game assets from the original title and manually written text strings as needed, and should not require any disclosure per Steam's policy. AI-assistance was used for coding-related tasks only, including a full decompilation of the original binary. 
+This repo contains no AI-generated assets, using only the pre-existing game assets from the original title and manually written text strings as needed, and should not require any disclosure per Steam's policy. AI-assistance was used for coding-related tasks only, including a full decompilation of the original binary. Third party dependencies like RSX were not decompiled or reverse engineered, in favor of clean room replacements. 
 
 This source tree builds a side-by-side update executable for the Windows Steam edition of Overseer (app 302370, build 478885). The original installation supplies the game data, artwork, fonts, movies and music. The update replaces obsolete PC services while retaining the original scripts, puzzles, dialogue and save format.
 
