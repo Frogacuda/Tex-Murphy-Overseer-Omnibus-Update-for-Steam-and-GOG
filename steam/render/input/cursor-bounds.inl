@@ -51,19 +51,13 @@ try
 OV_FAILURE(0)
 RECT Display::clientLimits(RECT rect) const
 {
-    if (cursorClip.right)
-    {
-        auto c = cursorClip;
-        auto a = physical({c.left, c.top}), b = physical({c.right, c.bottom});
-        auto lastPixel = physical({c.right - 1, c.bottom - 1});
-        b.x = std::max(b.x, lastPixel.x + 1);
-        b.y = std::max(b.y, lastPixel.y + 1);
-        // A downscaled window can collapse a one-cell lock to zero pixels.
-        rect.left = std::clamp(a.x, 0L, rect.right - 1);
-        rect.top = std::clamp(a.y, 0L, rect.bottom - 1);
-        rect.right = std::clamp(b.x, rect.left + 1, rect.right);
-        rect.bottom = std::clamp(b.y, rect.top + 1, rect.bottom);
-    }
+    const auto layout = input();
+    const auto &v = layout.view;
+    RECT c = cursorClip.right ? cursorClip :
+        RECT{v.x,v.y,LONG(v.x+v.w),LONG(v.y+v.h)};
+    auto x=layout.horizontal().capture(c.left,c.right,rect.right);
+    auto y=layout.vertical().capture(c.top,c.bottom,rect.bottom);
+    rect={x.first,y.first,x.end,y.end};
     return rect;
 }
 BOOL Display::applyClip() const

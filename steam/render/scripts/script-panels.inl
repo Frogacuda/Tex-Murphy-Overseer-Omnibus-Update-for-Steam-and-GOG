@@ -129,7 +129,11 @@ extern "C" void __fastcall PresentScriptChoices(P self, void *, int count)
     self[0x22] = 0;
     scriptChoice::readRows(count,
         [&] { return invoke<P>(0x4143ef, self); },
-        [&](P text, int action) { invoke(0x42c656, panel(0xb0), text, action); });
+        [&](P text, int action) {
+            // Decode action markers on the original stream before translating.
+            auto label = translation::line(at<P>(self,0x10),reinterpret_cast<const char *>(text),80);
+            invoke(0x42c656, panel(0xb0), label, action);
+        });
     at<P>(self, 0x1c) = at<P>(self, 0x14);
     if (self[0x21]) {
         invoke(0x4772c6, panel(0xac), 1);

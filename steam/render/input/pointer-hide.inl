@@ -31,6 +31,12 @@ static void paintPointer(P self, bool restore, bool draw, int x=0, int y=0) {
         if (drawable) {
             CopyCanvasRegion(patch,nullptr,0,0,canvas,{x-dx,y-dy,x-dx+w-1,y-dy+h-1});
             saved=1;
+            // Save and restore the entire patch across page changes, but
+            // never draw past the active page on the cursor's own clone.
+            if (P screen=at<P>(manager,0x1c)) {
+                Region page{0,0,at<int>(screen,8)-1,at<int>(screen,12)-1};
+                at<Region>(canvas,0x20)=at<Region>(canvas,0x30)=intersectInclusive(full,page);
+            }
             DrawPointerFrame(self+0x38,nullptr,canvas,x,y);
         }
     }

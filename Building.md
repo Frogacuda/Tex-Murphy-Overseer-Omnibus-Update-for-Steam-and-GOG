@@ -13,6 +13,8 @@ msbuild Overseer.sln /p:Configuration=Debug /p:Platform=Win32
 
 The solution builds a native C++ application. `tools\Build.cmd` invokes the same project for continuous integration. `tools\Prepare.cmd` runs the regression checks and prepares the data, decoder and shader inputs. MSVC compiles the player and LINK produces `Overseer-Omnibus-Fix.exe` with the application manifest embedded. `tools\Stage.cmd` checks the executable and copies it unchanged into `build\Release\candidate` or `build\Debug\candidate` with the notices and guide. Keep tested releases outside the build tree.
 
+After a Release build, run `tools\Check-Presentation.cmd` from an x86 developer prompt to test the compositor offscreen with WARP. Add `hardware` to repeat the checks on the default adapter. Check the reported renderer because unavailable hardware falls back to WARP. The test uses synthetic data and needs no installed game. It checks the six lab tile rectangles, inspections, responsive controls, held puzzle narration, menus and film overlays.
+
 For F5, copy your own installed game files into an ignored `play` directory beside the solution, with `play\DATA` and the other installed files at their usual relative paths. Rebuild after creating it. The build copies only `Omnibus-Debug.exe` or `Omnibus-Release.exe` there. The debugger uses that folder as the working directory. The game still uses the current Windows user's settings.
 
 Debug disables optimization and emits a full PDB for the modern C++ services. Keep `build\Debug\Overseer-Omnibus-Fix.pdb` in place while debugging. The game methods and codecs retain their normal optimization settings.
@@ -50,12 +52,12 @@ Run `build\Release\OmniBuild.exe audit build\Release\Overseer-Omnibus-Fix.exe` f
 
 GitHub Actions runs the Release build and its tests on pushes and pull requests to main, on version tags and on manual runs. Download the Overseer-Win32 artifact for the player ZIP and SHA-256 file. A pushed version tag also creates a draft GitHub release. The release job alone can write to the repository.
 
-For each release, update the version in the player guide, decoder notices, manifest, startup log and README. Add matching release notes under distribution using the tag as the filename, such as v1.3.3.md. Tag the tested commit with the same version prefixed by v. A mismatch with the player guide fails packaging.
+For each release, update the version in the player guide, decoder notices, manifest, startup log and README. Add matching release notes under distribution using the tag as the filename, such as v1.3.4.md. Tag the tested commit with the same version prefixed by v. A mismatch with the player guide fails packaging.
 
 To reproduce the unsigned package locally after a Release build, run the following in PowerShell from the repository root.
 
 ```powershell
-.\tools\Package.ps1 -Tag v1.3.3
+.\tools\Package.ps1 -Tag v1.3.4
 ```
 
 The packager requires a new output directory under build/release-assets for each version. It checks the candidate against the tested hashes, audits the executable and verifies all six files after extracting the ZIP.

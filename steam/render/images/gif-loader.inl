@@ -1,6 +1,6 @@
 // GIF and JPEG callers use opposite argument orders for archive members.
 // Both also support loose files and the currently selected room archive.
-static int readPicture(char *path, char *member, bool gifFile, P &data)
+static int readPicture(char *path, char *member, bool gifFile, P &data, const char **library = nullptr)
 {
     using Open = gameAbi::Method<P, char *, int>;
     using Close = gameAbi::Method<void, P>;
@@ -26,7 +26,12 @@ static int readPicture(char *path, char *member, bool gifFile, P &data)
     else if (!member)
     {
         if (auto archive = *game<P *>(0x564f18))
+        {
             length = game<Extract>(gameEntry::readArchiveMember)(manager, archive, path, &data);
+            // A bare member inherits the active archive only on this path.
+            auto &name = reinterpret_cast<ArchiveRecord *>(archive)->name;
+            if (library && length > 0 && std::memchr(name, 0, sizeof name)) *library = name;
+        }
     }
     return length;
 }
@@ -38,7 +43,8 @@ try
     auto allocate = game<P(__cdecl *)(unsigned)>(0x424b65);
     auto release = game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
     P data;
-    int length = readPicture(path, member, true, data);
+    const char *library = nullptr;
+    int length = readPicture(path, member, true, data, &library);
     if (!data) return;
     std::unique_ptr<unsigned char, decltype(release)> source(data, release);
     auto &state = *game<GifDecoder *>(0x595170);
@@ -56,6 +62,8 @@ try
     if (pixels && state.prefix && state.suffix && state.base)
     {
         gif_image::rows(state, pixels, fn);
+        translation::picture(library ? library : path, library ? path : member,
+                             image.width, image.height, pixels, image.palette, state, fn);
         *game<gif_image::Image **>(0x594068) = &image;
         at<int>(target, 0) = image.width;
         at<int>(target, 4) = image.height;

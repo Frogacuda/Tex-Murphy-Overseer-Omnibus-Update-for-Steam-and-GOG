@@ -20,7 +20,7 @@ void videoValues(P dialog)
     auto &p = menu.draft;
     std::vector<std::string> names;
     for (auto &m : monitors)
-        names.push_back(std::to_string(names.size() + 1) + "  " + (m.name.empty() ? "Monitor" : m.name));
+        names.push_back(std::to_string(names.size() + 1) + "  " + (m.name.empty() ? translation::ui("OV-1026-9", "Monitor", 32) : m.name));
     fillCombo(item(dialog, 2115), names, p.screen());
     if (auto slider = item(dialog, 2600))
         game<gameAbi::Method<void, int>>(0x4dc6e8)(slider, 100 - p.gamma);
@@ -33,12 +33,15 @@ void audioValues(P dialog)
     if (!list)
         return;
     auto devices = outputs::enumerate();
+    // Keep stable device identities separate from localized list labels.
+    menu.deviceNames.clear();
+    for (const auto &device : devices) menu.deviceNames.push_back(device.name);
     int choice = outputs::choose(devices, menu.midi.c_str());
     game<gameAbi::Method<int, int>>(0x4e551d)(list, 1);
     auto add = game<int(__thiscall *)(P, const char *, int)>(gameEntry::addListRow);
     if (choice < 0)
     {
-        add(list, "No MIDI device available", 0);
+        add(list, translation::ui("UI-NoMidi", "No MIDI device available", 72), 0);
         disable(list);
         disable(at<P>(dialog, 0x155));
         disable(item(dialog, 2304));
@@ -46,7 +49,8 @@ void audioValues(P dialog)
     else
     {
         for (auto &device : devices)
-            add(list, device.name.c_str(), 0);
+            add(list, device.port==outputs::recordedPort ?
+                translation::ui("UI-Recorded", "HQ Remastered", 64) : device.name.c_str(), 0);
         game<gameAbi::Method<int, int>>(gameEntry::chooseRow)(list, choice);
     }
 }

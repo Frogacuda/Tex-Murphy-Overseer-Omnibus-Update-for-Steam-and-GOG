@@ -69,7 +69,10 @@ float4 expandLevels(float4 c)
 float4 filmRange(Out input):SV_TARGET {return expandLevels(cubicSample(input));}
 float4 linearRange(Out input):SV_TARGET {return expandLevels(linearSample(input));}
 float4 film(Out input):SV_TARGET {return cubicSample(input);}
-float4 layer(Out input):SV_TARGET {return linearSample(input);}
+float4 layer(Out input):SV_TARGET {
+    input.uv=(input.p.xy-parameters.xy)*parameters.zw;
+    return linearSample(input);
+}
 // One dash per logical two-pixel period.
 float4 dots(Out input):SV_TARGET {
     float2 p = floor(input.uv * extent);

@@ -42,40 +42,13 @@ try
     auto d = display.get();
     P manager = gameAbi::slot(gameSlot::windows);
     P canvas = manager ? at<P>(manager, 0x1c) : nullptr;
-    if (!d || !canvas || d->puzzle || d->w < 640 || d->h < 480)
+    const auto board=ViewSpace::original();
+    if (!d || !canvas || d->page == Page::Board || d->w < board.w || d->h < board.h)
         return run(first, second);
-    const auto previousClip = d->cursorClip;
-    const bool previousClient = d->clipClient;
-    const int width = at<int>(canvas, 8), height = at<int>(canvas, 12);
-    auto validCanvas = [&] {
-        return gameAbi::slot(gameSlot::windows) == manager && at<P>(manager,0x1c) == canvas;
-    };
-    auto restore = [&] {
-        if (validCanvas())
-        {
-            at<int>(canvas,8) = width;
-            at<int>(canvas,12) = height;
-        }
-        if (display.get() != d) return;
-        d->puzzle = false;
-        d->cursorClip = previousClip;
-        d->clipClient = previousClient;
-        if (d->wantsClip()) d->applyClip();
-        else Confine(nullptr);
-    };
-    struct CanvasScope
-    {
-        decltype(restore) &reset;
-        bool pending = true;
-        ~CanvasScope() { if (pending) reset(); }
-    } scope{restore};
     if (d->heldPuzzle) d->resetBackdrop();
-    d->puzzle = true;
-    d->cursorClip = {};
-    at<int>(canvas, 8) = 640;
-    at<int>(canvas, 12) = 480;
+    PageScope scope(*d,Page::Board);
     run(first, second);
-    if (display.get() == d && validCanvas())
+    if (scope.valid())
     {
         // Remove the software cursor before taking the still. Redraw it
         // on the restored canvas so its save-under follows the new layout.
@@ -83,8 +56,7 @@ try
         bool visible = cursor && at<int>(cursor, 0x38) == 0x82 && at<int>(cursor, 0x34) == 1;
         if (visible) game<gameAbi::Method<void, int>>(gameEntry::hidePointerView)(cursor, 1);
         d->retainArtwork([&](unsigned line) { return d->primary.data() + line * d->w; }, 0, 0, true);
-        restore();
-        scope.pending = false;
+        scope.restore();
         if (visible) game<void(__fastcall *)(P)>(gameEntry::showGamePointer)(cursor);
     }
 }

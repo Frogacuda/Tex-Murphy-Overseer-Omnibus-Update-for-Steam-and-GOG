@@ -44,7 +44,7 @@ struct VoiceLayer : SubtitleLayer
     P owner = nullptr;
     int x = 0, y = 0, width = 0, height = 0;
     VoicePlane layout{};
-    bool begin(P window, int w, int h, bool puzzle, bool examine)
+    bool begin(P window, int w, int h, native::ViewSpace space)
     {
         clear();
         int l=at<int>(window,0x14), t=at<int>(window,0x18);
@@ -60,15 +60,7 @@ struct VoiceLayer : SubtitleLayer
         owner=window;
         x=l; y=t; width=cols; height=rows;
         bool docked=b>=h-1 && width<=600 && h>=570 && w>=690;
-        layout={nullptr,x,y,docked?640:width,docked?80:height,unsigned(w),unsigned(h),docked};
-        if (!docked && (puzzle || examine) && w>=640 && h>=480) {
-            layout.sourceW=640;
-            layout.sourceH=480;
-            if (!puzzle) {
-                layout.x-=(w-640)/2;
-                layout.y-=(h-480)/2;
-            }
-        }
+        layout={nullptr,x,y,docked?640:width,docked?80:height,space,docked};
         return true;
     }
     bool remove(P window)

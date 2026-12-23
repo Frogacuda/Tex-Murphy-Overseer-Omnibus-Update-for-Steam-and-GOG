@@ -56,7 +56,24 @@ static bool check(int height, bool interlaced)
         }
         if (out[y+1]!=pixel(i)) return false;
     }
-    return true;
+    // Reuse the same stream with a full global table and no local table.
+    data[8]=Byte(height); data[9]=Byte(height>>8);
+    data[10]=255;
+    data.insert(data.begin()+19,762,0);
+    auto desc=data.begin()+781+5;
+    desc[9]&=64;
+    data.erase(desc+10,desc+16);
+    data.push_back(0x3b);
+    std::vector<Byte> copy(height,255);
+    Byte palette[768]{};
+    if (!overlay(gif,fn,data,1,height,copy.data(),palette) ||
+        std::memcmp(copy.data(),out.data()+1,height) || palette[5]!=6) return false;
+    copy[0]=99;
+    if (overlay(gif,fn,data,2,height,copy.data(),palette)) return false;
+    data[798]=0xff; // impossible first code
+    if (overlay(gif,fn,data,1,height,copy.data(),palette)) return false;
+    data.pop_back();
+    return !overlay(gif,fn,data,1,height,copy.data(),palette) && copy[0]==99;
 }
 int main()
 {

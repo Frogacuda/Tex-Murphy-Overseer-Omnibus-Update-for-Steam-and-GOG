@@ -1,14 +1,14 @@
 TEX MURPHY - OVERSEER
-Omnibus Fix 1.3.3 for Windows
+Omnibus Fix 1.3.4 for Windows
 
-This update uses your installed game data. The program is based on the
+This update uses installed data or the original US retail DVD. The program is based on the
 Steam edition. It includes the video decoder and requires no codec pack,
 Intel RSX, Glide wrapper or separate MIDI driver.
 
 REQUIREMENTS
 
 Windows 7 SP1 or newer with Direct3D 11, an SSE2-capable processor and
-the installed game data. Windows 10 or 11 is recommended. See the testing
+the installed game data or US DVD. Windows 10 or 11 is recommended. See the testing
 notes below.
 
 INSTALL
@@ -22,11 +22,20 @@ INSTALL
 Keep the new filename to avoid Windows 95 compatibility settings tied to
 the original program path. The game needs write access to its save folder.
 
+US DVD
+
+Extract the patch to a writable folder. Insert the original US DVD or
+mount its image. Run Overseer-Omnibus-Fix.exe to copy missing support
+files. Keep the disc mounted during play. To play without it, copy the
+entire DATA folder from the DVD to the same folder after first launch.
+Preserve any existing optional content in DATA. Use -dvd to
+request disc playback even when local data is available.
+
 UPGRADING FROM EARLIER VERSIONS
 
 Replace the previous Omnibus files with the files in this ZIP. Existing
 saves and settings use the same format. If conversation choices were
-missing, load your save in 1.3.3 and speak to the character again.
+missing, load your save in 1.3.4 and speak to the character again.
 
 To rotate the grille from Slade's briefcase, hold the left mouse button
 on the grille and press the left or right arrow key. Release to place it.

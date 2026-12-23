@@ -118,7 +118,7 @@ extern "C" void __fastcall PaintDocumentPreview(P self, void *) try
         std::vector<char> line(std::strlen(cursor) + 2);
         while (*cursor) {
             int pixels = 0;
-            char *next = wrap(cursor, 280, 1, line.data(), &pixels, body, 1);
+            char *next = wrap(cursor, 280, 0, line.data(), &pixels, body, 1);
             if (!skipBlank || line[0]) {
                 text.draw(x + 25, y, line.data());
                 y += text.height();
@@ -140,19 +140,17 @@ extern "C" void __fastcall PaintDocumentPreview(P self, void *) try
     y += 20;
     text.font = body;
 
-    // Only the label before the tilde and the Info section are printed.
-    char *label = std::strchr(source, ':');
-    if (!label) return;
-    while (label > source && label[-1] != ' ') --label;
-    char *end = std::strchr(label, '~');
-    if (!end) return;
-    std::string title(label, end);
+    const auto fields = fax::split(source);
+    if (fields.subject.empty() || fields.body.empty()) return;
+    std::string title(fields.subject);
     text.draw(x, y, title.data());
     y += 2 * text.height();
-    char *info = std::strstr(end, game<char *>(0x53d4e4));
-    if (!info || std::strlen(info) < 7) return;
-    text.draw(x, y, game<char *>(0x53d4ec));
-    y += 2 * text.height();
-    paragraph(info + 7, false);
+    if (!fields.heading.empty()) {
+        std::string heading(fields.heading);
+        text.draw(x, y, heading.data());
+        y += 2 * text.height();
+    }
+    std::string contents(fields.body);
+    paragraph(contents.data(), false);
 }
 OV_FAILURE_VOID

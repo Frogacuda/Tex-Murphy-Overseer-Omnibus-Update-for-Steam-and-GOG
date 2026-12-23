@@ -101,8 +101,8 @@ void labels(P dialog)
         if (P c = item(dialog,id))
             at<void(__thiscall *)(P,const char *,int)>(at<P>(c,0),0xc8)(c,text,0);
     };
-    label(2901, editor.draft.modern ? "Modern" : "Classic");
-    label(2902, editor.draft.modern ? "Crouch" : "Down");
+    label(2901, editor.draft.modern ? translation::ui("UI-Modern", "Modern", 24) : translation::ui("OV-1024-40", "Classic", 24));
+    label(2902, editor.draft.modern ? translation::ui("UI-Crouch", "Crouch", 32) : translation::ui("OV-1024-12", "Down", 32));
 }
 }
 METHOD KeysInit(P dialog)
@@ -144,8 +144,8 @@ OV_FAILURE(0)
 METHOD KeysHelp(P dialog)
 try
 {
-    return menuHelp(dialog,"Click Classic or Modern to switch layouts. Click a binding and press a key. "
+    return menuHelp(dialog,translation::ui("UI-HelpControls", "Click Classic or Modern to switch layouts. Click a binding and press a key. "
         "Defaults resets this layout. In Modern, right-click or Movement Toggle switches mouse look. "
-        "Arrow keys also move unless reassigned. Crouch toggles standing height.");
+        "Arrow keys also move unless reassigned. Crouch toggles standing height.", 480));
 }
 OV_FAILURE(0)

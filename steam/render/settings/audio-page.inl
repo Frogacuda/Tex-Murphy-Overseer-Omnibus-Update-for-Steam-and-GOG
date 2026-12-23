@@ -26,7 +26,14 @@ try
     auto id = at<int>(sender, 0x24);
     game<gameAbi::Method<void, P, int>>(0x499d51)(dialog, sender, event);
     if (id == 2502 && event == 500)
-        menu.midi = reinterpret_cast<char *>(config() + 0x89);
+    {
+        int row = game<gameAbi::Method<int>>(gameEntry::currentSelection)(sender);
+        if (row >= 0 && size_t(row) < menu.deviceNames.size())
+        {
+            menu.midi = menu.deviceNames[row];
+            strcpy_s(reinterpret_cast<char *>(config() + 0x89), 80, menu.midi.c_str());
+        }
+    }
     if (id == 2048)
     {
         menu.midi.clear();

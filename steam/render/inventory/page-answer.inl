@@ -31,6 +31,11 @@ struct Field {
         at<P>(canvas,0x64)=font;
         actionIcons::rgb(canvas,208,208,208);
     }
+    bool matches() const {
+        unsigned mode=at<int>(self,0xc83);
+        int id=mode<7 ? game<int *>(0x53d8a8)[mode*2] : -1;
+        return translation::answer(id,answer,text);
+    }
     void type(int key) {
         {
             controlPaint::Paint paint(nullptr);
@@ -43,7 +48,7 @@ struct Field {
             invoke(gameEntry::copyBitmapText,canvas,start+width-measure(text+index),top+at<int>(self,0xca4),text+index);
         }
         if (index<18) ++index;
-        if (!_stricmp(text,answer)) dispatch(self,0x28,VK_RETURN);
+        if (matches()) dispatch(self,0x28,VK_RETURN);
     }
     void backspace() {
         if (!index) return;
@@ -76,7 +81,7 @@ struct Field {
         invoke(0x456a90,self);
     }
     void submit() {
-        if (_stricmp(text,answer)) return reject();
+        if (!matches()) return reject();
         *game<P>(0x5677f7)=1;
         self[0xc9f]=0;
         invoke(gameEntry::setFocusCapture,puzzle::manager(),P{},0);

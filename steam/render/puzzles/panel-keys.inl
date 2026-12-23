@@ -49,7 +49,7 @@ extern "C" void __fastcall PasswordPanelMessage(P s, void *, P button, int event
     if (id == 2227)
     {
         count = 0;
-        bool correct = !_stricmp(reinterpret_cast<char *>(s + 0x111), input);
+        bool correct = translation::answer(540, reinterpret_cast<char *>(s + 0x111), input);
         int response = correct ? at<int>(s, 0x514) : at<int>(s, 0x518);
         if (response >= 0)
         {

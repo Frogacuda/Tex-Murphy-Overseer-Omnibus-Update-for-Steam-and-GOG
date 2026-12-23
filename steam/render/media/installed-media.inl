@@ -1,9 +1,9 @@
-// Scripts and travel icons use the five original volume bits. The installed
-// edition serves every one from the same working directory.
+// Scripts and travel icons use the five original volume bits. One selected
+// media root supplies all five for the duration of the session.
 namespace installedMedia
 {
 constexpr unsigned char mask = 0x1f;
-constexpr char data[] = ".\\DATA\\";
+using retailDVD::data;
 }
 
 extern "C" void __cdecl LocalVolumes() noexcept
@@ -14,7 +14,7 @@ extern "C" void __cdecl LocalVolumes() noexcept
 extern "C" int __fastcall LocalDataPath(char *path, void *, int) noexcept
 {
     if (!path) return 0;
-    memcpy(path, installedMedia::data, sizeof installedMedia::data);
+    memcpy(path, installedMedia::data, strlen(installedMedia::data) + 1);
     return 1;
 }
 

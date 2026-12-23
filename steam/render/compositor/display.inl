@@ -50,24 +50,14 @@ struct Display
     WNDPROC original = nullptr;
     std::vector<Pixel> backdrop;
     bool heldPuzzle = false;
-    bool examine = false, puzzle = false;
-    unsigned inputWidth() const { return puzzle ? 640 : w; }
-    unsigned inputHeight() const { return puzzle ? 480 : h; }
-    Rect bounds() const
-    {
-        auto width = gpu.clientW ? gpu.clientW : gpu.width;
-        auto height = gpu.clientH ? gpu.clientH : gpu.height;
-        if (!examine || puzzle)
-            return fit(width, height, inputWidth(), inputHeight());
-        auto r = fit(width, height, 640, 480);
-        float scale = r.h / 480;
-        return {r.x - ((w - 640) / 2) * scale, r.y - ((h - 480) / 2) * scale, w * scale, h * scale};
-    }
+    Page page = Page::Interface;
+    ViewSpace view() const { return content(page,w,h); }
+    Projection input() const { return gpu.presentation().client(view()); }
     bool roomUI = false, immediate = false;
     float wheelDegrees = 0;
     bool roomInput() const
     {
-        return hasScene && roomUI && !inactive && !changingFocus && !menu && !examine && !puzzle &&
+        return hasScene && roomUI && !inactive && !changingFocus && !menu && page == Page::Interface &&
                backdrop.empty() && !movie.active && held.empty();
     }
     bool wheel(WPARAM wp)
@@ -113,7 +103,7 @@ struct Display
     // in place and leave the decoder and its last picture untouched.
     bool enterFilmMenu(std::vector<Pixel> &saved)
     {
-        if (menu || puzzle || examine || !backdrop.empty() || primary.empty() ||
+        if (menu || page != Page::Interface || !backdrop.empty() || primary.empty() ||
             (!movie.active && held.empty()))
             return false;
         saved = primary;
@@ -129,50 +119,39 @@ struct Display
         std::copy(saved.begin(), saved.end(), primary.begin());
         menu = false;
     }
-    // Snap to a physical pixel inside the requested logical cell. Rounding
-    // the cell edge down made a collision warp feed back as another move.
-    static LONG cellEdge(LONG cell, float origin, float span, unsigned count)
-    {
-        return LONG(std::ceil(double(origin) + double(cell) * span / count));
-    }
     void setCursorClip(RECT r)
     {
         clipClient = true;
+        const auto space = view();
         // WinMan restores a cached screen rectangle on activation, even
         // when a puzzle had called ClipTo directly. Keep the live capture.
-        if (r.left <= 0 && r.top <= 0 && r.right >= LONG(inputWidth()) - 1 && r.bottom >= LONG(inputHeight()) - 1)
+        if (r.left <= space.x && r.top <= space.y && r.right >= LONG(space.x+space.w) - 1 && r.bottom >= LONG(space.y+space.h) - 1)
         {
             if (!changingFocus)
                 cursorClip = {};
             return;
         }
         // FlashBoard uses equal endpoints to hold the pointer still.
-        r.left = std::clamp(r.left, 0L, LONG(inputWidth()) - 1);
-        r.top = std::clamp(r.top, 0L, LONG(inputHeight()) - 1);
-        r.right = std::clamp(r.right, r.left + 1, LONG(inputWidth()));
-        r.bottom = std::clamp(r.bottom, r.top + 1, LONG(inputHeight()));
-        cursorClip = r;
+        auto layout=input();
+        auto x=layout.horizontal().constrain(r.left,r.right);
+        auto y=layout.vertical().constrain(r.top,r.bottom);
+        cursorClip={x.first,y.first,x.end,y.end};
     }
     POINT logical(POINT p) const
     {
-        auto r = bounds();
-        RECT clip = cursorClip.right ? cursorClip : RECT{0, 0, LONG(inputWidth()), LONG(inputHeight())};
-        // Apply the same limits to queued events and polling.
-        return {std::clamp(LONG((double(p.x) - r.x) * inputWidth() / r.w), clip.left, clip.right - 1),
-                std::clamp(LONG((double(p.y) - r.y) * inputHeight() / r.h), clip.top, clip.bottom - 1)};
+        const auto layout = input();
+        POINT result{layout.horizontal().logical(p.x), layout.vertical().logical(p.y)};
+        if (cursorClip.right) {
+            result.x = std::clamp(result.x,cursorClip.left,cursorClip.right-1);
+            result.y = std::clamp(result.y,cursorClip.top,cursorClip.bottom-1);
+        }
+        return result;
     }
     POINT physical(POINT p) const
     {
-        auto r = bounds();
-        // If a downscaled first cell contains no pixel, use its outer
-        // neighbour. The logical clamp maps that pixel back to the edge.
-        auto axis = [](LONG value, LONG lower, float origin, float span, unsigned count) {
-            LONG first = cellEdge(value, origin, span, count);
-            if (value == lower && first == cellEdge(value + 1, origin, span, count))
-                --first;
-            return first;
-        };
-        return {axis(p.x, cursorClip.left, r.x, r.w, inputWidth()), axis(p.y, cursorClip.top, r.y, r.h, inputHeight())};
+        const auto layout = input();
+        return {layout.horizontal().physical(p.x,cursorClip.left),
+                layout.vertical().physical(p.y,cursorClip.top)};
     }
     GameplayPacer::Tick lastPaint = 0;
     bool cursorDirty = false;
@@ -197,7 +176,7 @@ struct Display
     ULONGLONG nextIdleReset = 0;
     bool watchingMovie(HWND foreground) const
     {
-        return window && window == foreground && !inactive && !changingFocus && !menu && !examine && !puzzle &&
+        return window && window == foreground && !inactive && !changingFocus && !menu && page == Page::Interface &&
                backdrop.empty() && !still && movie.active && player && player->mode() == 0x20e && !IsIconic(window);
     }
     bool suppressIdleCommand(WPARAM command, HWND foreground) const
@@ -254,7 +233,7 @@ struct Display
     // the UI plane until the next decoded image or a return to the room.
     void composite(const Pixel *source = nullptr)
     {
-        bool overlay = !puzzle && !examine && backdrop.empty() && !menu;
+        bool overlay = page == Page::Interface && backdrop.empty() && !menu;
         bool film = overlay && !held.empty();
         bool room = overlay && hasScene && !film && !movie.active;
         roomUI = plane.update(source ? source : layer.data(), w, h, room, film);
@@ -266,10 +245,10 @@ struct Display
             overlays.tip = tip;
             overlays.tipLabel = tipLabel;
         }
-        if (drag.item && !puzzle && !examine && !film)
+        if (drag.item && page == Page::Interface && !film)
             drag.prepare(overlays, dragIcon, dragPointer);
         gpu.compose(plane.pixels.data(), w, h, roomUI, film ? &heldFit : nullptr, film ? held.data() : nullptr, immediate,
-                    backdrop.empty() ? nullptr : backdrop.data(), examine, puzzle, heldPuzzle,
+                    backdrop.empty() ? nullptr : backdrop.data(), page, heldPuzzle,
                     film && movieDialog && !subtitles.ink.empty() ? subtitles.ink.data() : nullptr,
                     narration.plane(), &plane.damage,
                     roomUI && plateOwner ? &actionPlates : nullptr, overlays);
@@ -340,3 +319,50 @@ struct Display
     }
 };
 std::unique_ptr<Display> display;
+
+// The window service can outlive Display during shutdown. Keep its
+// borrowed board record alive until the service or the page releases it.
+raster::CanvasView boardCanvas;
+
+// Preserve the caller's input limits across modal views, including early returns.
+class PageScope {
+    Display &owner;
+    Page previous;
+    RECT clip;
+    bool confine, active=true;
+    P manager;
+    bool board;
+public:
+    PageScope(Display &d, Page page)
+        : owner(d), previous(d.page), clip(d.cursorClip), confine(d.clipClient),
+          manager(gameAbi::slot(gameSlot::windows)), board(page==Page::Board)
+    {
+        const auto space=content(page,d.w,d.h);
+        if (board && (!manager || !boardCanvas.attach(at<P>(manager,0x1c),space.w,space.h))) {
+            active=false;
+            return;
+        }
+        d.page=page;
+        d.cursorClip={};
+        if (d.wantsClip()) d.applyClip();
+        else if (clip.right && GetForegroundWindow()==d.window) ClipCursor(nullptr);
+    }
+    PageScope(const PageScope &)=delete;
+    bool valid() const {
+        return active && display.get()==&owner && (!board ||
+               (gameAbi::slot(gameSlot::windows)==manager && boardCanvas.active(at<P>(manager,0x1c))));
+    }
+    void restore() {
+        if (!active) return;
+        active=false;
+        if (board && gameAbi::slot(gameSlot::windows)==manager)
+            boardCanvas.detach(at<P>(manager,0x1c));
+        if (display.get()!=&owner) return;
+        owner.page=previous;
+        owner.cursorClip=clip;
+        owner.clipClient=confine;
+        if (owner.wantsClip()) owner.applyClip();
+        else if (GetForegroundWindow()==owner.window) ClipCursor(nullptr);
+    }
+    ~PageScope() { restore(); }
+};

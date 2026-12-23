@@ -193,7 +193,13 @@ extern "C" int __fastcall ReadArchiveMember(P owner, void *, ArchiveRecord *file
     P buffer = at<P>(owner, 0x1a), dictionary = at<P>(owner, 0x1e);
     if (!buffer || !dictionary) return -1;
     bool allocated = !*out;
-    if (allocated) *out = views::allocate(header.length);
+    // US DVD RMAP ends after the two byte lists. Only the original archive
+    // needs the extra terminator. Earlier DVD patches expanded it on disk.
+    const bool retailRoom = file->length == 16204 && file->count == 33 &&
+                            !_stricmp(file->name, "RMAP.LS");
+    // Picture::Load reuses RecordBuffer's 2048-byte room workspace.
+    if (retailRoom && (header.compressed || header.length > 2048 - 2)) return -1;
+    if (allocated) *out = views::allocate(header.length + (retailRoom ? 2 : 0));
     if (!*out) return -1;
     bool ok;
     if (header.compressed == 1) {
@@ -205,6 +211,10 @@ extern "C" int __fastcall ReadArchiveMember(P owner, void *, ArchiveRecord *file
         source = nullptr;
     } else {
         ok = invoke<int>(gameEntry::readStream, owner, file, *out, header.length) == header.length;
+    }
+    if (ok && retailRoom) {
+        memset(*out + header.length, 0xff, 2);
+        header.length += 2;
     }
     if (ok && (!_stricmp(file->name, "RMAP.LS") || !_stricmp(file->name, "CMAP.LS")))
         ok = sceneMaps::valid(*out, header.length, _stricmp(file->name, "RMAP.LS") == 0);

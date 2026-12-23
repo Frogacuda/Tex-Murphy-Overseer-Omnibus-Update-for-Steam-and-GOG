@@ -38,7 +38,11 @@ static __forceinline int readMember(char* path, char* name, unsigned char** out)
 }
 
 int MemberBuffer::read(char* path, char* name) { return readMember(path, name, &data); }
-int ScriptMember::read(char* path, char* name) { return readMember(path, name, &program); }
+int ScriptMember::read(char* path, char* name) {
+    int ok = readMember(path, name, &program);
+    translation::script(ok ? name : nullptr);
+    return ok;
+}
 
 int Picture::Load(char* path, char* name)
 {

@@ -29,7 +29,7 @@ char* Resource32::GetString(int id, char* text, int capacity)
         const char* src = badString;
         char* dest = text;
         while ((*dest++ = *src++) != 0) {}
-    }
+    } else translation::resource(id,text,capacity);
     return text;
 }
 

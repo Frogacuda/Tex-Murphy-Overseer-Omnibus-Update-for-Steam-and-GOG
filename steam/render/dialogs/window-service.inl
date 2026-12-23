@@ -88,6 +88,7 @@ extern "C" void __fastcall CloseWindowService(P self, void *)
         pictureFiles::release(pointer);
     }
     puzzle::dispose(at<P>(self, 4), 0x9c);
+    boardCanvas.detach(at<P>(self, 0x1c));
     puzzle::dispose(at<P>(self, 0x1c));
     gameAbi::slot(gameSlot::windows) = nullptr;
 }

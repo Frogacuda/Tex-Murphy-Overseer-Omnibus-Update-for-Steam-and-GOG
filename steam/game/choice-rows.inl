@@ -31,7 +31,11 @@ unsigned AnswerRows::matches()
         if (used && text[used-1] == ' ') --used;
         text[used] = 0;
         if (compareFolded(text, answers[row]) &&
-            (row != 4 || compareFolded(text, alternate))) return 0;
+            (row != 4 || compareFolded(text, alternate))) {
+            auto typed = reinterpret_cast<const char *>(text);
+            if (!translation::answer(640+row,nullptr,typed) &&
+                (row!=4 || !translation::answer(645,nullptr,typed))) return 0;
+        }
     }
     return 1;
 }

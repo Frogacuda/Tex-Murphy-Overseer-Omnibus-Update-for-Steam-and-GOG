@@ -15,11 +15,6 @@
 namespace native
 {
 constexpr DXGI_FORMAT color = DXGI_FORMAT_R8G8B8A8_UNORM, depth = DXGI_FORMAT_D24_UNORM_S8_UINT;
-Rect fit(unsigned w, unsigned h, unsigned uiW, unsigned uiH)
-{
-    float s = std::min(float(w) / uiW, float(h) / uiH);
-    return {(w - uiW * s) * .5f, (h - uiH * s) * .5f, uiW * s, uiH * s};
-}
 static D3D11_TEXTURE2D_DESC desc(unsigned w, unsigned h, DXGI_FORMAT format, unsigned bind, unsigned samples = 1)
 {
     D3D11_TEXTURE2D_DESC t = {};
@@ -30,13 +25,6 @@ static D3D11_TEXTURE2D_DESC desc(unsigned w, unsigned h, DXGI_FORMAT format, uns
     t.SampleDesc.Count = samples;
     t.BindFlags = bind;
     return t;
-}
-Rect Gpu::output(unsigned w, unsigned h) const
-{
-    if (!clientW || !clientH)
-        return fit(width, height, w, h);
-    auto r = fit(clientW, clientH, w, h);
-    return {r.x * width / clientW, r.y * height / clientH, r.w * width / clientW, r.h * height / clientH};
 }
 void Gpu::disconnect()
 {
@@ -353,13 +341,14 @@ static D3D11_BOX visibleOverlay(const Pixel *pixels, unsigned w, unsigned h)
     return box;
 }
 void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, const MovieFit *movie,
-                  const Pixel *picture, bool immediate, const Pixel *artwork, bool examine, bool puzzle, bool heldPuzzle,
+                  const Pixel *picture, bool immediate, const Pixel *artwork, Page page, bool heldPuzzle,
                   const Pixel *subtitles, VoicePlane voice, const CanvasDamage *damage, const UiEllipses *plates, const UiOverlays &overlays)
 {
     // The final gamma pass covers the matte and the artwork together.
     // Dominant borders in EXAM GIF/FLC files and OVERSEER.GIF respectively.
-    const float shade = examine ? 16.f : 0.f;
-    bool titleMatte = artwork && !heldPuzzle && !examine && !puzzle;
+    const bool interfacePage = page == Page::Interface;
+    const float shade = page == Page::Inspection ? 16.f : 0.f;
+    bool titleMatte = artwork && !heldPuzzle && interfacePage;
     float clear[] = {(titleMatte ? 11.f : shade) / 255.f, (titleMatte ? 5.f : shade) / 255.f,
                      (titleMatte ? 7.f : shade) / 255.f, 1};
     const bool adjust = gammaPower != 1.f;
@@ -409,7 +398,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             uiW = w;
             uiH = h;
         }
-        const bool sparse = software && !examine && (showWorld || picture);
+        const bool sparse = software && interfacePage && (showWorld || picture);
         D3D11_BOX full{0, 0, 0, w, h, 1};
         auto box = sparse ? (damage ? damage->visible : visibleOverlay(pixels, w, h)) : full;
         bool hasUI = box.right != 0;
@@ -435,9 +424,19 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             ctx->VSSetShader(vsUI.Get(), nullptr, 0);
         };
         auto renderLayer = [&](Rect src, Rect r, bool video = false, bool backdrop = false, bool text = false, ID3D11ShaderResourceView *sprite = nullptr) {
-            float data[] = {src.x, src.y, src.w, src.h, 1.f, 0, 0, 0};
+            // D3D can drop the last column of a fractional viewport. Cover
+            // whole pixel centers but sample in the original continuous view.
+            if (r.w<=0 || r.h<=0) return;
+            float data[] = {src.x,src.y,src.w,src.h,r.x,r.y,1.f/r.w,1.f/r.h};
+            D3D11_VIEWPORT vp{r.x,r.y,r.w,r.h,0,1};
+            if (!video) {
+                vp.TopLeftX=std::ceil(r.x-.5f);
+                vp.TopLeftY=std::ceil(r.y-.5f);
+                vp.Width=std::ceil(r.x+r.w-.5f)-vp.TopLeftX;
+                vp.Height=std::ceil(r.y+r.h-.5f)-vp.TopLeftY;
+                if (vp.Width<=0 || vp.Height<=0) return;
+            }
             ctx->UpdateSubresource(view.Get(), 0, nullptr, data, 0, 0);
-            D3D11_VIEWPORT vp{r.x, r.y, r.w, r.h, 0, 1};
             ctx->RSSetViewports(1, &vp);
             if (sparse && !sprite && !video && !backdrop && !text)
             {
@@ -470,7 +469,8 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
                                                  : uiView.GetAddressOf());
             ctx->Draw(3, 0);
         };
-        auto canvas = output(w, h);
+        const auto uiLayout = project(content(page,w,h));
+        const auto &canvas = uiLayout.area;
         if (picture && movie && movie->applicable(w, h))
         {
             if (!dvdView)
@@ -496,12 +496,11 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             ctx->UpdateSubresource(subtitleImage.Get(), 0, nullptr, data, tw * 4, 0);
             renderLayer({0, 0, float(tw), float(th)}, r, false, false, true);
         };
-        auto strip = output(640, 480);
-        strip.y += strip.h * (400.f / 480.f);
-        strip.h *= 80.f / 480.f;
+        const auto artworkLayout = project(ViewSpace::original());
+        const auto strip = artworkLayout.project({0,400,640,80});
         if (picture && subtitles && movie && movie->applicable(w, h))
             renderText(subtitles,640,80,strip);
-        if (artwork && !examine && !puzzle)
+        if (artwork && interfacePage)
         {
             if (!titleView)
             {
@@ -510,7 +509,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
                 check(dev->CreateTexture2D(&t, &initial, titleImage.ReleaseAndGetAddressOf()));
                 check(dev->CreateShaderResourceView(titleImage.Get(), nullptr, titleView.ReleaseAndGetAddressOf()));
             }
-            renderLayer({0, 0, 640, 480}, output(640, 480), false, true);
+            renderLayer(artworkLayout.view.source(), artworkLayout.area, false, true);
         }
         // Keep plates below opaque icons and labels, independent of the
         // software renderer's sparse texture bounds and the UI damage cache.
@@ -519,12 +518,11 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             beginOverlay();
             ctx->RSSetState(raster.Get());
             ctx->PSSetShader(psEllipse.Get(), nullptr, 0);
-            const float sx = canvas.w / w, sy = canvas.h / h;
             for (unsigned i = 0; i < plates->count; ++i)
             {
-                const Rect &b = plates->bounds[i];
-                float x = canvas.x + b.x * sx, y = canvas.y + b.y * sy;
-                float rx = b.w * sx / 2, ry = b.h * sy / 2;
+                Rect b = uiLayout.project(plates->bounds[i]);
+                float x = b.x, y = b.y;
+                float rx = b.w / 2, ry = b.h / 2;
                 if (rx <= 0 || ry <= 0) continue;
                 float left = std::max(canvas.x, std::floor(x - 1));
                 float top = std::max(canvas.y, std::floor(y - 1));
@@ -538,24 +536,14 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
                 ctx->Draw(3, 0);
             }
         }
-        if (puzzle)
-            renderLayer({0, 0, 640, 480}, output(640, 480));
-        else if (examine && w >= 640 && h >= 480)
-            renderLayer({float((w - 640) / 2), float((h - 480) / 2), 640, 480}, output(640, 480));
-        else if (hasUI)
-            renderLayer({0, 0, float(w), float(h)}, canvas);
+        if (!interfacePage || hasUI)
+            renderLayer(uiLayout.view.source(), canvas);
         // Dynamic artwork has independent textures. Its motion never dirties
         // the backing UI, even on WARP when the canvas has no visible rows.
-        const float scaleX = canvas.w / w, scaleY = canvas.h / h;
         auto drawSprite = [&](const UiSprite &s, UiTexture &t) {
             if (!s.pixels) return;
-            Rect src = s.source;
-            float x = std::max(0.f, s.x), y = std::max(0.f, s.y);
-            src.x += x - s.x;
-            src.y += y - s.y;
-            src.w = std::min(float(w), s.x + src.w) - x;
-            src.h = std::min(float(h), s.y + src.h) - y;
-            if (src.w <= 0 || src.h <= 0) return;
+            Rect src = s.source, dest{};
+            if (!uiLayout.place(s.x,s.y,src,dest)) return;
             if (!t.view || t.width != s.width || t.height != s.height) {
                 auto format = desc(s.width, s.height, color, D3D11_BIND_SHADER_RESOURCE);
                 UiTexture fresh;
@@ -569,8 +557,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
                 ctx->UpdateSubresource(t.image.Get(), 0, nullptr, s.pixels, 4 * s.width, 0);
                 t.revision = s.revision;
             }
-            renderLayer(src, {canvas.x + x * scaleX, canvas.y + y * scaleY, src.w * scaleX, src.h * scaleY},
-                        false, false, false, t.view.Get());
+            renderLayer(src, dest, false, false, false, t.view.Get());
         };
         drawSprite(overlays.panel, panelTexture);
         drawSprite(overlays.tip, tipTexture);
@@ -584,7 +571,8 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             ctx->OMSetBlendState(invert.Get(), nullptr, ~0u);
             ctx->PSSetShader(psDots.Get(), nullptr, 0);
             auto edge = [&](float x, float y, float dx, float dy) {
-                D3D11_VIEWPORT vp{canvas.x + x * scaleX, canvas.y + y * scaleY, dx * scaleX, dy * scaleY, 0, 1};
+                const auto r = uiLayout.project({x,y,dx,dy});
+                D3D11_VIEWPORT vp{r.x,r.y,r.w,r.h,0,1};
                 float data[] = {0, 0, dx, dy, dx > 1 ? 1.f : 0.f, 0, 0, 0};
                 ctx->RSSetViewports(1, &vp);
                 ctx->UpdateSubresource(view.Get(), 0, nullptr, data, 0, 0);
@@ -597,7 +585,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
         }
         if (voice.pixels)
         {
-            auto r = voice.docked ? strip : voice.project(output(voice.sourceW, voice.sourceH));
+            auto r = voice.docked ? strip : voice.project(project(voice.space).area);
             renderText(voice.pixels,voice.w,voice.h,r);
         }
         ctx->OMSetRenderTargets(0, nullptr, nullptr);

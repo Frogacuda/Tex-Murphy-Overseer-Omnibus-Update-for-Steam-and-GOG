@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include "../../translation.h"
 #include <cwchar>
 #include <string>
 
@@ -34,7 +35,12 @@ inline bool confirm(const OSVERSIONINFOA &os, const wchar_t *layers)
         L"If the option is locked, check \"Change settings for all users\".\n\n"
         L"If Steam or GOG restores the setting, try launching the Omnibus Fix executable directly "
         L"from the game folder.\n\nContinue anyway?";
-    return MessageBoxW(nullptr, message, L"Tex Murphy: Overseer - Compatibility mode",
+    wchar_t body[1801]{}, title[128]{};
+    const char *warning=translation::compatibilityWarning();
+    bool localized=warning && MultiByteToWideChar(1252,0,warning,-1,body,_countof(body));
+    MultiByteToWideChar(1252,0,translation::ui("OV-startup-37-0",
+        "Tex Murphy: Overseer - Compatibility mode",127),-1,title,_countof(title));
+    return MessageBoxW(nullptr, localized ? body : message, title,
                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) == IDYES;
 }
 

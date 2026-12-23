@@ -100,7 +100,7 @@ static void title(const wchar_t *source, char (&dest)[256])
         dest[0] = 0;
 }
 
-extern "C" void __fastcall CreateDialogControl(P self, void *, const wchar_t *field, DLGITEMTEMPLATE *item)
+static void addControl(P self, const wchar_t *field, DLGITEMTEMPLATE *item, int index)
 {
     if (field[0] != 0xffff) return;
     unsigned style = item->style;
@@ -116,6 +116,7 @@ extern "C" void __fastcall CreateDialogControl(P self, void *, const wchar_t *fi
     title(field + 2, text);
     char *caption = ParseControlTitle(self, nullptr, text, &item->x, &item->y, &item->cx, &item->cy,
                                     archive, member, &frames, sequence, &delay, &option, &dx, &dy);
+    if (index>=0) translation::dialog(at<int>(self,0x8c),index,caption);
     int x = item->x, y = item->y, w = item->cx, h = item->cy, id = item->id;
     auto create = [&](unsigned size, unsigned ctor, auto... args) -> P {
         P control = views::allocate(size);
@@ -173,6 +174,11 @@ extern "C" void __fastcall CreateDialogControl(P self, void *, const wchar_t *fi
     }
 }
 
+extern "C" void __fastcall CreateDialogControl(P self, void *, const wchar_t *field, DLGITEMTEMPLATE *item)
+{
+    addControl(self,field,item,-1);
+}
+
 static const wchar_t *skipField(const wchar_t *field)
 {
     return *field == 0xffff ? field + 2 : field + std::wcslen(field) + 1;
@@ -214,6 +220,7 @@ extern "C" int __fastcall CreateFormWindow(P self, void *)
     const wchar_t *caption = skipField(skipField(reinterpret_cast<const wchar_t *>(form + 1)));
     char text[256];
     title(caption, text);
+    translation::dialog(at<int>(self,0x8c),-1,text);
     invoke(0x4bedc8, self, text, x, y, w, h, at<P>(self, 0x30), at<int>(self, 0x24), 0);
     auto next = skipField(caption);
     if (form->style & DS_SETFONT) next = skipField(next + 1);
@@ -225,7 +232,7 @@ extern "C" int __fastcall CreateFormWindow(P self, void *)
         item.cx = short(horizontal(item.cx));
         item.cy = short(vertical(item.cy));
         auto field = reinterpret_cast<const wchar_t *>(data + sizeof item);
-        CreateDialogControl(self, nullptr, field, &item);
+        addControl(self, field, &item, i);
         next = skipField(skipField(field)) + 1;
     }
     return 1;

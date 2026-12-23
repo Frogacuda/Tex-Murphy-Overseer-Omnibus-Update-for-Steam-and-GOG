@@ -15,6 +15,7 @@ struct MenuSettings
     wchar_t file[MAX_PATH]{};
     Presentation saved, draft;
     std::string midi;
+    std::vector<std::string> deviceNames;
     bool explicitCubic = false;
     int number(const wchar_t *key, int fallback) const
     {

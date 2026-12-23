@@ -1,4 +1,5 @@
 #include "game/services.inc"
+#include "translation.h"
 // These game and UI methods link directly into the Win32 runtime.
 #include "game/lifetime.inl"
 #include "ui/window.inl"

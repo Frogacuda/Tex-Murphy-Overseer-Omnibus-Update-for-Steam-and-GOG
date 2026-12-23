@@ -100,6 +100,17 @@ extern "C" P __fastcall LoadHelpRecord(P self, void *, int id)
     body = text;
     memcpy(self+0x11a, header, sizeof header);
     self[0x221] = 0;
+    if (const char *translated=translation::help(id,false)) {
+        int size=int(strlen(translated))+1;
+        if (P copy=allocate(size)) {
+            memcpy(copy,translated,size);
+            release(body);
+            body=copy;
+            at<unsigned short>(self,0x11e)=static_cast<unsigned short>(size);
+        }
+    }
+    if (const char *title=translation::help(id,true))
+        memcpy(self+0x122,title,strlen(title)+1);
     // Subsequent title reads use the same tokenizer state.
     game<P(__cdecl *)(P,P)>(0x519150)(self+0x122, game<P>(0x53af98));
     return body;

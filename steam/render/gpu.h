@@ -43,7 +43,6 @@ struct CanvasDamage
     D3D11_BOX dirty{}, visible{};
     uint64_t revision = 0;
 };
-Rect fit(unsigned w, unsigned h, unsigned uiW, unsigned uiH);
 // One coordinate space for WinMan, camera, input and both CPU surfaces.
 // The art profile depends on height. Only fixed artwork has an intrinsic width.
 struct Screen
@@ -115,7 +114,11 @@ struct Gpu
     unsigned clientW = 0, clientH = 0;
     bool anisotropic = false;
     unsigned textW=0, textH=0;
-    Rect output(unsigned w, unsigned h) const;
+    ViewportFit presentation() const {
+        return clientW && clientH ? ViewportFit{clientW,clientH} : ViewportFit{width,height};
+    }
+    Projection project(ViewSpace space) const { return presentation().target(space,width,height); }
+    Rect output(unsigned w, unsigned h) const { return project(ViewSpace{0,0,w,h}).area; }
     bool trilinear = true, allowMSAA = true, software = false, cubicMovies = true, expandMovieRange = false;
     using Samplers = std::array<ComPtr<ID3D11SamplerState>, 4>;
     Samplers linear, point, aniso;
@@ -138,7 +141,7 @@ struct Gpu
     void draw(Rect rect);
     void compose(const Pixel *pixels, unsigned w, unsigned h, bool world, const MovieFit *movie = nullptr,
                  const Pixel *picture = nullptr, bool immediate = false, const Pixel *artwork = nullptr,
-                 bool examine = false, bool puzzle = false, bool heldPuzzle = false, const Pixel *subtitles = nullptr,
+                 Page page = Page::Interface, bool heldPuzzle = false, const Pixel *subtitles = nullptr,
                  VoicePlane voice = {}, const CanvasDamage *damage = nullptr,
                  const UiEllipses *plates = nullptr, const UiOverlays &overlays = {});
     std::vector<Pixel> readback();

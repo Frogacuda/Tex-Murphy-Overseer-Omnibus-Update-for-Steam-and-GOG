@@ -1,4 +1,4 @@
-extern "C" int __cdecl ReadMovieText(const char *path, P *out, int *count, unsigned language)
+static int readCaptionTrack(const char *path, P *out, int *count, unsigned language)
 {
     if (!path || !out || !count) return 0;
     *out = nullptr;
@@ -54,6 +54,43 @@ extern "C" int __cdecl ReadMovieText(const char *path, P *out, int *count, unsig
     *out = data;
     *count = entry[1];
     return header[1];
+}
+
+extern "C" int __cdecl ReadMovieText(const char *path, P *out, int *count, unsigned language)
+{
+    const int english=readCaptionTrack(path,out,count,language);
+    if (!path || !out || !count || language || !translation::active()) return english;
+    auto release=game<void(__cdecl *)(P)>(gameEntry::freeGameObject);
+    P alternate=nullptr;
+    int n=0, type=0;
+    if (translation::track()) type=readCaptionTrack(path,&alternate,&n,translation::track());
+    std::unique_ptr<unsigned char,decltype(release)> owned(alternate,release);
+    if (!english && !type) return 0;
+    if (!type || (english && type!=english)) {
+        n=0;
+        int i=0;
+        while (i<*count && !translation::cue(path,unsigned(i+1))) ++i;
+        if (i==*count) return english;
+    }
+    try {
+        using namespace localizedCaptions;
+        int total=0;
+        auto data=merge(unpack(*out,*count),unpack(alternate,n),
+            [&](unsigned row) { return translation::cue(path,row); },total);
+        if (total && data.size()<=0x7fffffff) {
+            P resolved=views::allocate(unsigned(data.size()));
+            if (resolved) {
+                memcpy(resolved,data.data(),data.size());
+                if (*out) release(*out);
+                *out=resolved;
+                *count=total;
+                return english ? english : type;
+            }
+        }
+    } catch (...) {
+        // Allocation failure leaves the original English buffer intact.
+    }
+    return english;
 }
 
 namespace voiceCaption {

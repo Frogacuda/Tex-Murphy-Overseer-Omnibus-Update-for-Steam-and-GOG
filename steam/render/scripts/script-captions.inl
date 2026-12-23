@@ -1,7 +1,6 @@
 // These script cues run without a movie. The shared caption reader consumes
 // a 32-byte header and variable-length records, with no alignment padding.
 namespace scriptCaptions {
-constexpr int capacity = 2048;
 P &storage() { return *game<P *>(0x53d878); }
 P &next() { return *game<P *>(0x564b30); }
 int &lastTick() { return *game<int *>(0x53d87c); }
@@ -15,6 +14,9 @@ extern "C" void __fastcall AppendScriptCaption(P self, void *)
     int tick = at<unsigned short>(pc, 1);
     auto text = at<const char *>(self, 0x10) + at<unsigned short>(pc, 3);
     pc += 5;
+    // The language is fixed for the session, including the shared buffer lifetime.
+    const int capacity = translation::active() ? 65536 : 2048;
+    text = translation::line(at<P>(self,0x10),text,480);
     if (!storage()) {
         storage() = views::allocate(capacity);
         if (!storage()) return;

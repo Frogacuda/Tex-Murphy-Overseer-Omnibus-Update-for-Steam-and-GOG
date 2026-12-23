@@ -6,9 +6,9 @@
 
 [Release notes and previous versions](https://github.com/Frogacuda/Tex-Murphy-Overseer-Omnibus-Update-for-Steam-and-GOG/releases)
 
-**1.3.3 for Windows**
+**1.3.4 for Windows**
 
-This repo builds a replacement executable for the digital (Steam, GOG) versions of Tex Murphy Overseer in order to address a wide number of compatibility issues and bugs, and to rehabilitate the game's technical foundation so that it can be enjoyed on modern PCs. It was created by first rebuilding the original retail code from the DVD-Rom edition of the game, as well as the Steam distro through byte-matched decompilation. Once verified source code was recovered, select systems like rendering, sound, and video playback were rebuilt from scratch to leverage modern Windows configurations and performance targets. Foundational timing, interaction, animation and gameplay systems were audited and a large number of errors corrected. Safeguards against unthrottled gameplay loops help to reduce the presentation of any yet-unidentified bugs related to the increased performance of modern PCs. Community playtesting has helped to identify a number of additional bugs that have been addressed and ensure compatibility on a variety of configurations. 
+This repo builds a replacement executable for the Steam, GOG and original US DVD versions of Tex Murphy Overseer in order to address a wide number of compatibility issues and bugs, and to rehabilitate the game's technical foundation so that it can be enjoyed on modern PCs. It was created by first rebuilding the original retail code from the DVD-Rom edition of the game, as well as the Steam distro through byte-matched decompilation. Once verified source code was recovered, select systems like rendering, sound, and video playback were rebuilt from scratch to leverage modern Windows configurations and performance targets. Foundational timing, interaction, animation and gameplay systems were audited and a large number of errors corrected. Safeguards against unthrottled gameplay loops help to reduce the presentation of any yet-unidentified bugs related to the increased performance of modern PCs. Community playtesting has helped to identify a number of additional bugs that have been addressed and ensure compatibility on a variety of configurations.
 
 These replacement systems also offer some meaningful quality and feature upgrades: Modern 16:9 and widescreen displays are supported, rendering includes image quality enhancements, video playback preserves full frame rate and resolution, sound is mixed at a higher quality with a more natural distance fall off, and pre-recorded music is supported with a sample arrangement included.
 
@@ -16,7 +16,7 @@ Care has been taken not to reverse engineer third-party dependencies; the new au
 
 This repo contains no AI-generated assets, using only the pre-existing game assets from the original title and manually written text strings as needed, and should not require any disclosure per Steam's policy. AI-assistance was used for coding-related tasks only, including a full decompilation of the original binary. Third party dependencies like RSX were not decompiled or reverse engineered, in favor of clean room replacements. 
 
-This source tree builds a side-by-side update executable for the Windows Steam edition of Overseer (app 302370, build 478885). The original installation supplies the game data, artwork, fonts, movies and music. The update replaces obsolete PC services while retaining the original scripts, puzzles, dialogue and save format.
+This source tree builds a side-by-side update executable based on the Windows Steam edition of Overseer (app 302370, build 478885). The original installation supplies the game data, artwork, fonts, movies and music. The update replaces obsolete PC services while retaining the original scripts, puzzles, dialogue and save format.
 
 NOTE: While this is designed as a potential replacement for OVERSEER.EXE, both Steam and GOG currently launch the title with Windows 95 compatibility mode, which creates problems. Either disable this behavior before renaming the file, or leave the distinctly named file in the game directory and launch it directly to bypass this.
 
@@ -25,6 +25,8 @@ NOTE: While this is designed as a potential replacement for OVERSEER.EXE, both S
 ## Playing
 
 Extract the player ZIP beside the original executable. Launch **Overseer-Omnibus-Fix.exe** directly. Keep its filename so compatibility settings attached to OVERSEER.EXE do not follow it. Back up saves before testing.
+
+**Original US DVD** owners can extract the same ZIP to a writable folder. Insert the disc or mount its image and start **Overseer-Omnibus-Fix.exe**. It copies missing support files automatically. Keep the disc available during play.
 
 [Player guide](distribution/Overseer-Readme.txt)
 

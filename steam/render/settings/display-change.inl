@@ -47,7 +47,7 @@ bool confirmMode()
 {
     alignas(8) unsigned char box[0x118]{};
     game<P(__thiscall *)(P, const char *, const char *, unsigned)>(gameEntry::initGameMessage)(
-        box, "Keep these display settings? The previous display returns in 15 seconds unless you choose OK.", "Display",
+        box, translation::ui("UI-KeepDisplay", "Keep these display settings? The previous display returns in 15 seconds unless you choose OK.", 320), translation::ui("UI-Display", "Display", 48),
         1);
     game<gameAbi::Method<void, int>>(0x4e66d7)(box, 15);
     int answer = game<gameAbi::Method<int>>(0x4e62dd)(box);

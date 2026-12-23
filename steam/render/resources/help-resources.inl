@@ -10,6 +10,8 @@ extern "C" P __fastcall LookupGameString(P self, void *, int id)
     char buffer[512];
     int size = LoadStringA(at<HINSTANCE>(self, 0), id, buffer, sizeof buffer);
     if (size <= 0) return game<P>(0x55eae8);
+    translation::resource(id,buffer,sizeof buffer);
+    size = int(strlen(buffer));
     slot = views::allocate(size + 1);
     if (!slot) return game<P>(0x55eae8);
     memcpy(slot, buffer, size + 1);

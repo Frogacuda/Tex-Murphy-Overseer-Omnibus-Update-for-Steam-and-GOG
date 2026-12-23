@@ -1,5 +1,7 @@
 #pragma once
 #include "../../game/gif.h"
+#include <cstring>
+#include <vector>
 
 namespace gif_image
 {
@@ -80,5 +82,31 @@ inline void rows(GifDecoder &state, Byte *out, Functions fn)
     for (int pass = 0; pass < passes; ++pass)
         for (int y = first[pass]; y < state.imageHeight; y += passes == 1 ? 1 : stride[pass])
             fn.row(out + y * state.imageWidth);
+}
+
+// A pack supplies a complete, single-frame indexed image. Borrow the game's
+// dictionary buffers after the original decode, keeping its output intact.
+inline bool overlay(GifDecoder &state, Functions fn, std::vector<Byte> &data,
+                    int w, int h, Byte *pixels, Byte *palette)
+{
+    if (data.size()<781 || (std::memcmp(data.data(),"GIF87a",6) &&
+        std::memcmp(data.data(),"GIF89a",6)) || (data[10]&135)!=135 ||
+        (data[6]+256*data[7])!=w || (data[8]+256*data[9])!=h) return false;
+    Image replacement{};
+    struct Restore {
+        GifDecoder &current, saved;
+        ~Restore() { current=saved; }
+    } restore{state,state};
+    if (!header(state,replacement,data.data(),unsigned(data.size()),fn) ||
+        replacement.width!=w || replacement.height!=h || state.depth>8) return false;
+    auto p=state.input; // header has checked every sub-block length
+    while (*p) p+=1+*p;
+    if (data.data()+data.size()-p!=2 || p[1]!=0x3b) return false;
+    std::vector<Byte> decoded(size_t(w)*h);
+    rows(state,decoded.data(),fn);
+    if (state.done || state.stack!=state.base) return false;
+    std::memcpy(pixels,decoded.data(),decoded.size());
+    std::memcpy(palette,replacement.palette,768);
+    return true;
 }
 }

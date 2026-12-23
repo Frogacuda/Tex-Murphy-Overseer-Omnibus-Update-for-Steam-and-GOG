@@ -56,7 +56,7 @@ extern "C" void beginGifCodes()
 
 extern "C" __declspec(noinline) int readGifCode()
 {
-    if (gif.bit + gif.width > gif.limit) {
+    while (gif.bit + gif.width > gif.limit) {
         if (gif.done) return gif.end;
         gif.block[0] = gif.block[gif.size - 2];
         gif.block[1] = gif.block[gif.size - 1];
@@ -80,11 +80,13 @@ static __forceinline int firstGifSymbol()
 {
     int code;
     do { code = readGifCode(); } while (code == gif.clear);
+    if (code >= gif.clear) { gif.done = 1; return -1; }
     return gif.first = gif.previous = code;
 }
 
 extern "C" int readGifPixel()
 {
+    if (gif.done) return -1;
     if (gif.firstRead) {
         gif.firstRead = 0;
         return firstGifSymbol();
@@ -98,9 +100,11 @@ extern "C" int readGifPixel()
     }
     if (code == gif.end) {
         if (!gif.done) finishGifBlocks();
+        gif.done = 1;
         return -1;
     }
 
+    if (code > gif.next) { gif.done = 1; return -1; }
     int incoming = code;
     if (code >= gif.next) {
         *gif.stack++ = static_cast<unsigned char>(gif.first);

@@ -77,6 +77,10 @@ float captionRate(const char *file, float fallback)
     if (!file) return fallback;
     if (!_stricmp(file,"C14.020") || !_stricmp(file,"C24.000")) return 0.91f;
     if (!_stricmp(file,"C11.026") || !_stricmp(file,"C06.008")) return 0.99f;
+    // Gideon's arrival and interview are separate edits. At the shared
+    // table rate of 1.30 the interview captions lead by over four seconds.
+    if (!_stricmp(file,"C26.000")) return 1.293564f;
+    if (!_stricmp(file,"C26.002")) return 1.287f;
     // The edit ends after cue 57. The remaining dialogue is absent.
     if (!_stricmp(file,"C47.032")) return 1.287f;
     return fallback;

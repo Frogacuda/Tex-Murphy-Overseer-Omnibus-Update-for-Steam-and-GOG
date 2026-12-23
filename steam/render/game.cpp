@@ -3,8 +3,11 @@
 // Host entry points share the display lifetime. Keep these includes in
 // dependency order. The game methods have their own translation unit.
 #include "../game-abi.h"
+#include "../translation.h"
+#include "../fax-text.h"
+#include "media/localized-captions.h"
 #include "../game-addresses.h"
-#include "canvas/canvas-record.h"
+#include "canvas/canvas-view.h"
 #include "gpu.h"
 #include "images/gif-image.h"
 #include "images/jpeg-color.h"
@@ -13,6 +16,7 @@
 #include "images/animation-blocks.inl"
 #include "movie.h"
 #include "../diagnostics.h"
+#include "retail_dvd.h"
 
 #include <cmath>
 #include <chrono>

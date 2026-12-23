@@ -26,7 +26,7 @@ extern "C" void __fastcall VoiceBackground(P owner, void *, P canvas)
 try
 {
     if (display)
-        display->narration.begin(owner,at<int>(canvas,8),at<int>(canvas,12),display->puzzle,display->examine);
+        display->narration.begin(owner,at<int>(canvas,8),at<int>(canvas,12),display->view());
 }
 OV_FAILURE_VOID
 extern "C" void __fastcall VoiceShadow(P canvas, void *, char *text, int flags)

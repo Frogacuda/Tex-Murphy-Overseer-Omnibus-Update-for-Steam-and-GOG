@@ -451,6 +451,100 @@ void check() {
 }
 
 #include "../render/compositor/voice-plane.h"
+#include "../render/canvas/canvas-view.h"
+static void checkCanvasView()
+{
+    const auto board=native::ViewSpace::original();
+    raster::CanvasView binding;
+    for (int pitch : {640,800,1067,1433}) {
+        std::vector<unsigned char> pixels(pitch*600*4);
+        int rows[600];
+        for (int i=0;i<600;++i) rows[i]=i*pitch*4;
+        raster::CanvasRecord owner{};
+        owner.width=pitch;
+        owner.height=600;
+        owner.stride=pitch*4;
+        owner.rows=rows;
+        owner.pixels=pixels.data();
+        owner.lock=owner.pixels;
+        owner.backing=&pixels;
+        owner.originX=17;
+        owner.bounds[2]=pitch-1;
+        owner.clip[2]=12;
+        owner.key=0xff00ff;
+        P base=reinterpret_cast<P>(&owner), screen=base;
+        assert(!binding.attach(screen,pitch+1,480) && screen==base);
+        for (int pass=0;pass<3;++pass) {
+            assert(binding.attach(screen,board.w,board.h));
+            assert(screen!=base && binding.active(screen));
+            assert(!binding.attach(screen,640,480));
+            auto &v=raster::state(screen);
+            assert(v.width==640 && v.height==480 && !v.originX && !v.originY);
+            assert(v.bounds[2]==639 && v.bounds[3]==479 && v.clip[2]==639 && v.clip[3]==479);
+            assert(v.lock==owner.lock && v.key==owner.key && v.backing==owner.backing);
+            assert(v.rows==rows && v.stride==owner.stride && (v.borrowed&15)==15);
+            v.pixels[v.rows[479]+639*4]=42;
+            assert(pixels[(479*pitch+639)*4]==42 && pixels[(479*pitch+640)*4]==0);
+            v.clip[2]=7;
+            v.key=0;
+            assert(owner.width==pitch && owner.height==600 && owner.originX==17);
+            assert(owner.clip[2]==12 && owner.key==0xff00ff && !owner.borrowed);
+            if (pass==2) screen=nullptr; // service already replaced its target
+            binding.detach(screen);
+            binding.detach(screen);
+            assert(screen==(pass==2 ? nullptr : base));
+        }
+    }
+}
+
+static void checkPresentation()
+{
+    using namespace native;
+    auto checkAxis=[](Projection::Axis axis,int pixels) {
+        int last=axis.offset;
+        for (int p=0;p<pixels;++p) {
+            int cell=axis.logical(p);
+            assert(cell>=last && cell<axis.offset+axis.count);
+            if (cell>axis.offset) assert(axis.edge(cell)<=p);
+            if (cell+1<axis.offset+axis.count) assert(axis.edge(cell+1)>p);
+            last=cell;
+        }
+        for (int i=axis.offset;i<axis.offset+axis.count;++i) {
+            auto lock=axis.constrain(i,i);
+            assert(lock.end==i+1 && lock.first==i);
+            auto clip=axis.capture(i,i+1,pixels);
+            assert(clip.first>=0 && clip.end<=pixels && clip.end>clip.first);
+            if (axis.edge(i+1)>axis.edge(i)) {
+                assert(axis.logical(axis.physical(i,axis.offset))==i);
+                assert(axis.logical(clip.first)==i && axis.logical(clip.end-1)==i);
+            }
+        }
+    };
+    for (ViewportFit display : {ViewportFit{640,480},{800,600},{1024,768},{1280,720},
+                                {1366,768},{1920,1080},{2560,1440},{3440,1440},
+                                {3840,2160},{853,481},{512,384},{720,1280}}) {
+        for (unsigned pitch : {800u,1067u,1433u}) {
+            for (Page page : {Page::Board,Page::Inspection,Page::Interface}) {
+                auto view=content(page,pitch,600);
+                auto mapping=display.client(view);
+                checkAxis(mapping.horizontal(),display.clientW);
+                checkAxis(mapping.vertical(),display.clientH);
+                auto area=mapping.area;
+                auto reduced=display.target(view,640,480).area;
+                assert(std::abs(area.w/display.clientW-reduced.w/640)<.00001f);
+                assert(std::abs(area.h/display.clientH-reduced.h/480)<.00001f);
+                Rect frame{50,20,80,100},dest{};
+                assert(mapping.place(float(view.x)-4,float(view.y)-6,frame,dest));
+                assert(frame.x==54 && frame.y==26 && frame.w==76 && frame.h==94);
+                assert(dest.x==area.x && dest.y==area.y);
+                assert(mapping.place(float(view.x+view.w)-3,float(view.y+view.h)-2,frame,dest));
+                assert(frame.w==3 && frame.h==2);
+                assert(!mapping.place(float(view.x+view.w),float(view.y),frame,dest));
+            }
+        }
+    }
+}
+
 namespace speechTest {
 using native::VoicePlane;
 #include "../render/compositor/text-layers.inl"
@@ -465,7 +559,8 @@ static void check()
         at<int>(window,0x18)=y;
         at<int>(window,0x1c)=x+399;
         at<int>(window,0x20)=y+59;
-        assert(voice.begin(window,w,h,puzzle,examine));
+        assert(voice.begin(window,w,h,native::content(puzzle ? native::Page::Board :
+            examine ? native::Page::Inspection : native::Page::Interface,w,h)));
         int px=x+8, py=y+6;
         auto row=[&](int i){return canvas.data()+i*1067;};
         voice.line(row,[&]{row(py)[px]=0xffffff;},px,py);
@@ -473,7 +568,7 @@ static void check()
         return voice.plane();
     };
     auto checkPuzzle=[](VoicePlane v) {
-        assert(v.sourceW==640 && v.sourceH==480 && !v.docked);
+        assert(v.space.w==640 && v.space.h==480 && !v.docked);
         auto r=v.project({240,0,1440,1080});
         assert(r.x==510 && r.y==945 && r.w==900 && r.h==135);
     };
@@ -483,18 +578,18 @@ static void check()
     assert(caption.x+caption.w>640);
     auto onScreen=caption.project({0,0,2134,1200});
     assert(onScreen.x==544 && onScreen.y==12 && onScreen.w==800 && onScreen.h==120);
-    assert(voice.plane().sourceW==1067 && voice.plane().sourceH==600);
+    assert(voice.plane().space.w==1067 && voice.plane().space.h==600);
     voice.remove(window);
     auto shortLine=paint(1067,600,false,false,120,6);
     auto refreshed=paint(640,480,true,false,120,6);
-    assert(shortLine.sourceW==refreshed.sourceW && shortLine.sourceH==refreshed.sourceH);
+    assert(shortLine.space.w==refreshed.space.w && shortLine.space.h==refreshed.space.h);
     voice.remove(window);
     checkPuzzle(paint(640,480,true,false,120,420));
     voice.clear();
     checkPuzzle(paint(1067,600,false,false,120,420));
     assert(voice.remove(window) && !voice.plane().pixels);
     auto room=paint(1067,600,false,false,120,420);
-    assert(room.sourceW==1067 && room.sourceH==600);
+    assert(room.space.w==1067 && room.space.h==600);
     voice.remove(window);
     checkPuzzle(paint(1067,600,false,true,333,480));
     voice.remove(window);
@@ -579,6 +674,8 @@ int main()
 {
     checkResponseLabels();
     boardTest::check();
+    checkCanvasView();
+    checkPresentation();
     speechTest::check();
     planeTest::checkDamage();
     checkPanels();

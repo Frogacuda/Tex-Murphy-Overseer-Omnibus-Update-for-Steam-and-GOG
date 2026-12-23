@@ -12,6 +12,7 @@ public:
     Resource32(void* moduleHandle);
     Resource32(char*);
     char* GetString(int, char*, int);
+    bool originalLabel(int, char*);
     unsigned char* readPixels(int, int*);
     unsigned char* GetTGA(int, int*);
     int GetStatus();

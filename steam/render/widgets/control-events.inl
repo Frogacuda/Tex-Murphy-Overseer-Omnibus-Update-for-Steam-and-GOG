@@ -96,8 +96,10 @@ extern "C" void __fastcall SnapPanelPiece(P self, void *)
 extern "C" void __fastcall CheckBoardCode(P self, void *)
 {
     int &selected = at<int>(self, 0x123b);
-    if (unsigned(selected) >= 8 || std::strcmp(reinterpret_cast<char *>(self + 0x1261),
-                                               reinterpret_cast<char *>(self + 0x123f))) return;
+    if (unsigned(selected) >= 8) return;
+    auto typed = reinterpret_cast<char *>(self + 0x123f);
+    if (std::strcmp(reinterpret_cast<char *>(self + 0x1261),typed) &&
+        !translation::answer(500+selected,nullptr,typed)) return;
     self[0x122b + selected] = 1;
     views::invoke(gameEntry::updateAtmButtons, self, 1);
     views::invoke(0x418716, self);

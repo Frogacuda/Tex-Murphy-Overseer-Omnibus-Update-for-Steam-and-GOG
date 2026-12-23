@@ -36,12 +36,10 @@ METHOD ExamineModal(P dialog)
 try
 {
     auto owner = display.get();
-    bool previous = owner && owner->examine;
-    if (owner)
-        owner->examine = !at<int>(dialog, 0x25e) && at<int>(dialog, 0x26e);
-    int result = game<gameAbi::Method<int>>(gameEntry::runModalDialog)(dialog);
-    if (owner && display.get() == owner)
-        owner->examine = previous;
-    return result;
+    auto run=game<gameAbi::Method<int>>(gameEntry::runModalDialog);
+    if (!owner || owner->page==Page::Board || at<int>(dialog,0x25e) || !at<int>(dialog,0x26e))
+        return run(dialog);
+    PageScope scope(*owner,Page::Inspection);
+    return run(dialog);
 }
 OV_FAILURE(0)

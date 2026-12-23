@@ -48,7 +48,7 @@ extern "C" void __fastcall PressLetterKey(P self, void *, int key)
         input[index] = char(key >= 'a' && key <= 'z' ? key - 32 : key);
         P widget = invoke<P>(gameEntry::dialogItem, self, 2200 + index);
         at<gameAbi::Method<void>>(at<P>(widget, 0), 0xb4)(widget);
-        if (!_stricmp(input, answer)) {
+        if (translation::answer(510, answer, input)) {
             *game<P>(0x5677f7) = 1;
             invoke(gameEntry::endDialog, self, 0);
         }

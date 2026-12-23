@@ -20,6 +20,10 @@ int RetailSelectionHistory::readLabel(int index, char* dest)
     struct Entry { unsigned header[2]; char name[256]; } entry;
     __stosd(reinterpret_cast<unsigned long*>(&entry),0,sizeof entry/4);
     if (reader->Read(file,&entry,sizeof entry) != sizeof entry) return 0;
+    if (const char *translated=translation::help(index,true)) {
+        while ((*dest++=*translated++)!=0) {}
+        return 1;
+    }
     unsigned i=0;
     while (i+1 < sizeof entry.name && entry.name[i]) {
         dest[i] = entry.name[i];
