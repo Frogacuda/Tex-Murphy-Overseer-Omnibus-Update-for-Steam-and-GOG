@@ -17,7 +17,7 @@ extern "C" void __fastcall SelectGridLetter(P self, void *, int x, int y)
 namespace boardPieces {
 static void drawAll(P self, P skip = nullptr)
 {
-    for (P p = at<P>(self, 0x10a0); p; p = at<P>(p, 0x32)) {
+    for (P p = pieces::first(self); p; p = pieces::info(p).next) {
         if (p != skip) views::dispatch(self, 0xe8, p, at<P>(self, 0x105), 0);
     }
 }
@@ -27,14 +27,14 @@ extern "C" void __fastcall PickUpBoardTile(P self, void *, P tile, int x, int y)
 {
     using views::invoke;
     using views::dispatch;
-    invoke(0x435dae, self, tile);
-    invoke(0x432d6b, self, tile);
+    gameUI::unlinkPiece(self, tile);
+    gameUI::appendPiece(self, tile);
     dispatch(self, 0xe4, tile);
     boardPieces::drawAll(self, tile);
-    invoke(0x431c7b, self, at<raster::Region>(tile, 8));
+    invoke(0x431c7b, self, pieces::info(tile).bounds);
     invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     dispatch(self, 0xe8, tile, at<P>(self, 0x105), 1);
-    at<P>(self, 0x544) = tile;
+    pieces::held(self) = tile;
     at<int>(self, 0x10d) = x;
     at<int>(self, 0x111) = y;
     invoke(0x432cb3, self, tile);
@@ -45,22 +45,24 @@ extern "C" void __fastcall SnapGridTarget(P, void *, P drag)
     auto snap = [](int value, int origin) {
         return value <= origin ? value : origin + ((value-origin+9)/18)*18;
     };
-    at<int>(drag, 0x18) = snap(at<int>(drag, 8), 0);
-    at<int>(drag, 0x1c) = snap(at<int>(drag, 12), 17);
+    auto &piece = pieces::info(drag);
+    piece.x = snap(piece.bounds.left, 0);
+    piece.y = snap(piece.bounds.top, 17);
     // Only the cell index resets. The next bytes hold orientation,
     // rotation step and draw order, including while dragging the grille.
-    drag[0x20] = 0;
+    piece.index = 0;
 }
 
 extern "C" int __fastcall MatchGridTarget(P self, void *)
 {
-    int col = (at<int>(self, 0x550) - 72) / 18;
-    int row = (at<int>(self, 0x554) - 89) / 18;
+    const auto &grille = pieces::info(pieces::item(self,0));
+    int col = (grille.bounds.left - 72) / 18;
+    int row = (grille.bounds.top - 89) / 18;
     int &found = at<int>(self, 0x120b);
     const int *target = game<int *>(0x540f48);
     for (int i = 0; i < 10; ++i, target += 3) {
         if (found & (1 << i)) continue;
-        if (target[0] == col && target[1] == row && target[2] == self[0x569]) {
+        if (target[0] == col && target[1] == row && target[2] == grille.orientation) {
             found |= 1 << i;
             views::invoke(0x49cd89, self, i, 1);
             break;
@@ -103,13 +105,13 @@ static raster::Region bounds()
 static void paintLetter(P s,P canvas,P font,int row,int col,int x,int y)
 {
     Pixel color{};
-    at<P>(canvas,0x68) = font;
-    at<int>(canvas,0x4c) = x;
-    at<int>(canvas,0x50) = y;
+    raster::state(canvas).smoothFont = font;
+    raster::state(canvas).penX = x;
+    raster::state(canvas).penY = y;
     char letter[] = {char(s[0x549+21*row+col]),0};
     dispatch(canvas,0x28,&color,8,8,8);
     invoke(gameEntry::drawText,canvas,letter,0);
-    at<P>(canvas,0x68) = nullptr;
+    raster::state(canvas).smoothFont = nullptr;
 }
 
 extern "C" void __fastcall PaintLetterGrid(P s, void *, int present)
@@ -139,10 +141,10 @@ extern "C" void __fastcall FlashGridLetter(P s, void *, int mode)
     Pixel color{};
     if (!mode || (mode == -1 && !at<int>(s, 0x5bf))) dispatch(canvas, 0x28, &color, 8, 8, 8);
     else dispatch(canvas, 0x28, &color, 255, 255, 0);
-    auto &flags = at<unsigned short>(canvas, 0x5e);
+    auto &flags = raster::state(canvas).flags;
     flags &= ~8u;
     SelectCanvasRaster(canvas, nullptr, (flags >> 4) & 15, -1);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle, canvas, x, y, x+11, y+1);
     flags |= 8;
     SelectCanvasRaster(canvas, nullptr, (flags >> 4) & 15, -1);
@@ -157,9 +159,9 @@ extern "C" void __fastcall OpenLetterGrid(P s, void *)
         s[0x5b2] = 0;
     }
     PaintLetterGrid(s, nullptr, 0);
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), s, 1);
+    gameUI::setFocusCapture(puzzle::manager(), s, 1);
     dispatch(s, 0xac);
-    invoke(0x4c801f, puzzle::manager(), s, 0, 250);
+    gameUI::startTimer(puzzle::manager(), s, 0, {250});
     if (invoke<int>(0x498dfa, s)) *game<BYTE *>(0x5677f7) = 1;
 }
 }
@@ -189,7 +191,7 @@ extern "C" void __fastcall TypeGridLetter(P s,void *,int key)
         }
         if (invoke<int>(0x498dfa,s)) {
             if (result!=3) result = 1;
-            invoke(gameEntry::endDialog,s,0);
+            gameUI::endDialog(s,0);
         } else if (at<int>(s,0x5d7)) {
             invoke(0x4978c1,s);
             if (!at<int>(s,0x5bb)) invoke(0x4977ac,s);

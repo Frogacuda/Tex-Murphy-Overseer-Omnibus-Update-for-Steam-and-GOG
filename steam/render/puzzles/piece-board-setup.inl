@@ -4,7 +4,7 @@ using views::invoke;
 using views::dispatch;
 static P definition(int index) { return game<P>(0x53b8f8)+118*index; }
 static void key(P canvas) {
-    at<Pixel>(canvas,0xd4)=actionIcons::rgb(canvas,252,0,252);
+    raster::state(canvas).key=actionIcons::rgb(canvas,252,0,252);
     canvas[0x5e]|=8;
     SelectCanvasRaster(canvas,nullptr,canvas[0x5e]>>4,-1);
 }
@@ -22,7 +22,7 @@ extern "C" P __fastcall CreatePiecePuzzle(P self,void *,int index) {
                        0x10c8,0x11f5,0x11ff,0x1203}) at<int>(self,offset)=0;
     self[0x10cc]=self[0x120a]=self[0x11fd]=self[0x11fe]=0;
     memset(self+0x117d,0,120);
-    memset(self+0x548,0,50*58);
+    memset(pieces::item(self,0),0,50*sizeof(pieces::Data));
     memset(self+0x10dd,0,40*4);
     at<int>(self,0x121)=index;
     at<int>(self,0x115)=at<int>(def,0x1e);
@@ -94,105 +94,81 @@ extern "C" void __fastcall InitializeBoardPieces(P self,void *) {
     invoke(gameEntry::closeStream,reader,archive);
     if (self[0x120a]) return;
     for (int i=0;i<count;++i) {
-        P piece=self+0x548+58*i,pose=save+2+i*6;
+        P piece=pieces::item(self,i),pose=save+2+i*6;
+        auto &part=pieces::info(piece);
         for (int j=0;j<def[0x1d];++j) {
-            at<P>(piece,0x26+j*4)=dispatch<P>(self,0xec,i,int(def[0x1d]),j);
-            piece[0x30+j]=BYTE(j);
+            part.frames[j]=dispatch<P>(self,0xec,i,int(def[0x1d]),j);
+            part.frameOrientation[j]=BYTE(j);
         }
-        at<int>(piece,0)=i;
-        P image=at<P>(piece,4)=at<P>(piece,0x26);
-        piece[0x2f]=0;
-        piece[0x2e]=def[0x1d];
-        piece[0x22]=def[0x22];
+        part.id=i;
+        P image=part.image=part.frames[0];
+        part.activeFrame=0;
+        part.frameCount=def[0x1d];
+        part.rotationStep=def[0x22];
         int left=at<short>(pose,0),top=at<short>(pose,2);
-        at<Region>(piece,8)={left,top,left+at<int>(image,8)-1,top+at<int>(image,12)-1};
-        piece[0x21]=pose[4]; piece[0x23]=pose[5]; piece[0x24]=100; piece[0x25]=def[0x2e];
-        if (piece[0x25]&2) dispatch(self,0xe0,piece);
+        part.bounds={left,top,left+raster::state(image).width-1,top+raster::state(image).height-1};
+        part.orientation=pose[4];
+        part.order=pose[5];
+        part.scale=100;
+        part.flags=def[0x2e];
+        if (part.flags&2) dispatch(self,0xe0,piece);
         else {
-            at<int>(piece,0x18)=at<short>(self,0x13c+4*i);
-            at<int>(piece,0x1c)=at<short>(self,0x13e +4*i);
-            piece[0x20]=BYTE(i);
+            part.x=at<short>(self,0x13c+4*i);
+            part.y=at<short>(self,0x13e +4*i);
+            part.index=BYTE(i);
         }
     }
     P canvas=at<P>(self,0x105);
     P rows=at<P>(self,0x125)=views::allocate(longest*4);
-    P pixels=at<P>(self,0x129)=views::allocate(area*((at<int>(canvas,16)+7)/8));
+    P pixels=at<P>(self,0x129)=views::allocate(area*((raster::state(canvas).bits+7)/8));
     if (!rows || !pixels) { self[0x120a]=1; return; }
     at<P>(self,0x109)=dispatch<P>(canvas,0x18,0,0,rows,pixels);
-    at<P>(self,0x109c)=at<P>(self,0x10a0)=nullptr;
+    pieces::last(self)=pieces::first(self)=nullptr;
     for (int i=0;i<count;++i) {
-        P piece=self+0x548;
-        for (int j=1;j<count && piece[0x23]!=i;++j) piece+=58;
-        invoke(0x432d6b,self,piece);
-        int rotation=piece[0x21];
-        piece[0x21]=0;
-        invoke(0x435187,self,piece,rotation,0);
+        P piece=pieces::item(self,0);
+        for (int j=1;j<count && pieces::info(piece).order!=i;++j) piece=pieces::item(self,j);
+        gameUI::appendPiece(self,piece);
+        auto &part=pieces::info(piece);
+        int rotation=part.orientation;
+        part.orientation=0;
+        OrientBoardPiece(self,nullptr,piece,rotation,0);
     }
-    at<P>(self,0x10a4)=at<P>(self,0x109c);
+    at<P>(self,0x10a4)=pieces::last(self);
     invoke(0x43188d,self);
     dispatch(self,0xfc);
-    invoke(gameEntry::setFocusCapture,puzzle::manager(),self,1);
+    gameUI::setFocusCapture(puzzle::manager(),self,1);
     dispatch(self,0xac);
-    invoke(0x4c801f,puzzle::manager(),self,101,1000);
-    invoke(0x4c801f,puzzle::manager(),self,231,100);
+    gameUI::startTimer(puzzle::manager(), self, 101, {1000});
+    gameUI::startTimer(puzzle::manager(), self, 231, {100});
 }
 
 extern "C" void __fastcall ShowBoardStatus(P self,void *,int show) {
-    bool large=at<int>(itemResources::screen(),12)>480;
     int &width=at<int>(self,0x10cd);
     P canvas=at<P>(self,0x105);
     if (show) {
         P strings=gameAbi::slot(gameSlot::resources),font=invoke<P>(gameEntry::findBitmapFont,strings,30008);
         char label[76]{};
-        invoke(gameEntry::getString,strings,77,label,75);
+        gameUI::getString(strings,77,label,75);
         width=invoke<int>(gameEntry::bitmapTextWidth,font,label);
-        auto draw=[&](P target,int y) {
-            P old=at<P>(target,0x64);
-            at<P>(target,0x64)=font;
-            if (!large) {
-                actionIcons::rgb(target,0,0,0);
-                at<int>(target,0x58)=1;
-                invoke(gameEntry::drawCanvasRectangle,target,0,y,width+9,y+19);
-            }
-            actionIcons::rgb(target,0,148,252);
-            invoke(gameEntry::copyBitmapText,target,5,y,label);
-            at<P>(target,0x64)=old;
-        };
-        if (large) { controlPaint::Paint paint(nullptr); draw(paint.canvas,580); }
-        else draw(canvas,460);
+        P old=raster::state(canvas).font;
+        raster::state(canvas).font=font;
+        actionIcons::rgb(canvas,0,0,0);
+        raster::state(canvas).filled=1;
+        invoke(gameEntry::drawCanvasRectangle,canvas,0,460,width+9,479);
+        actionIcons::rgb(canvas,0,148,252);
+        invoke(gameEntry::copyBitmapText,canvas,5,460,label);
+        raster::state(canvas).font=old;
         invoke(0x4da4b2,strings,font);
     } else {
         controlPaint::Paint paint(nullptr);
-        if (large) {
-            key(paint.canvas);
-            at<int>(paint.canvas,0x58)=1;
-            actionIcons::rgb(paint.canvas,0,0,0);
-            invoke(gameEntry::drawCanvasRectangle,paint.canvas,0,580,width+9,599);
-        } else {
-            Region r{0,460,width+9,479};
-            CopyCanvasRegion(canvas,nullptr,0,460,at<P>(self,0x101),r);
-            CopyCanvasRegion(paint.canvas,nullptr,at<int>(self,0x14),at<int>(self,0x18)+460,canvas,r);
-        }
+        Region r{0,460,width+9,479};
+        CopyCanvasRegion(canvas,nullptr,0,460,at<P>(self,0x101),r);
+        CopyCanvasRegion(paint.canvas,nullptr,at<int>(self,0x14),at<int>(self,0x18)+460,canvas,r);
     }
     self[0x10cc]=BYTE(show!=0);
 }
 
-extern "C" void __fastcall PaintPuzzleMatte(P self,void *) {
-    P screen=itemResources::screen();
-    if (at<int>(screen,12)==480) return;
-    controlPaint::Paint paint(nullptr);
-    P canvas=paint.canvas;
-    int right=at<int>(screen,8)-1,bottom=at<int>(screen,12)-1;
-    auto r=at<Region>(self,0x14);
-    actionIcons::rgb(canvas,0,0,0);
-    at<int>(canvas,0x58)=1;
-    SelectCanvasRaster(canvas,nullptr,0,-1);
-    if (r.top>0) invoke(gameEntry::drawCanvasRectangle,canvas,0,0,right,r.top-1);
-    if (r.left>0) invoke(gameEntry::drawCanvasRectangle,canvas,0,r.top,r.left-1,r.bottom);
-    if (r.right<right) invoke(gameEntry::drawCanvasRectangle,canvas,r.right+1,r.top,right,r.bottom);
-    if (r.bottom<bottom) invoke(gameEntry::drawCanvasRectangle,canvas,0,r.bottom+1,right,bottom);
-    at<int>(canvas,0x58)=0;
-    actionIcons::rgb(canvas,32,32,32);
-    invoke(gameEntry::drawCanvasRectangle,canvas,r.left-1,r.top-1,r.right+1,r.bottom+1);
+// Retain the shared virtual slot. The compositor clears outside the board.
+extern "C" void __fastcall PaintPuzzleMatte(P,void *) {
 }
 }

@@ -20,7 +20,8 @@ struct CanvasRecord {
     unsigned short linePattern, flags;
     unsigned reserved60;
     unsigned char *font;
-    unsigned reserved68[4];
+    unsigned char *smoothFont;
+    unsigned reserved6c[3];
     unsigned short *depthBuffer;
     void *backing;
     unsigned reserved80[4];
@@ -40,6 +41,10 @@ struct CanvasRecord {
     unsigned char *sourcePalette, *sourcePixels;
 };
 static_assert(sizeof(CanvasRecord) == 0xf8);
+static_assert(offsetof(CanvasRecord,width)==8 && offsetof(CanvasRecord,height)==12 && offsetof(CanvasRecord,bits)==16);
+static_assert(offsetof(CanvasRecord,penX)==0x4c && offsetof(CanvasRecord,penY)==0x50);
+static_assert(offsetof(CanvasRecord,filled)==0x58 && offsetof(CanvasRecord,font)==0x64);
+static_assert(offsetof(CanvasRecord,smoothFont)==0x68);
 static_assert(offsetof(CanvasRecord, pixels) == 0x44 && offsetof(CanvasRecord, flags) == 0x5e);
 static_assert(offsetof(CanvasRecord, depthBuffer) == 0x78 && offsetof(CanvasRecord, ink) == 0x90);
 static_assert(offsetof(CanvasRecord, scaleX) == 0xa4 && offsetof(CanvasRecord, padFirst) == 0xc8);

@@ -26,7 +26,7 @@ extern "C" int __cdecl NamedOptions(const char *name)
 
 extern "C" int __fastcall ChooseProfile(P self, void *)
 {
-    P input = views::invoke<P>(gameEntry::dialogItem, self, 2008);
+    P input = gameUI::dialogItem(self, 2008);
     char name[33]{};
     views::invoke(0x4cf9c1, input, name, 32);
     name[31] = 0;
@@ -61,7 +61,7 @@ extern "C" void __fastcall ProfileClick(P self, void *, P widget, int event)
         [[fallthrough]];
     case 2:
         at<gameAbi::Method<void,int>>(at<P>(self, 0), 0xa8)(self, 1);
-        views::invoke(gameEntry::endDialog, self, id == 1 ? 1 : 0);
+        gameUI::endDialog(self, id == 1 ? 1 : 0);
         break;
     case 9:
         at<gameAbi::Method<void>>(at<P>(self, 0), 0x14)(self);
@@ -72,7 +72,7 @@ extern "C" void __fastcall ProfileClick(P self, void *, P widget, int event)
             char name[256]{};
             int index = views::invoke<int>(gameEntry::currentSelection, widget);
             views::invoke<int>(0x4e53ad, widget, index, name);
-            P input = views::invoke<P>(gameEntry::dialogItem, self, 2008);
+            P input = gameUI::dialogItem(self, 2008);
             views::invoke(0x4cfa2f, input, name, 1);
         }
         break;
@@ -103,7 +103,7 @@ extern "C" int __fastcall WindowMessageDialog(P, void *, const char *text, const
                                               unsigned flags)
 {
     alignas(4) unsigned char dialog[0x118]{};
-    P previous = at<P>(puzzle::manager(), 8);
+    P previous = gameView::windows().focus;
     views::invoke<P>(gameEntry::initGameMessage, dialog, text, caption, flags);
     int result = views::invoke<int>(gameEntry::runModalDialog, dialog);
     if (previous) at<gameAbi::Method<void>>(at<P>(previous, 0), 0xac)(previous);
@@ -119,7 +119,7 @@ extern "C" void __cdecl ReportFileError(int success, const char *file)
     const char *format = views::invoke<char *>(gameEntry::lookupGameString, resources, 37);
     std::snprintf(text, sizeof(text), format, file);
     auto caption = views::invoke<char *>(gameEntry::lookupGameString, resources, 36);
-    WindowMessageDialog(at<P>(puzzle::manager(), 4), nullptr, text, caption, 2);
+    WindowMessageDialog(gameView::windows().root, nullptr, text, caption, 2);
 }
 
 extern "C" P __fastcall InitBriefing(P self, void *, unsigned id)

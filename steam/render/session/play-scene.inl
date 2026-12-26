@@ -24,7 +24,7 @@ extern "C" P __fastcall CreatePlayScene(P self, void *, unsigned index)
     P art=at<P>(self,0x101)=game<P(__cdecl *)(P,P)>(gameEntry::loadPanelArt)(at<P>(info,4),at<P>(info,8));
     if (!art) return self;
     pieceBoard::key(art);
-    pieceBoard::key(at<P>(puzzle::manager(),0x1c));
+    pieceBoard::key(gameView::windows().screen);
     invoke(gameEntry::customizeDialog,self,art,0,at<P>(self,0x19a),8,16,0,0,640,480);
     at<int>(self,0x189)=info[16];
     self[0x4da]=0;
@@ -32,7 +32,7 @@ extern "C" P __fastcall CreatePlayScene(P self, void *, unsigned index)
     self[0x195]=info[18];
     at<int>(self,0x191)=info[19];
     at<int>(self,0x18d)=1;
-    invoke(gameEntry::getString,resources,at<int>(info,0x1d),self+0x111,40);
+    gameUI::getString(resources,at<int>(info,0x1d),self+0x111,40);
     at<int>(self,0x10d)=at<int>(info,0x21);
     at<int>(self,0x1a9)=at<int>(info,0x58);
     P record=at<P>(self,0x1ad)=invoke<P>(0x446263,game<P>(gameSlot::profile),at<int>(info,20),0,0);

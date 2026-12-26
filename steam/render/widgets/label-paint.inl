@@ -1,8 +1,8 @@
 namespace controlPaint {
 void position(P canvas, int x, int y)
 {
-    at<int>(canvas, 0x4c) = x;
-    at<int>(canvas, 0x50) = y;
+    raster::state(canvas).penX = x;
+    raster::state(canvas).penY = y;
 }
 }
 
@@ -10,7 +10,7 @@ extern "C" void __fastcall PaintStaticLabel(P self, void *)
 {
     using views::invoke;
     using namespace controlPaint;
-    if (!invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 2)) return;
+    if (!gameUI::isVisible(self) || (self[0x2c] & 2)) return;
     auto box = at<raster::Region>(self, 0x14);
     bool disabled = self[0x2c] & 8;
     if (self[0x2d] & 2) {
@@ -29,7 +29,7 @@ extern "C" void __fastcall PaintStaticLabel(P self, void *)
         unsigned char line[256]{};
         P next = invoke<P>(0x4ea0ed, self, text, line, box.width(), canvas);
         if (!line[0]) break;
-        P font = at<P>(canvas, 0x68);
+        P font = raster::state(canvas).smoothFont;
         int width = invoke<int>(0x4b443b, font, line);
         int x = box.left + box.width() / 2 - width / 2 + 1;
         if (self[0x2c] & 0x10) x = box.left;
@@ -54,7 +54,7 @@ extern "C" void __fastcall PaintGroupFrame(P self, void *)
     controlPaint::Paint paint(self);
     P canvas = paint.canvas;
     bool captioned = self[0x2e] & 2;
-    if (captioned) box.top += at<P>(at<P>(canvas, 0x68), 0)[9] * 2 / 3;
+    if (captioned) box.top += at<P>(raster::state(canvas).smoothFont, 0)[9] * 2 / 3;
     invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
     if (!captioned) invoke(gameEntry::lowerBorder, self, canvas, box);
     if (self[0x2e] & 1)
@@ -64,7 +64,7 @@ extern "C" void __fastcall PaintGroupFrame(P self, void *)
         int x = box.left + 5;
         pen(self, canvas, 0x56);
         position(canvas, box.right, box.top);
-        int width = invoke<int>(0x4b443b, at<P>(canvas, 0x68), label);
+        int width = invoke<int>(0x4b443b, raster::state(canvas).smoothFont, label);
         invoke(gameEntry::canvasLineTo, canvas, x + width, box.top);
         position(canvas, x, box.top);
         invoke(gameEntry::canvasLineTo, canvas, box.left, box.top);
@@ -95,7 +95,7 @@ extern "C" char *__fastcall WrapControlLine(P, void *, char *text, char *out, in
         if (text[i] == ' ') space = i;
         out[i] = text[i];
         out[i+1] = 0;
-        if (views::invoke<int>(0x4b443b, at<P>(canvas, 0x68), out) <= width) continue;
+        if (views::invoke<int>(0x4b443b, raster::state(canvas).smoothFont, out) <= width) continue;
         if (space < 0) {
             out[i] = 0;
             return i ? text+i : nullptr;

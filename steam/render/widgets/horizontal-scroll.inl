@@ -38,18 +38,18 @@ static void arrow(P self, P canvas, int x, int y, bool released, int direction)
     invoke(released ? gameEntry::raiseBorder : gameEntry::lowerBorder, self, canvas, box);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     controlPaint::pen(self, canvas, 0x50);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle, canvas, x+1, y+1, box.right-1, box.bottom-1);
     int center = (size-1)/2 + !released;
     x += center + (direction > 0 ? 3 : -4);
     y += center;
     if (self[0x2c] & 8) controlPaint::pen(self, canvas, 0x56);
-    else at<Pixel>(canvas, 0x90) = *game<Pixel *>(0x594058);
+    else raster::state(canvas).ink = *game<Pixel *>(0x594058);
     Pixel pixel{};
     invoke(gameEntry::drawCanvasPixel, canvas, &pixel, x, y);
     for (int i = 1; i <= 3; ++i) {
-        at<int>(canvas, 0x4c) = x - direction*i;
-        at<int>(canvas, 0x50) = y-i;
+        raster::state(canvas).penX = x - direction*i;
+        raster::state(canvas).penY = y-i;
         invoke(gameEntry::canvasLineTo, canvas, x - direction*i, y+i);
     }
     int shaft = x + (direction > 0 ? -7 : 4);
@@ -97,7 +97,7 @@ extern "C" void __fastcall PressHorizontalScroll(P self, void *, int x, int y)
         at<int>(self, 0xa0) = at<int>(self, 0x9c);
         at<int>(self, 0xb0) = x;
     } else if (part == Left || part == Right || part == PageLeft || part == PageRight) {
-        views::invoke(0x4c80db, puzzle::manager(), 250, 0, self);
+        gameUI::startTimer(puzzle::manager(), self, 0, {250});
         at<int>(self, 0xb8) = at<int>(self, 0xb4) = 1;
     }
     views::invoke(gameEntry::finishWindowPaint, puzzle::manager());
@@ -110,10 +110,10 @@ extern "C" void __fastcall ReleaseHorizontalScroll(P self, void *, int x, int y)
     int before = position;
     P manager = puzzle::manager();
     if (at<int>(self, 0xb4)) {
-        views::invoke(gameEntry::killTimer, manager, 0, self);
+        gameUI::stopTimer(manager, self, 0);
         at<int>(self, 0xb4) = 0;
     }
-    if (at<P>(manager, 0x10) == self) views::invoke(gameEntry::dropCapture, self);
+    if (gameView::windows(manager).capture == self) gameUI::dropCapture(self);
     int part = views::invoke<int>(0x4ea8b1, self, x, y);
     drawButton(self, part, true);
     views::invoke(gameEntry::finishWindowPaint, manager);
@@ -153,8 +153,8 @@ extern "C" void __fastcall DragHorizontalScroll(P self, void *, int x, int y)
         views::dispatch(self, 0xb4);
         P canvas = paint.canvas;
         int old = SelectCanvasRaster(canvas, nullptr, 1, -1);
-        at<Pixel>(canvas, 0x90) = *game<Pixel *>(0x594008);
-        at<int>(canvas, 0x58) = 0;
+        raster::state(canvas).ink = *game<Pixel *>(0x594008);
+        raster::state(canvas).filled = 0;
         int half = bounds.height()/2;
         int center = travel.start+offset;
         views::invoke(gameEntry::drawCanvasRectangle, canvas, center-half-1, bounds.top+1, center+half, bounds.bottom-1);

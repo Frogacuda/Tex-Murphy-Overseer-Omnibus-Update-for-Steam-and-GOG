@@ -15,16 +15,16 @@ P neighbor(P self, bool forward)
 
 extern "C" P __fastcall InitRadio(P self, void *, P label, int x, int y, P parent, int id, unsigned flags)
 {
-    P canvas = at<P>(puzzle::manager(), 0x1c);
+    P canvas = gameView::windows().screen;
     int height = *game<int *>(0x55ea9c);
-    int width = views::invoke<int>(0x4b443b, at<P>(canvas, 0x68), label) + height / 2 + height;
+    int width = views::invoke<int>(0x4b443b, raster::state(canvas).smoothFont, label) + height / 2 + height;
     at<raster::Region>(self, 0x14) = {};
     at<P>(self, 0) = game<P>(0x52a000);
     at<P>(self, 12) = nullptr;
     views::invoke(0x4bedc8, self, label, x, y, width, height + 3, parent, id, flags);
     at<P>(self, 0) = game<P>(0x52e6e8);
     at<int>(self, 0x84) = at<int>(self, 0x88) = at<int>(self, 0x8c) = 0;
-    views::invoke(gameEntry::setRestore, self);
+    gameUI::setRestore(self);
     at<P>(self, 0x90) = views::invoke<P>(0x4c82a7, puzzle::manager());
     return self;
 }
@@ -32,10 +32,10 @@ extern "C" P __fastcall InitRadio(P self, void *, P label, int x, int y, P paren
 extern "C" void __fastcall ReleaseRadio(P self, void *, int x, int y)
 {
     using views::invoke;
-    if (!at<int>(self, 0x88) || !invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 8)) return;
+    if (!at<int>(self, 0x88) || !gameUI::isVisible(self) || (self[0x2c] & 8)) return;
     views::dispatch(self, 0x5c, x, y);
     at<int>(self, 0x88) = 0;
-    invoke(gameEntry::dropCapture, self);
+    gameUI::dropCapture(self);
     if (!at<int>(self, 0x8c)) {
         invoke(0x4d61fe, self);
         return;
@@ -75,7 +75,7 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
 {
     using namespace controlPaint;
     using views::invoke;
-    if (!invoke<int>(gameEntry::isVisible,self)) return;
+    if (!gameUI::isVisible(self)) return;
     auto state=stateOf(self);
     Region box=at<Region>(self,0x14);
     if (self[0x2d]&2) {
@@ -88,7 +88,7 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
     if (!canvas) return;
     if (at<P>(self,16) && at<P>(self,12) && at<P>(self,8))
         BlitCanvas(canvas,nullptr,box.left,box.top,at<P>(self,16));
-    P font=at<P>(canvas,0x68);
+    P font=raster::state(canvas).smoothFont;
     if (!font || !at<P>(font,0)) return;
     int size=at<P>(font,0)[9]-1;
     if (size<=0) return;
@@ -98,7 +98,7 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
     if (P art=at<P>(self,0x90)) {
         int frame=state.radioFrame(checked,pressed);
         int h=at<int>(art,12), dx=(std::max)(0,(box.bottom-box.top-h)/2);
-        at<Pixel>(canvas,0xd4)=actionIcons::rgb(canvas,255,0,255);
+        raster::state(canvas).key=actionIcons::rgb(canvas,255,0,255);
         canvas[0x5e]|=8;
         SelectCanvasRaster(canvas,nullptr,canvas[0x5e]>>4,-1);
         CopyCanvasRegion(canvas,nullptr,box.left+dx,box.top+dx,art,{frame*h,0,(frame+1)*h-1,h-1});
@@ -119,7 +119,7 @@ extern "C" void __fastcall DrawRadioControl(P self, void *)
         diamond(radius,box.top,false);
         if (checked) diamond((size-pad/2)/2,box.top+pad/4,true);
         if (state.focused) {
-            at<Pixel>(canvas,0x90)=*game<Pixel *>(0x594058);
+            raster::state(canvas).ink=*game<Pixel *>(0x594058);
             position(canvas,cx,box.top);
             line(box.left,box.top+radius);
             line(cx,box.top+2*radius);

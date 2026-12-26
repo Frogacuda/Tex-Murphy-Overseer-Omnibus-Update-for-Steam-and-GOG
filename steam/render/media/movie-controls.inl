@@ -18,10 +18,7 @@ try
         return 1;
     MovieClose();
     auto &d = *display;
-    const char *file = path;
-    for (auto p = path; *p; p++)
-        if (*p == '/' || *p == '\\')
-            file = p + 1;
+    const char *file = dvd::fileName(path);
     d.movie.full = _stricmp(file, "TUTORIAL.VOB") == 0;
     auto player = std::make_unique<dvd::Stream>();
     player->open(path);
@@ -93,15 +90,12 @@ try
     return 0;
 }
 OV_FAILURE(1)
-extern "C" LONG WINAPI MovieSeek(DWORD value, int format)
+static LONG seekMovieTicks(int64_t ticks)
 try
 {
     if (!display || !display->player)
         return 1;
-    int64_t t = format ? int64_t(value) * 180
-                       : ((value & 255) * 60 + ((value >> 8) & 255)) * int64_t(dvd::rate) +
-                             ((value >> 16) & 255) * int64_t(6006);
-    display->player->seek(t);
+    display->player->seek(ticks);
     return 0;
 }
 catch (const std::exception &e)
@@ -110,3 +104,9 @@ catch (const std::exception &e)
     return 1;
 }
 OV_FAILURE(1)
+extern "C" LONG WINAPI MovieSeek(DWORD value, int format)
+{
+    return seekMovieTicks(format ? int64_t(value) * 180
+                       : ((value & 255) * 60 + ((value >> 8) & 255)) * int64_t(dvd::rate) +
+                             ((value >> 16) & 255) * int64_t(6006));
+}

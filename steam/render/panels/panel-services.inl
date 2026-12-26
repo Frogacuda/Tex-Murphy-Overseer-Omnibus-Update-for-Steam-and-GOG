@@ -3,7 +3,7 @@ extern "C" void __cdecl ShowConfiguration()
     alignas(4) unsigned char owner[0x78]{};
     InitConfigurationMenu(owner, nullptr, 1);
     if (!owner[0x74]) {
-        P screen = at<P>(gameAbi::slot(gameSlot::windows), 0x1c);
+        P screen = gameView::windows().screen;
         game<void(__cdecl *)(P, P)>(0x4ad590)(
             at<P>(gameAbi::slot(gameSlot::video), 0x1a9e), at<P>(screen, 0x44));
         MenuSession(owner);
@@ -110,9 +110,9 @@ extern "C" int __cdecl ShowHintPrompt()
     auto prompt = [](int id, int buttons) {
         char title[80]{}, text[400]{};
         P resources = gameAbi::slot(gameSlot::resources);
-        views::invoke(gameEntry::getString, resources, 84, title, 80);
-        views::invoke(gameEntry::getString, resources, id, text, 400);
-        return WindowMessageDialog(at<P>(puzzle::manager(), 4), nullptr, text, title, buttons);
+        gameUI::getString(resources, 84, title, 80);
+        gameUI::getString(resources, id, text, 400);
+        return WindowMessageDialog(gameView::windows().root, nullptr, text, title, buttons);
     };
     int result = 0;
     int &enabled = at<int>(gameAbi::slot(gameSlot::settings), 0x16d);
@@ -140,7 +140,7 @@ namespace drivePage
 {
 static P control(P page, int id)
 {
-    return views::invoke<P>(gameEntry::dialogItem, page, id);
+    return gameUI::dialogItem(page, id);
 }
 
 static void setLabel(P field, char letter)
@@ -151,7 +151,7 @@ static void setLabel(P field, char letter)
 
 extern "C" void __fastcall FillDriveLabels(P page, void *)
 {
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     int width = abs(at<int>(page, 0x1c) - at<int>(page, 0x14)) + 1;
     int height = abs(at<int>(page, 0x20) - at<int>(page, 0x18)) + 1;
     views::dispatch(page, 0xbc, (at<int>(screen, 8) - width) / 2,
@@ -181,7 +181,7 @@ extern "C" void __fastcall DrivePageCommand(P page, void *, P sender, int)
             }
         }
         MenuFinish(at<P>(page, 0x109), nullptr, id == IDCANCEL);
-        views::invoke(gameEntry::endDialog, page, 0);
+        gameUI::endDialog(page, 0);
         return;
     }
     if (id == 9) {
@@ -222,9 +222,9 @@ static void applyRoomAudio(P owner, P settings, int oldMode)
             mixer = invoke<P>(0x4f15c0, storage, mode);
         }
     }
-    float gain = at<int>(settings, 0x101) / 100.f;
-    if (mixer) SoundLevel(mixer, nullptr, at<int>(settings, 0x21) ? 0.f : gain);
-    int disabled = at<int>(settings, 0x85);
+    float gain = gameView::preferences(settings).masterLevel / 100.f;
+    if (mixer) SoundLevel(mixer, nullptr, gameView::preferences(settings).effectsMuted ? 0.f : gain);
+    int disabled = gameView::preferences(settings).musicMuted;
     if (at<int>(owner, 0x68) != disabled) {
         if (disabled) ShutdownScore();
         else if (!restart) InitializeScore();
@@ -278,7 +278,7 @@ static void applyGameSettings(P owner, int cancel)
                 P strings = gameAbi::slot(gameSlot::resources);
                 char *title = invoke<char *>(gameEntry::lookupGameString, strings, 16015);
                 char *text = invoke<char *>(gameEntry::lookupGameString, strings, 16016);
-                WindowMessageDialog(at<P>(puzzle::manager(), 4), nullptr, text, title, 2);
+                WindowMessageDialog(gameView::windows().root, nullptr, text, title, 2);
                 game<void(__cdecl *)()>(0x461ca7)();
                 ExitProcess(UINT(-1));
             }
@@ -294,5 +294,5 @@ static void showAdvancedPage(P dialog)
     P advanced = panelSetup::ConfigIconSetup(storage, nullptr, at<int>(dialog, 0x109), at<P>(dialog, 0x101));
     FilmMenuModal(advanced);
     views::dispatch(advanced, 0x9c, 1);
-    views::invoke(gameEntry::endDialog, dialog, 0);
+    gameUI::endDialog(dialog, 0);
 }

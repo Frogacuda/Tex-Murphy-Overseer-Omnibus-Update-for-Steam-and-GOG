@@ -42,7 +42,7 @@ try {
     destroy(gameSlot::movies,0);
     game<Action>(0x46285d)();
     if (P manager=service(gameSlot::windows)) {
-        if (P root=at<P>(manager,4)) views::dispatch(root,0xa8,0);
+        if (P root=gameView::windows(manager).root) views::dispatch(root,0xa8,0);
         destroy(gameSlot::windows,0x4c6b8a);
     }
     destroy(gameSlot::resources,0x4d96e9);

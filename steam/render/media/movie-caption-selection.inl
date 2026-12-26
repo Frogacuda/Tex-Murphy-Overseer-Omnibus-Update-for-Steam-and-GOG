@@ -1,11 +1,11 @@
 namespace captionSelection {
 using views::invoke;
-static void draw(P canvas, P record, bool high)
+static void draw(P canvas, P record, SubtitleLayer *strip)
 {
-    P old = at<P>(canvas,0x68);
-    P font = at<P>(canvas,0x68) = *game<P *>(0x53e860);
+    P old = raster::state(canvas).smoothFont;
+    P font = raster::state(canvas).smoothFont = *game<P *>(0x53e860);
     Pixel color{};
-    at<Pixel>(canvas,0x90) = *invoke<Pixel *>(0x46b253,gameAbi::slot(gameSlot::chapter),&color,at<int>(record,12));
+    raster::state(canvas).ink = *invoke<Pixel *>(0x46b253,gameAbi::slot(gameSlot::chapter),&color,at<int>(record,12));
     char lines[4][512]{};
     char *text = reinterpret_cast<char *>(record+20);
     using Wrap = char *(__cdecl *)(char *,int,int,char *,int *,P,int);
@@ -17,11 +17,20 @@ static void draw(P canvas, P record, bool high)
         text = next;
     }
     for (int i=0;i<count;++i) {
-        at<int>(canvas,0x4c) = game<int *>(0x5403a8)[high];
-        at<int>(canvas,0x50) = game<int *>(0x5403b8)[16*high+4*(count-1)+i];
-        SubtitleLine(canvas,nullptr,lines[i],0);
+        auto paint=[&](int x,int y) {
+            raster::state(canvas).penX=x;
+            raster::state(canvas).penY=y;
+            invoke(gameEntry::drawText,canvas,lines[i],0);
+        };
+        if (strip) {
+            strip->movieLine(raster::state(canvas).width,raster::state(canvas).height,count,i,
+                [&](int y){ return canvasRow(canvas,y); },paint);
+        } else {
+            bool high=raster::state(canvas).height!=480;
+            paint(game<int *>(0x5403a8)[high],game<int *>(0x5403b8)[16*high+4*(count-1)+i]);
+        }
     }
-    at<P>(canvas,0x68) = old;
+    raster::state(canvas).smoothFont = old;
 }
 
 // Walk variable-size records in order. A transcript appends missed cues,
@@ -52,13 +61,18 @@ extern "C" int __fastcall SelectMovieCaption(P seq,void *,int tick)
     alignas(4) unsigned char window[8]{};
     invoke(0x4e95c0,window,list);
     P canvas = invoke<P>(0x4c7a71,puzzle::manager(),P{});
-    bool high = at<int>(at<P>(puzzle::manager(),0x1c),12)!=480;
+    // Only the active movie owns the DVD overlay. Transcripts and other
+    // script sequences may update while the movie dialog is still alive.
+    auto strip = display && display->movieDialog && seq==display->movieDialog+0x105
+        ? &display->subtitles : nullptr;
     if (!seq[0xa4]) {
         if (list) invoke(0x4e9a63,window);
+        else if (strip) strip->clear();
         else {
-            at<int>(canvas,0x58) = 1;
+            raster::state(canvas).filled = 1;
             at<int>(canvas,0x90) = *game<int *>(0x594058);
-            SubtitleClear(canvas,nullptr,0,high ? 500 : 420,high ? 1000 : 640,high ? 600 : 480);
+            int w=raster::state(canvas).width,h=raster::state(canvas).height;
+            invoke(gameEntry::drawCanvasRectangle,canvas,0,h==480 ? 420 : 500,w-1,h-1);
         }
         start = selected;
         first = target;
@@ -69,7 +83,7 @@ extern "C" int __fastcall SelectMovieCaption(P seq,void *,int tick)
     for (int i=first;i<=target;++i,start+=at<int>(start,0)) {
         if (at<int>(start,16)!=language) continue;
         if (list) invoke(0x4e9768,window,start+20,at<int>(start,12));
-        else draw(canvas,start,high);
+        else draw(canvas,start,strip);
     }
     if (list) views::dispatch(list,0xb4);
     current = selected;

@@ -30,9 +30,9 @@ extern "C" void __fastcall InitSelectorPanel(P self, void *)
     if (P button = child(self, 2200)) {
         P canvas = at<P>(button, 0x8c);
         puzzle::keyArtwork(canvas);
-        at<P>(canvas, 0x64) = at<P>(self, 0x196);
+        raster::state(canvas).font = at<P>(self, 0x196);
         char caption[41]{};
-        invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 76, caption, 40);
+        gameUI::getString(gameAbi::slot(gameSlot::resources), 76, caption, 40);
         unsigned char color[4]{84, 124, 168};
         PrintButtonCaption(button, nullptr, caption, color, -1, -1);
     }
@@ -47,7 +47,7 @@ extern "C" void __fastcall SubmitSelector(P self, void *, P control, int event)
 {
     int id = at<int>(control, 0x24);
     if (id != 2200) {
-        if ((id == 1 || id == 2) && event == 100) invoke(gameEntry::endDialog, self, 0);
+        if ((id == 1 || id == 2) && event == 100) gameUI::endDialog(self, 0);
         return;
     }
     int matched = 0;
@@ -59,7 +59,7 @@ extern "C" void __fastcall SubmitSelector(P self, void *, P control, int event)
         dispatch(self, 0xf4);
         if (round == 3) {
             *game<P>(0x5677f7) = 1;
-            invoke(gameEntry::endDialog, self, 0);
+            gameUI::endDialog(self, 0);
         } else invoke(0x427dd8, self);
         return;
     }
@@ -86,7 +86,7 @@ extern "C" void __fastcall HoverSelector(P self, void *, int x, int y)
     }
     if (self[0x53b]) {
         self[0x53b] = 0;
-        invoke(0x4c7f95, puzzle::manager(), self, 0);
+        gameUI::stopTimer(puzzle::manager(), self, 0);
     }
 }
 
@@ -101,7 +101,7 @@ extern "C" void __fastcall RefreshFiveEntries(P self, void *)
         dispatch(edit, 0xac);
     }
     dispatch(self, 0xac);
-    for (int i = 0; i < 5; ++i) invoke(0x4c11eb, child(self, 2700+i));
+    for (int i = 0; i < 5; ++i) gameUI::setOwnerDraw(child(self, 2700+i));
     bool first = !(self[0x249] & 1);
     if (first) invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     dispatch(self, 0xa4);
@@ -136,7 +136,7 @@ extern "C" void __fastcall LayoutMediaPrompt(P self, void *)
     P cancel = child(self, 2);
     int right = at<int>(cancel, 0x1c);
     dispatch(cancel, 0xd4);
-    invoke(gameEntry::disableWindow, cancel);
+    gameUI::disableWindow(cancel);
     auto width = [](P p) { return abs(at<int>(p, 0x1c)-at<int>(p, 0x14))+1; };
     P button = child(self, 0xaca);
     dispatch(button, 0xbc, right-width(button)+1, at<int>(button, 0x18));

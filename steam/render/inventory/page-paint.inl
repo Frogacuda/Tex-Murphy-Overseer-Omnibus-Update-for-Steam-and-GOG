@@ -25,16 +25,16 @@ extern "C" void __fastcall PaintAnswerPage(P self,void *,int show) {
         if (!text) break;
         invoke(gameEntry::copyBitmapText,canvas,100,85+20*row,text);
     }
-    at<int>(canvas,0x58)=0;
+    raster::state(canvas).filled=0;
     auto button = [&](int id,bool enabled,P text) {
-        P child = invoke<P>(gameEntry::dialogItem,self,id);
+        P child = gameUI::dialogItem(self,id);
         if (!child) return;
-        if (!enabled) return invoke(gameEntry::disableWindow,child);
+        if (!enabled) return gameUI::disableWindow(child);
         Region r = local(self,at<Region>(child,0x14));
         actionIcons::rgb(canvas,0,192,0);
         invoke(gameEntry::copyBitmapText,canvas,r.left+4,r.top+3,text);
         invoke(gameEntry::drawCanvasRectangle,canvas,r);
-        invoke(gameEntry::enableWindow,child);
+        gameUI::enableWindow(child);
     };
     button(2096,page>0,self+0xc47);
     button(2095,page<at<int>(self,0xc8f),self+0xc65);
@@ -43,7 +43,7 @@ extern "C" void __fastcall PaintAnswerPage(P self,void *,int show) {
 
 extern "C" void __fastcall PaintTabFace(P self,void *,int tab,int state) {
     if (tab<0) return;
-    P child = invoke<P>(gameEntry::dialogItem,self,2700+tab);
+    P child = gameUI::dialogItem(self,2700+tab);
     if (!child) return;
     P sheet = at<P>(self,0x139+8*tab);
     int w=at<int>(sheet,8), h=at<int>(sheet,12)/2;
@@ -55,28 +55,28 @@ extern "C" void __fastcall PaintTabFace(P self,void *,int tab,int state) {
 extern "C" void __fastcall SelectMenuNote(P self,void *,int index) {
     auto &current=at<int>(self,0x5fd);
     if (current==index) return;
-    P child = index<0 ? self : invoke<P>(gameEntry::dialogItem,self,2350+index);
+    P child = index<0 ? self : gameUI::dialogItem(self,2350+index);
     if (child) dispatch(child,0xac);
-    P panel = invoke<P>(gameEntry::dialogItem,self,2044);
+    P panel = gameUI::dialogItem(self,2044);
     current=index;
     if (!panel) return;
     Region r=local(self,at<Region>(panel,0x14));
     P canvas=at<P>(self,0x101);
     actionIcons::rgb(canvas,252,228,188);
-    at<int>(canvas,0x58)=1;
+    raster::state(canvas).filled=1;
     invoke(gameEntry::drawCanvasRectangle,canvas,r);
     if (index>=0) {
         int length{},width{},y=r.top+3;
         unsigned char note[301]{};
         game<void(__cdecl *)(int,int,P,int,int *)>(0x48fd30)(300+10*index,-1,note,300,&length);
-        P font=at<P>(canvas,0x68)=at<P>(self,0x605);
+        P font=raster::state(canvas).smoothFont=at<P>(self,0x605);
         actionIcons::rgb(canvas,8,8,8);
         using Wrap=P(__cdecl *)(P,int,int,P,int *,P,int);
         for (P text=note; text && *text;) {
             unsigned char line[301]{};
             P next=game<Wrap>(gameEntry::wrapMovieCaption)(text,r.right-r.left-3,0,line,&width,font,1);
-            at<int>(canvas,0x4c)=r.left+4;
-            at<int>(canvas,0x50)=y;
+            raster::state(canvas).penX=r.left+4;
+            raster::state(canvas).penY=y;
             invoke(gameEntry::drawText,canvas,line,0);
             y+=at<P>(font,0)[9]+(text==note?6:0);
             if (next==text) break;
@@ -91,17 +91,17 @@ extern "C" void __fastcall DrawAnswerGlyph(P self,void *,P item) {
     char text[]={char(self[0x4db+index]),0};
     controlPaint::Paint paint(nullptr);
     P canvas=paint.canvas;
-    auto &flags=at<unsigned short>(canvas,0x5e);
+    auto &flags=raster::state(canvas).flags;
     flags|=8;
     invoke(gameEntry::selectCanvasRaster,canvas,(flags>>4)&15,-1);
     unsigned color{};
-    at<unsigned>(canvas,0xd4)=*dispatch<unsigned *>(canvas,0x28,&color,252,0,252);
+    raster::state(canvas).key=*dispatch<unsigned *>(canvas,0x28,&color,252,0,252);
     actionIcons::rgb(canvas,240,240,240);
-    P font=at<P>(canvas,0x68)=at<P>(self,0x4e1);
+    P font=raster::state(canvas).smoothFont=at<P>(self,0x4e1);
     Region r=at<Region>(item,8);
     int w=invoke<int>(0x4b434c,font,int(BYTE(text[0])),0);
-    at<int>(canvas,0x4c)=r.left+(abs(r.right-r.left)+1-w)/2;
-    at<int>(canvas,0x50)=r.top+15;
+    raster::state(canvas).penX=r.left+(abs(r.right-r.left)+1-w)/2;
+    raster::state(canvas).penY=r.top+15;
     invoke(gameEntry::copyCanvasRegion,canvas,r.left,r.top,at<P>(self,0x101),local(self,r));
     invoke(gameEntry::drawText,canvas,text,0);
 }
@@ -109,7 +109,7 @@ extern "C" void __fastcall DrawAnswerGlyph(P self,void *,P item) {
 extern "C" void __fastcall PaintChoiceNotes(P self,void *,int reload) {
     if (reload) invoke(0x476f41,self);
     P canvas=at<P>(self,0xe8);
-    auto &flags=at<unsigned short>(canvas,0x5e);
+    auto &flags=raster::state(canvas).flags;
     flags&=~8u;
     invoke(gameEntry::selectCanvasRaster,canvas,(flags>>4)&15,-1);
     invoke(gameEntry::blitCanvas,canvas,0,0,at<P>(self,0x84));

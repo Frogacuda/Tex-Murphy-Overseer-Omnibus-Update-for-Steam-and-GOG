@@ -26,7 +26,7 @@ using controlPaint::pen;
 
 void enableTransparency(P canvas)
 {
-    auto &flags = at<unsigned short>(canvas, 0x5e);
+    auto &flags = raster::state(canvas).flags;
     flags |= 8;
     invoke(gameEntry::selectCanvasRaster, canvas, (flags >> 4) & 15, -1);
 }
@@ -47,7 +47,7 @@ extern "C" void __fastcall PaintListRow(P self, void *, P canvas, int index, int
     unsigned style = at<unsigned>(self, 0x2c);
     bool selected = !(style & 0x4000) &&
         ((style & 0x40000000) ? (item[4] & 1) : s.selection == index);
-    bool focus = at<P>(puzzle::manager(), 8) == self;
+    bool focus = gameView::windows().focus == self;
     if (style & 0x200) {
         int flags = (style & 8 ? 4 : 0) | (selected ? (focus ? 17 : 1) : 0);
         DrawItem draw{self, canvas, row, 0x83, at<int>(self, 0x24), index, flags, at<unsigned>(item, 0)};
@@ -55,13 +55,13 @@ extern "C" void __fastcall PaintListRow(P self, void *, P canvas, int index, int
         return;
     }
     invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     if (style & 8) pen(self, canvas, 0x6e);
     pen(self, canvas, selected ? 0x71 : 0x50);
     invoke(gameEntry::drawCanvasRectangle, canvas, row);
     enableTransparency(canvas);
-    at<int>(canvas, 0x4c) = row.left + 1;
-    at<int>(canvas, 0x50) = row.top + 1;
+    raster::state(canvas).penX = row.left + 1;
+    raster::state(canvas).penY = row.top + 1;
     if (style & 8) pen(self, canvas, 0x6b);
     pen(self, canvas, selected ? (focus ? 0x65 : 0x74) : 0x5c);
     // The tab separates the visible label from the stored value.
@@ -76,12 +76,12 @@ extern "C" void __fastcall UpdateListRows(P self, void *, int oldSelection, int 
 {
     using namespace listControl;
     using namespace controlPaint;
-    if (!invoke<int>(gameEntry::isVisible, self)) return;
+    if (!gameUI::isVisible(self)) return;
     controlPaint::Paint paint(self);
     P canvas = paint.canvas;
     Region area = interior(self, canvas);
     enableTransparency(canvas);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     auto &s = state(self);
     bool changed = oldSelection != s.selection;
     if (changed && oldSelection >= 0) PaintListRow(self, nullptr, canvas, oldSelection, oldTop);
@@ -108,7 +108,7 @@ extern "C" void __fastcall PaintListControl(P self, void *)
 {
     using namespace listControl;
     using namespace controlPaint;
-    if (!invoke<int>(gameEntry::isVisible,self)) return;
+    if (!gameUI::isVisible(self)) return;
     auto &s = state(self);
     Region box = at<Region>(self,0x14);
     if (!s.hideScrollBar) {
@@ -117,10 +117,10 @@ extern "C" void __fastcall PaintListControl(P self, void *)
     }
     controlPaint::Paint paint(self);
     P canvas = paint.canvas;
-    invoke(at<P>(puzzle::manager(),8)==self ? gameEntry::raiseBorder : gameEntry::lowerBorder,self,canvas,box);
+    invoke(gameView::windows().focus==self ? gameEntry::raiseBorder : gameEntry::lowerBorder,self,canvas,box);
     Region rest = interior(self,canvas);
     enableTransparency(canvas);
-    at<int>(canvas,0x58) = 1;
+    raster::state(canvas).filled = 1;
     for (int i=s.top;i<s.count && i<=s.top+s.visible;++i) {
         PaintListRow(self,nullptr,canvas,i,-1);
         rest.top += s.rowHeight;
@@ -137,7 +137,7 @@ extern "C" void __fastcall AppendWrappedRows(P self, void *, const char *text, u
     P list = at<P>(self,0);
     if (!list || !text) return;
     int width = invoke<int>(0x4e5b1b,list)-2 * *game<int *>(0x55ea98);
-    P font = at<P>(at<P>(puzzle::manager(),0x1c),0x68);
+    P font = raster::state(gameView::windows().screen).smoothFont;
     while (*text) {
         char row[256]{};
         unsigned used = 0, split = 0;

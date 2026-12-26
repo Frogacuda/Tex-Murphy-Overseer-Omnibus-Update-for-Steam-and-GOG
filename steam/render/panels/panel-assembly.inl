@@ -13,22 +13,22 @@ static void open(P self,P parent,unsigned table)
 
 extern "C" P __fastcall InitGamePanels(P self,void *)
 {
-    P parent = at<P>(puzzle::manager(),4);
+    P parent = gameView::windows().root;
     open(self,parent,0x52ad58);
     Region box = at<Region>(parent,0x14);
     invoke(gameEntry::windowSize,self,box.right,box.bottom,1);
     at<int>(self,0xa8) = 0;
     at<int>(self,0xa4) = 0xabcd;
-    bool high = at<int>(at<P>(puzzle::manager(),0x1c),12)==600;
+    bool high = raster::state(gameView::windows().screen).height==600;
     P button = views::allocate(0x128);
-    if (button) button = Caption(button,nullptr,high ? 140 : 60,5,520,105,self);
+    if (button) button = Caption(button,nullptr,captionCenter(520),5,520,105,self);
     at<P>(self,0xc4) = button;
-    if (button) invoke(gameEntry::disableWindow,button);
+    if (button) gameUI::disableWindow(button);
     auto child = [&](int field,int size,int constructor,bool disabled=false) {
         P panel = views::allocate(size);
         if (panel) panel = invoke<P>(constructor,panel,self);
         at<P>(self,field) = panel;
-        if (disabled && panel) invoke(gameEntry::disableWindow,panel);
+        if (disabled && panel) gameUI::disableWindow(panel);
     };
     child(0xbc,0x154,0x47d42a);
     child(0xb4,0xf4,0x407600);
@@ -65,7 +65,7 @@ extern "C" P __fastcall CreatePuzzleReadout(P self,void *,P owner,int mode,int b
     P font = at<P>(self,0xc8) = invoke<P>(gameEntry::findBitmapFont,strings,fontId);
     if (!*game<P>(0x53acd0)) {
         constexpr int targets[] = {0x563e28,0x563d78,0x563db8,0x563e00,0x563dd8,0x563d98};
-        for (int i=0;i<6;++i) invoke(gameEntry::getString,strings,53+i,game<P>(targets[i]),30);
+        for (int i=0;i<6;++i) gameUI::getString(strings,53+i,game<P>(targets[i]),30);
         *game<P>(0x53acd0) = 1;
     }
     at<int>(self,0xd8) = mode;
@@ -86,7 +86,7 @@ extern "C" P __fastcall CreatePuzzleReadout(P self,void *,P owner,int mode,int b
     int digits = *game<int *>(0x563df8) = measure(game<P>(0x53acc0));
     int timeWidth = *game<int *>(0x563e20) = flags&64 ? 0 : measure(game<P>(0x53acc8));
     int width = labels+20+std::max(digits+10,visibleRow(flags,3) ? timeWidth : 0);
-    int screen = at<int>(at<P>(puzzle::manager(),0x1c),8);
+    int screen = raster::state(gameView::windows().screen).width;
     at<Region>(self,0x14) = at<Region>(self,0xb4) = Region{screen-width,0,screen-1,rows*at<short>(font,19)+9};
     return self;
 }
@@ -118,22 +118,22 @@ extern "C" void __fastcall PaintPuzzleReadout(P self,void *,P canvas,int repaint
     int flags = at<int>(self,0xcc);
     if (!(flags&128) || *game<P>(0x567691)!=1 || !update(self,flags,repaint)) return;
     P manager = puzzle::manager();
-    bool primary = canvas==at<P>(manager,0x1c);
+    bool primary = canvas==gameView::windows(manager).screen;
     if (primary) invoke(gameEntry::beginWindowPaint,manager,P{});
-    P font = at<P>(self,0xc8), saved = at<P>(canvas,0x64);
-    Pixel key = at<Pixel>(canvas,0xd4);
-    unsigned short mode = at<unsigned short>(canvas,0x5e);
-    at<P>(canvas,0x64) = font;
+    P font = at<P>(self,0xc8), saved = raster::state(canvas).font;
+    Pixel key = raster::state(canvas).key;
+    unsigned short mode = raster::state(canvas).flags;
+    raster::state(canvas).font = font;
     invoke(gameEntry::selectCanvasRaster,canvas,0,-1);
-    at<Pixel>(canvas,0xd4) = actionIcons::rgb(canvas,0,0,0);
+    raster::state(canvas).key = actionIcons::rgb(canvas,0,0,0);
     canvas[0x5e] &= ~8;
     invoke(gameEntry::selectCanvasRaster,canvas,canvas[0x5e]>>4,-1);
     Region box = at<Region>(self,0xb4);
     if (repaint&2) {
-        at<int>(canvas,0x58) = 1;
+        raster::state(canvas).filled = 1;
         actionIcons::rgb(canvas,0,0,0);
         invoke(gameEntry::drawCanvasRectangle,canvas,box);
-        at<int>(canvas,0x58) = 0;
+        raster::state(canvas).filled = 0;
         actionIcons::rgb(canvas,0,148,252);
         for (int i=1;i<=2;++i)
             invoke(gameEntry::drawCanvasRectangle,canvas,box.left+i,box.top+i,box.right-i,box.bottom-i);
@@ -159,9 +159,9 @@ extern "C" void __fastcall PaintPuzzleReadout(P self,void *,P canvas,int repaint
         }
         y += at<short>(font,19);
     }
-    at<P>(canvas,0x64) = saved;
-    at<Pixel>(canvas,0xd4) = key;
-    at<unsigned short>(canvas,0x5e) = mode;
+    raster::state(canvas).font = saved;
+    raster::state(canvas).key = key;
+    raster::state(canvas).flags = mode;
     invoke(gameEntry::selectCanvasRaster,canvas,(mode>>4)&15,-1);
     if (primary) invoke(gameEntry::finishWindowPaint,manager);
 }
@@ -174,14 +174,14 @@ extern "C" void __fastcall ShowChapterArtwork(P self,void *,int index)
     P &art = at<P>(self,0x84);
     art = LoadPanelArt(game<char *>(0x53adb8),game<char *>(0x53ad38)+13*index);
     if (!art) return;
-    P screen = at<P>(puzzle::manager(),0x1c);
+    P screen = gameView::windows().screen;
     int x = (at<int>(screen,8)-at<int>(art,8))/2;
     int y = (at<int>(screen,12)-at<int>(art,12))/2;
     {
         controlPaint::Paint paint(nullptr);
         P canvas = paint.canvas;
-        at<Pixel>(canvas,0x90) = *game<Pixel *>(0x594058);
-        at<int>(canvas,0x58) = 1;
+        raster::state(canvas).ink = *game<Pixel *>(0x594058);
+        raster::state(canvas).filled = 1;
         bool low = at<int>(screen,12)==480;
         TitleBackdrop(canvas,nullptr,0,0,low ? 640 : 800,low ? 480 : 600);
         auto r = at<raster::Region>(art,0x20);
@@ -205,11 +205,11 @@ extern "C" void __fastcall PaintMeridiem(P self,void *,P choice)
     area.right += x;
     area.top += y;
     area.bottom += y;
-    at<int>(canvas,0x58) = 1;
+    raster::state(canvas).filled = 1;
     actionIcons::rgb(canvas,0,0,0);
     views::invoke(gameEntry::drawCanvasRectangle,canvas,area);
     P text = self+(at<int>(choice,0x1c)<12 ? 0x54c : 0x556);
-    P font = at<P>(canvas,0x64) = at<P>(self,0x196);
+    P font = raster::state(canvas).font = at<P>(self,0x196);
     int width = views::invoke<int>(gameEntry::bitmapTextWidth,font,text);
     actionIcons::rgb(canvas,255,87,21);
     views::invoke(gameEntry::copyBitmapText,canvas,x+(43-width)/2,y,text);

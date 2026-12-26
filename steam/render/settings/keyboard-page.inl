@@ -113,7 +113,7 @@ try
             if (P c = item(dialog, id))
             {
                 game<gameAbi::Method<void>>(0x4c1020)(c); // MakeUnhidden
-                game<gameAbi::Method<void>>(gameEntry::enableWindow)(c); // Enable
+                gameUI::enableWindow(c); // Enable
             }
     game<gameAbi::Method<void>>(0x45999b)(dialog);
     controls::labels(dialog);
@@ -134,7 +134,7 @@ try
         else memcpy(owner+0x4c,controls::editorKeys(controls::defaults).data(),controls::defaults.size());
         // Reopen this tab so transparent text gets a fresh background.
         at<int>(owner,0x24)=at<int>(owner,0x20);
-        game<gameAbi::Method<void,int>>(gameEntry::endDialog)(dialog,0);
+        gameUI::endDialog(dialog,0);
         return 0;
     }
     game<gameAbi::Method<void,P,int>>(0x459d51)(dialog,sender,event);

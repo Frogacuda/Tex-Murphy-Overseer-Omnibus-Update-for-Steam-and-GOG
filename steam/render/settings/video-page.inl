@@ -1,11 +1,11 @@
 METHOD InfoInit(P dialog)
 try
 {
-    auto canvas = at<P>(gameAbi::slot(gameSlot::windows), 0x1c);
+    auto canvas = gameView::windows().screen;
     int w = 1 + abs(at<int>(dialog, 0x1c) - at<int>(dialog, 0x14));
     int h = 1 + abs(at<int>(dialog, 0x20) - at<int>(dialog, 0x18));
     auto move = at<gameAbi::Method<void, int, int>>(at<P>(dialog, 0), 0xbc);
-    move(dialog, (at<int>(canvas, 8) - w) / 2, (at<int>(canvas, 12) - h) / 2);
+    move(dialog, (raster::state(canvas).width - w) / 2, (raster::state(canvas).height - h) / 2);
     return 0;
 }
 OV_FAILURE(0)
@@ -34,7 +34,7 @@ try
     switch (at<int>(sender, 0x24))
     {
     case 2600:
-        p.gamma = std::clamp(100 - at<int>(sender, 200), 0, 100);
+        p.setGamma(Presentation::maxGamma - at<int>(sender, 200));
         if (display)
             p.apply(display->gpu);
         break;
@@ -44,21 +44,19 @@ try
             int index = game<gameAbi::Method<int>>(0x4e0769)(sender);
             if (index >= 0 && index < int(monitors.size()) && index != p.screen())
             {
-                p.monitor = monitors[index].key;
-                p.width = p.height = 0;
+                p.selectMonitor(monitors[index].key);
             }
         }
         break;
     case 2048:
-        p.gamma = 50;
-        p.monitor.clear();
-        p.width = p.height = 0;
+        p.setGamma(Presentation::neutralGamma);
+        p.selectMonitor({});
         videoValues(dialog);
         break;
     case IDOK:
     case IDCANCEL:
         MenuFinish(at<P>(dialog, 0x109), nullptr, at<int>(sender, 0x24) == IDCANCEL);
-        game<gameAbi::Method<void, int>>(gameEntry::endDialog)(dialog, 0);
+        gameUI::endDialog(dialog, 0);
         break;
     case 9:
         at<gameAbi::Method<void>>(at<P>(dialog, 0), 0x14)(dialog);
@@ -90,7 +88,7 @@ try
     }
     else if (id == IDOK || id == IDCANCEL) {
         MenuFinish(at<P>(dialog, 0x109), nullptr, id == IDCANCEL);
-        game<gameAbi::Method<void, int>>(gameEntry::endDialog)(dialog, 0);
+        gameUI::endDialog(dialog, 0);
     }
     else if (id == 9)
         at<gameAbi::Method<void>>(at<P>(dialog, 0), 0x14)(dialog);

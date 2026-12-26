@@ -82,7 +82,7 @@ static void examine(P self,int id)
     if (!animated || usesDialog(path)) dialog(self[0x319]&16,animated,mode,1);
     else {
         P movie = gameAbi::slot(gameSlot::movies);
-        invoke(0x496d82,movie,path,at<int>(gameAbi::slot(gameSlot::settings),0x169),0,0);
+        invoke(0x496d82,movie,path,gameView::preferences().subtitles,0,0);
         invoke(gameEntry::closeMovie,movie,0);
         if (id==132 || id==156) dialog(0,1,0,0);
     }

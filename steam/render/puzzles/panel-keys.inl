@@ -5,7 +5,7 @@ using views::invoke;
 
 extern "C" void __fastcall LetterPanelKey(P s, void *, int key)
 {
-    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), 0, 0);
+    gameUI::setFocusCapture(gameAbi::slot(gameSlot::windows), 0, 0);
     P &button = at<P>(s, 0x4e3);
     if (key == VK_SPACE)
     {
@@ -16,23 +16,23 @@ extern "C" void __fastcall LetterPanelKey(P s, void *, int key)
             dispatch(s, 0x18, button, 100);
     }
     else if (key == VK_RETURN)
-        dispatch(s, 0x18, invoke<P>(gameEntry::dialogItem, s, 2227), 100);
+        dispatch(s, 0x18, gameUI::dialogItem(s, 2227), 100);
     else if (key == VK_TAB)
     {
         dispatch(button, 0xac);
         invoke(0x4c48f5, s, key);
-        button = at<P>(gameAbi::slot(gameSlot::windows), 8);
+        button = gameView::windows().focus;
         if (button && at<P>(button, 0x30) == s)
             invoke(gameEntry::positionGamePointer, puzzle::cursor(),
                    at<int>(button, 0x14) + (abs(at<int>(button, 0x1c) - at<int>(button, 0x14)) + 1) / 2,
                    at<int>(button, 0x18) + (abs(at<int>(button, 0x20) - at<int>(button, 0x18)) + 1) / 2);
     }
     else if (key == VK_ESCAPE)
-        invoke(gameEntry::endDialog, s, 0);
+        gameUI::endDialog(s, 0);
     else if (unsigned(key) < 256 && isalpha(key))
         invoke(0x4c48f5, s, key);
     invoke(0x440bb1, s, key);
-    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
+    gameUI::setFocusCapture(gameAbi::slot(gameSlot::windows), s, 1);
     dispatch(s, 0xac);
 }
 
@@ -43,7 +43,7 @@ extern "C" void __fastcall PasswordPanelMessage(P s, void *, P button, int event
     if (id == 1 || id == 2)
     {
         if (event == 100)
-            invoke(gameEntry::endDialog, s, 0);
+            gameUI::endDialog(s, 0);
         return;
     }
     if (id == 2227)
@@ -69,7 +69,7 @@ extern "C" void __fastcall PasswordPanelMessage(P s, void *, P button, int event
         if (correct)
         {
             *game<P>(0x5677f7) = 1;
-            invoke(gameEntry::endDialog, s, 0);
+            gameUI::endDialog(s, 0);
             return;
         }
     }

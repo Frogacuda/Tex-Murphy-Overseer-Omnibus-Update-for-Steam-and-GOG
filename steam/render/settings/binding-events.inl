@@ -16,7 +16,7 @@ static void refresh(P dialog)
 static void finish(P dialog, bool cancel)
 {
     MenuFinish(at<P>(dialog, 0x101), nullptr, cancel);
-    views::invoke(gameEntry::endDialog, dialog, 0);
+    gameUI::endDialog(dialog, 0);
 }
 }
 
@@ -65,7 +65,7 @@ extern "C" void __fastcall BindingCommand(P self, void *, P sender, int)
     case 2048: ResetBindings(self, nullptr); break;
     }
     if (views::dispatch<int>(sender, 0x98) == 4) {
-        if (sender[0x90]) views::invoke(gameEntry::dropCapture, sender);
+        if (sender[0x90]) gameUI::dropCapture(sender);
         views::dispatch(self, 0xac);
     }
 }

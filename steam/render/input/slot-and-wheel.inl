@@ -17,7 +17,7 @@ extern "C" P __fastcall ConfigIconSetup(P s, void *, int id, P canvas)
         sprintf_s(name, game<const char *>(0x5394fc), n + 1);
         alignas(4) unsigned char art[48]{};
         invoke(gameEntry::initArchivePicture, art, game<P>(0x53950c), name, 0);
-        at<P>(s, 0x109 + n * 4) = invoke<P>(gameEntry::tgaCanvas, art, 2, at<int>(itemResources::screen(), 16));
+        at<P>(s, 0x109 + n * 4) = invoke<P>(gameEntry::tgaCanvas, art, 2, raster::state(itemResources::screen()).bits);
         invoke(gameEntry::destroyTga, art);
     }
     invoke(gameEntry::customizeDialog, s, canvas, 0, *game<P *>(0x53e860), 8, 16, 0, 0, 640, 480);
@@ -76,11 +76,11 @@ extern "C" P __fastcall SlotPanelSetup(P s, void *)
     at<int>(s, 0x56c) = *game<P>(0x567691) ? 1140 : 1710;
     invoke(0x4114a6, s);
     P canvas = at<P>(s, 0x101);
-    at<P>(canvas, 0x64) = at<P>(s, 0x196);
+    raster::state(canvas).font = at<P>(s, 0x196);
     actionIcons::rgb(canvas, 255, 255, 0);
     controlPaint::enableTransparency(canvas);
     char label[32];
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 73, label, 30);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 73, label, 30);
     invoke(gameEntry::copyBitmapText, canvas, 54 - invoke<int>(gameEntry::bitmapTextWidth, at<P>(s, 0x196), label) / 2, 462, label);
     return s;
 }
@@ -117,7 +117,7 @@ extern "C" void __fastcall RotateWheels(P s, void *)
     if (!at<int>(s, 0x4f7) && !at<int>(s, 0x54f) && !at<int>(s, 0x5a7))
     {
         *game<P>(0x5677f7) = 1;
-        invoke(gameEntry::endDialog, s, 0);
+        gameUI::endDialog(s, 0);
     }
 }
 

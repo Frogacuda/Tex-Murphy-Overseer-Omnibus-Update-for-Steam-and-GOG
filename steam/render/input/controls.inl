@@ -68,14 +68,41 @@ struct Motion
     }
 };
 Motion motion;
-// Retain taps shorter than a simulation step. Ignore auto-repeat.
+RoomPause pause;
+
+// A restored pose owns its height and pitch, even when the room and
+// camera are reused. No old velocity or centering request belongs to it.
+void stopCamera(P view)
+{
+    motion.pending=motion.moving=false;
+    motion.clearLook();
+    if (display) display->wheelDegrees=0;
+    if (!view) return;
+    game<gameAbi::Method<void>>(0x4f8114)(view);
+    at<int>(view,0x948)=at<int>(view,0x94c)=at<int>(view,0x994)=0;
+}
+
+struct MenuPause {
+    bool active=display && display->hasScene;
+    MenuPause() {
+        if (!active) return;
+        pause.enter();
+        // A hotkey can poll movement immediately before opening the menu.
+        stopCamera(gameAbi::slot(gameSlot::scene));
+    }
+    ~MenuPause() {
+        if (!active) return;
+        pause.leave(GetAsyncKeyState);
+        if (display) display->wheelDegrees=0;
+    }
+};
 }
 METHOD RoomRightDown(P root, void *, int x, int y);
 namespace {
 void rawLook(const RAWMOUSE &mouse, Display &d)
 {
     using namespace controls;
-    if (motion.looking && !d.inactive && d.roomInput() && current().modern && motionEnabled())
+    if (!controls::pause.depth && motion.looking && !d.inactive && d.roomInput() && current().modern && motionEnabled())
         motion.accumulate(mouse);
     else motion.clearLook();
 }
@@ -87,9 +114,10 @@ bool controlKey(UINT msg, WPARAM key, LPARAM flags, Display &d)
         motion.pending=false; motion.clearLook();
         return false;
     }
-    if (!d.roomInput() || !motionEnabled() || !current().modern)
-        return false;
     bool repeat = (flags & (1L<<30)) != 0;
+    controls::pause.keyDown(unsigned(key),repeat);
+    if (controls::pause.depth || !d.roomInput() || !motionEnabled() || !current().modern)
+        return false;
     if (key && key==current().keys[movementToggle])
     {
         POINT p{};
@@ -106,7 +134,7 @@ bool controlKey(UINT msg, WPARAM key, LPARAM flags, Display &d)
 }
 }
 namespace controls {
-bool down(int key) { return (GetAsyncKeyState(key)&0x8000)!=0; }
+bool down(int key) { return pause.held(key,GetAsyncKeyState(key)); }
 
 void look(P scene, unsigned ms, LONG dx, LONG dy)
 {
@@ -131,13 +159,13 @@ void look(P scene, unsigned ms, LONG dx, LONG dy)
 void tick(P scene, unsigned ms, Display &d)
 {
     P root=gameAbi::slot(gameSlot::rootView);
-    if (!root || !motionEnabled() || !d.roomInput() || GetForegroundWindow()!=d.window)
+    if (pause.depth || !root || !motionEnabled() || !d.roomInput() || GetForegroundWindow()!=d.window)
     {
         motion.pending=false; motion.clearLook();
         return;
     }
     auto &keys=current().keys;
-    motion.height(scene,ms,motion.pending || (GetKeyState(keys[4])&0x8000),down(keys[2])||down(keys[3]));
+    motion.height(scene,ms,motion.pending || down(keys[4]),down(keys[2])||down(keys[3]));
     motion.pending=false;
     if (!motion.looking || !at<int>(root,0x98))
     {

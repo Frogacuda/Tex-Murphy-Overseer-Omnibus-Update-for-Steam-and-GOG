@@ -16,9 +16,7 @@ try
         if (value >= 0 && value <= (offset == 0x175 ? 2 : 1))
             at<int>(config(), offset) = value;
     }
-    menu.draft.classic = false;
-    menu.draft.mode = 2;
-    menu.draft.width = menu.draft.height = 0;
+    menu.draft.resetBasic();
     basicValues(dialog);
     return 0;
 }
@@ -40,15 +38,13 @@ try
     {
         if (id != 2777)
             MenuFinish(at<P>(dialog, 0x101), nullptr, id == 2);
-        game<gameAbi::Method<void, int>>(gameEntry::endDialog)(dialog, 0);
+        gameUI::endDialog(dialog, 0);
     }
     else if (id == 9)
         AdvancedHelp(dialog);
     else if (id == 2048)
     {
-        p.trilinear = p.aniso = p.msaa = true;
-        p.warp = false;
-        p.surround = false;
+        p.resetAdvanced();
         advancedValues(dialog);
     }
     else if (id == 2400 || id == 2401)
@@ -69,19 +65,17 @@ try
             hardwareOptions(dialog);
             return 0;
         }
-        for (auto &pref : preferences)
-            if (pref.control && pref.control == id)
-                p.*pref.field = sender[0x84] != 0;
-        if (id == 2773 && p.aniso)
+        if (id == 2771)
         {
-            p.trilinear = true;
-            checkedItem(dialog, 2771, true);
+            p.setTrilinear(sender[0x84] != 0);
+            if (!p.trilinear) checkedItem(dialog, 2773, false);
         }
-        if (id == 2771 && !p.trilinear)
+        else if (id == 2773)
         {
-            p.aniso = false;
-            checkedItem(dialog, 2773, false);
+            p.setAnisotropy(sender[0x84] != 0);
+            if (p.aniso) checkedItem(dialog, 2771, true);
         }
+        else if (id == 2772) p.msaa = sender[0x84] != 0;
     }
     return 0;
 }

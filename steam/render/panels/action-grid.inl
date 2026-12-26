@@ -34,7 +34,7 @@ extern "C" void __fastcall OpenActionGrid(P self, void *)
     at<P>(self, 0x1e1) = nullptr;
     at<int>(self, 0x1c9) = -1;
     invoke(gameEntry::finishWindowPaint, puzzle::manager());
-    invoke(0x4c80db, puzzle::manager(), 55, 31, self);
+    gameUI::startTimer(puzzle::manager(), self, 31, {55});
 }
 
 extern "C" int __cdecl SelectRoomAction(P parent, unsigned entry, int x, int y, int mode)
@@ -81,7 +81,7 @@ extern "C" void __fastcall ArrangeActionIcons(P self, void *)
         h=(std::max)(h,at<int>(icon(i),4));
     }
     w+=40; h+=10;
-    P screen=at<P>(puzzle::manager(),0x1c);
+    P screen=gameView::windows().screen;
     int sw=at<int>(screen,8), sh=at<int>(screen,12);
     int x=at<int>(self,0x1d5), y=at<int>(self,0x1d9);
     int across=n*w-15*(n-1);

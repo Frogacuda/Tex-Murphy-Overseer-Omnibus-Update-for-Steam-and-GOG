@@ -23,16 +23,16 @@ static void playClip(const char *name, int volume, bool opening, bool help)
     }
 
     P manager = puzzle::manager();
-    P screen = at<P>(manager, 0x1c);
+    P screen = gameView::windows(manager).screen;
     raster::Region bounds{0, 0, at<int>(screen, 8), at<int>(screen, 12)};
-    P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, at<P>(manager, 4));
+    P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, gameView::windows(manager).root);
     P snapshot = invoke<P>(gameEntry::extractCanvasRegion, canvas, bounds);
     invoke(gameEntry::finishWindowPaint, manager);
 
     invoke(0x496d82, gameAbi::slot(gameSlot::movies), path, volume, int(opening), int(help));
     invoke(gameEntry::closeMovie, gameAbi::slot(gameSlot::movies), 0);
 
-    canvas = invoke<P>(gameEntry::beginWindowPaint, manager, at<P>(manager, 4));
+    canvas = invoke<P>(gameEntry::beginWindowPaint, manager, gameView::windows(manager).root);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     canvas[0x5e] &= ~8;
     SelectCanvasRaster(canvas, nullptr, canvas[0x5e] >> 4, -1);

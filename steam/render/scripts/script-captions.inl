@@ -48,15 +48,15 @@ extern "C" P __fastcall InitCaptionList(P self, void *)
     at<raster::Region>(self, 0x14) = {};
     at<P>(self, 0) = game<P>(0x52a000);
     at<int>(self, 12) = 0;
-    invoke(0x4bec1f, self, 0, 0, 640, 480, at<P>(manager, 4), -1, 0);
+    invoke(0x4bec1f, self, 0, 0, 640, 480, gameView::windows(manager).root, -1, 0);
     at<P>(self, 0) = game<P>(0x52c068);
-    P screen = at<P>(manager, 0x1c);
+    P screen = gameView::windows(manager).screen;
     P list = views::allocate(0xe4);
     at<P>(self, 0x84) = list;
     if (list) {
         invoke(gameEntry::initListControl, list, (at<int>(screen, 8) - 400) / 2, (at<int>(screen, 12) - 150) / 2,
                400, 150, self, 2501, 0);
-        invoke(0x4c11eb, list);
+        gameUI::setOwnerDraw(list);
         struct Colors { unsigned char rgb[48]; };
         auto colors = at<Colors>(list, 0x50);
         memset(colors.rgb, 0, 3);

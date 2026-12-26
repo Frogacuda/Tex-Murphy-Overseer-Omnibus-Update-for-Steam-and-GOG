@@ -5,7 +5,7 @@ using views::dispatch;
 using views::invoke;
 static bool onBoard(P s, P piece)
 {
-    return memchr(s + 0x120b, at<int>(piece, 0x0), 40) != nullptr;
+    return memchr(s + 0x120b, pieces::info(piece).id, 40) != nullptr;
 }
 
 extern "C" int __fastcall ScanDominoBoard(P s, void *, int mode)
@@ -26,8 +26,8 @@ extern "C" int __fastcall ScanDominoBoard(P s, void *, int mode)
             int id = at<signed char>(s, 0x120b + n);
             if (id < 0 || id == 99 || (seen & (1u << (id & 31))))
                 continue;
-            P piece = s + 0x548 + 58 * id;
-            bool across = abs(at<int>(piece, 0x10) - at<int>(piece, 0x8)) >= 60;
+            P piece = pieces::item(s,id);
+            bool across = abs(pieces::info(piece).bounds.right - pieces::info(piece).bounds.left) >= 60;
             if (!invoke<int>(across ? 0x416cec : 0x417028, s, piece, n / 8, n % 8))
             {
                 invoke(gameEntry::highlightDomino, s, piece, 0);
@@ -100,16 +100,15 @@ extern "C" P __fastcall InitWordBoard(P s, void *)
         return s;
     }
     P badge = at<P>(s, 0x1278) = invoke<P>(0x47fa10, memory, s, 5000);
-    if (at<int>(itemResources::screen(), 12) == 480)
-        at<int>(s, 0x10bc) = at<short>(at<P>(badge, 0x8c), 0x13);
+    at<int>(s, 0x10bc) = at<short>(at<P>(badge, 0x8c), 0x13);
     for (P canvas : {at<P>(s, 0x101), at<P>(s, 0x105)})
         puzzleArtwork::DrawWordBlanks(s, nullptr, canvas);
     char title[51]{};
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 60, title, 50);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 60, title, 50);
     int x = 23 + (398 - invoke<int>(gameEntry::smoothTextWidth, font, title)) / 2;
     for (P canvas : {at<P>(s, 0x101), at<P>(s, 0x105)})
     {
-        at<P>(canvas, 0x68) = font;
+        raster::state(canvas).smoothFont = font;
         actionIcons::rgb(canvas, 24, 82, 82);
         controlPaint::position(canvas, x, 169);
         invoke(gameEntry::drawText, canvas, title, 0);
@@ -145,8 +144,8 @@ extern "C" void __fastcall PaintChangedLetters(P s, void *)
 
 extern "C" void __fastcall StartWordBoard(P s, void *)
 {
-    P field = at<P>(s, 0x127c) = invoke<P>(gameEntry::dialogItem, s, 2702);
-    invoke(0x4c11eb, field);
+    P field = at<P>(s, 0x127c) = gameUI::dialogItem(s, 2702);
+    gameUI::setOwnerDraw(field);
     at<P>(s, 0x1274) = invoke<P>(gameEntry::extractCanvasRegion, at<P>(s, 0x101), at<Region>(field, 0x14));
     invoke(gameEntry::initializeBoardPieces, s);
     invoke(0x43579c, s, 1);
@@ -157,7 +156,7 @@ extern "C" void __fastcall StartWordBoard(P s, void *)
         sprintf_s(name, "atm%02d.gif", 8 + n);
         alignas(4) unsigned char art[48]{};
         invoke(gameEntry::initArchivePicture, art, game<P>(0x53ab2c), name, 0);
-        at<P>(s, 0x120b + n * 4) = invoke<P>(gameEntry::tgaCanvas, art, 2, at<int>(itemResources::screen(), 16));
+        at<P>(s, 0x120b + n * 4) = invoke<P>(gameEntry::tgaCanvas, art, 2, raster::state(itemResources::screen()).bits);
         invoke(gameEntry::destroyTga, art);
     }
     invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), file);
@@ -176,10 +175,10 @@ extern "C" void __fastcall StartWordBoard(P s, void *)
 
 extern "C" void __fastcall RemoveWordTile(P s, void *, P tile)
 {
-    Region &box = at<Region>(tile, 0x8);
+    Region &box = pieces::info(tile).bounds;
     P board = at<P>(s, 0x105);
     CopyCanvasRegion(board, nullptr, box.left, box.top, at<P>(s, 0x101), box);
-    for (P other = at<P>(s, 0x10a0); other; other = at<P>(other, 0x32))
+    for (P other = pieces::first(s); other; other = pieces::info(other).next)
         if (other != tile)
             BlitCanvas(board, nullptr, at<int>(other, 0x8), at<int>(other, 0xc), at<P>(other, 0x4));
     invoke(0x431c7b, s, box);
@@ -189,7 +188,7 @@ extern "C" void __fastcall RemoveWordTile(P s, void *, P tile)
         source.top += 3;
         invoke(0x434dc4, s, box);
         if (source.top <= source.bottom)
-            CopyCanvasRegion(board, nullptr, box.left, box.top, at<P>(tile, 0x26), source);
+            CopyCanvasRegion(board, nullptr, box.left, box.top, pieces::info(tile).frames[0], source);
         {
             controlPaint::Paint paint(nullptr);
             boardPieces::present(s, paint.canvas, box);
@@ -197,14 +196,14 @@ extern "C" void __fastcall RemoveWordTile(P s, void *, P tile)
         game<void(__cdecl *)(int, int)>(gameEntry::waitPuzzleInput)(40, 0);
     } while (source.top <= source.bottom);
     boardPieces::translate(box, 1000, 1000);
-    int id = at<int>(s, 0x123b) = at<int>(tile, 0x0);
+    int id = at<int>(s, 0x123b) = pieces::info(tile).id;
     game<void(__cdecl *)(int)>(0x40e71f)(654 + 2 * id);
     s[0x122b + id] = 2;
     invoke(gameEntry::updateAtmButtons, s, 1);
     invoke(0x418716, s);
     PaintChangedLetters(s, nullptr);
     char *answer = reinterpret_cast<char *>(s + 0x1261);
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 500 + id, answer, 15);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 500 + id, answer, 15);
     game<char *(__cdecl *)(char *)>(0x5275e0)(answer);
     int length = at<int>(s, 0x128c);
     for (int n = int(strlen(answer)); n < length; ++n)
@@ -218,9 +217,9 @@ extern "C" void __fastcall PressWordBoard(P s, void *, int x, int y)
     if (id >= 0)
     {
         P hit = invoke<P>(0x431a7b, s, x - at<int>(s, 0x14), y - at<int>(s, 0x18));
-        P tile = s + 0x548 + 58 * id;
+        P tile = pieces::item(s,id);
         OrientBoardPiece(s, nullptr, tile, 0, 1);
-        Region &box = at<Region>(tile, 0x8);
+        Region &box = pieces::info(tile).bounds;
         int *home = game<int *>(0x53aa78) + id * 2;
         boardPieces::translate(box, home[0] - box.left, home[1] - box.top);
         s[0x122b + id] = 0;
@@ -230,14 +229,14 @@ extern "C" void __fastcall PressWordBoard(P s, void *, int x, int y)
         at<int>(s, 0x123b) = -1;
         if (hit)
         {
-            invoke(0x435dae, s, hit);
-            invoke(0x432d6b, s, hit);
+            gameUI::unlinkPiece(s, hit);
+            gameUI::appendPiece(s, hit);
         }
-        BlitCanvas(at<P>(s, 0x105), nullptr, box.left, box.top, at<P>(tile, 0x4));
+        BlitCanvas(at<P>(s, 0x105), nullptr, box.left, box.top, pieces::info(tile).image);
         controlPaint::Paint paint(nullptr);
         puzzle::keyArtwork(paint.canvas);
         BlitCanvas(paint.canvas, nullptr, at<int>(s, 0x14) + box.left, at<int>(s, 0x18) + box.top,
-                   at<P>(tile, 0x4));
+                   pieces::info(tile).image);
     }
     puzzleRules::PressPieceBoard(s, nullptr, x, y);
 }
@@ -248,10 +247,11 @@ extern "C" void __fastcall DropMagnet(P s, void *, int x, int y)
     *game<int *>(0x53aaf8) = 0;
     dispatch(s, 0x104);
     *game<int *>(0x53aaf8) = 1;
-    P tile = at<P>(s, 0x544);
-    if (tile && (at<int>(tile, 0x18) != at<int>(tile, 0x8) || at<int>(tile, 0x1c) != at<int>(tile, 0xc)))
+    P tile = pieces::held(s);
+    if (tile && (pieces::info(tile).x != pieces::info(tile).bounds.left || pieces::info(tile).y != pieces::info(tile).bounds.top))
     {
-        int top = std::max(240, at<int>(tile, 0xc)), right = at<int>(tile, 0x10);
+        const auto &box = pieces::info(tile).bounds;
+        int top = std::max(240, box.top), right = box.right;
         if (top < 300 && right > 455)
         {
             if (right > 542)
@@ -259,10 +259,10 @@ extern "C" void __fastcall DropMagnet(P s, void *, int x, int y)
             else
                 right = 442;
         }
-        if (top != at<int>(tile, 0xc) || right != at<int>(tile, 0x10))
+        if (top != box.top || right != box.right)
         {
-            dispatch(s, 0x5c, at<int>(s, 0x10d) + right - at<int>(tile, 0x10),
-                     at<int>(s, 0x111) + top - at<int>(tile, 0xc));
+            dispatch(s, 0x5c, at<int>(s, 0x10d) + right - box.right,
+                     at<int>(s, 0x111) + top - box.top);
             x = at<int>(s, 0x14) + right;
             y = at<int>(s, 0x18) + top;
         }

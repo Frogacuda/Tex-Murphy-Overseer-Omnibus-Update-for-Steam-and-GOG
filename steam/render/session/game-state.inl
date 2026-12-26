@@ -62,7 +62,7 @@ extern "C" int __cdecl SetStartupCanvas(unsigned char mode)
 extern "C" void __cdecl ResetGameSession()
 {
     using views::invoke;
-    auto pointer = [](int style) { views::invoke(gameEntry::selectPointerStyle, at<P>(puzzle::manager(), 0xd4), style); };
+    auto pointer = [](int style) { views::invoke(gameEntry::selectPointerStyle, gameView::windows().cursor, style); };
     auto hud = []() { return gameAbi::slot(gameSlot::rootView); };
     pointer(6);
     game<void(__cdecl *)()>(0x415149)();

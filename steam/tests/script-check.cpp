@@ -1,6 +1,11 @@
 // Exercise the player's linked command table without starting the window,
-// opening a device or touching a player profile.
+// opening a device or modifying a player profile.
 #include "../game-abi.h"
+#include "../render/input/room-pause.h"
+#include "../render/movie.h"
+#include "../render/world/scene-face.h"
+#include "../ui/game-ui.h"
+#include "../render/game-records.h"
 #include "../game-addresses.h"
 #include "../render/scripts/response-label.h"
 #include "../render/puzzles/brain-travel.h"
@@ -93,6 +98,58 @@ void lists()
     }
 }
 
+void cradle()
+{
+    // R01 asks for the midpoint and then home on successive script polls.
+    // The next poll can precede key 1 (22-23 ms), even at 60 Hz.
+    auto &sceneView = slot(gameSlot::scene);
+    auto saved = sceneView;
+    unsigned char view[0x120]{}, scene[0x94]{}, track[44]{}, model[0xb0]{};
+    float keys[45][8]{};
+    at<void*>(model,0xac) = keys;
+    sceneView = view;
+    at<Record>(view,0x11c) = scene;
+    at<Record>(scene,0x90) = track;
+    auto tick = game<Method<void>>(0x513fdf);
+    auto stop = game<Method<void>>(0x514213);
+    auto play = game<Method<void,int>>(0x513e33);
+    for (int count : {43,45}) {
+        memset(track,0,sizeof track);
+        at<Record>(track,4) = model;
+        at<int>(track,40) = at<int>(model,0xa8) = count;
+        unsigned char id = count == 43 ? 91 : 97;
+        start({0x93,id,0,10,0, 0x0b,id,0,1,0, 0x93,id,0,10,0, 0x0b,id,0,0,0,
+               0x16,id,0,0x34,0x12});
+        at<int>(machine,0x2e) = 99; // local object maps to track zero
+        auto &running = at<int>(track,20);
+        auto &frame = at<int>(model,0x90);
+        auto &epoch = at<long long>(track,8);
+        step(); step();
+        assert(running && !frame && at<int>(track,36)==count/2);
+        step(); step();
+        assert(running && !frame);
+        auto check = pc;
+        step();
+        assert(pc == check+5); // must wait for the swing to finish
+        epoch -= 500000000;
+        tick(track);
+        assert(running && frame>=count/2 && frame<count-1);
+        epoch -= 600000000;
+        tick(track);
+        assert(!running && !frame);
+        pc = check;
+        step();
+        assert(pc == program+0x1234);
+        play(track,0);
+        assert(!running);
+        play(track,count/2);
+        stop(track);
+        play(track,0);
+        assert(!running);
+    }
+    sceneView = saved;
+}
+
 void variables()
 {
     auto bytes = game<Record>(0x5677f7);
@@ -149,6 +206,47 @@ void grille()
     }
 }
 
+// Link the real piece orientation and raster rotation paths. Use an
+// asymmetric image and the second (unaligned) packed piece on the board.
+void pieceRotation()
+{
+    memset(board,0,sizeof board);
+    auto tile=piece(1);
+    unsigned char image[248]{}, scratch[248]{}, pixels[]={1,2,3,4,5,6}, work[6]{};
+    int rows[3]{}, spare[3]{};
+    for (Record surface : {image,scratch}) {
+        at<int>(surface,8)=3;
+        at<int>(surface,12)=2;
+        at<int>(surface,16)=8;
+        at<Record>(surface,0x44)=surface==image ? pixels : work;
+        at<int*>(surface,0x48)=surface==image ? rows : spare;
+    }
+    at<Record>(board,0x109)=scratch;
+    at<int>(board,0x10c0)=639;
+    at<int>(board,0x10c4)=479;
+    at<Record>(tile,38)=image;
+    at<int>(tile,8)=637;
+    at<int>(tile,12)=478;
+    tile[46]=1; tile[34]=2; tile[35]=7;
+    auto orient=game<Method<void,Record,int,int>>(0x435187);
+    orient(board,tile,2,1);
+    const unsigned char right[]={4,1,5,2,6,3};
+    assert(!memcmp(right,pixels,6) && tile[33]==2 && tile[48]==2);
+    assert(at<int>(tile,12)==477 && at<int>(tile,20)==479 && at<int>(tile,16)==638);
+    assert(rows[2]==4 && at<int>(image,20)==2);
+    orient(board,tile,0,1);
+    for (int i=0;i<6;++i) assert(pixels[i]==i+1);
+    assert(!tile[33] && !tile[48] && tile[34]==2 && tile[35]==7);
+    assert(at<int>(tile,16)==639 && at<int>(tile,20)==478);
+    // A second frame stores the odd eighth-turns independently.
+    tile[46]=2; tile[49]=1;
+    at<Record>(tile,42)=scratch;
+    orient(board,tile,1,0);
+    assert(tile[47]==1 && tile[33]==1 && at<Record>(tile,4)==scratch);
+    orient(board,tile,0,0);
+    assert(!tile[47] && !tile[33] && at<Record>(tile,4)==image);
+}
+
 void sharedSnapTargets()
 {
     memset(board,0,sizeof board);
@@ -190,7 +288,11 @@ void pieceRecords()
 
         memset(board,0,sizeof board);
         at<int>(board,0x119)=count;
-        at<Record>(board,0x10a0)=piece(count-1);
+        assert(def[29]>=1 && def[29]<=2);
+        for (int i=count-1;i>=0;--i) gameUI::appendPiece(board,piece(i));
+        gameUI::unlinkPiece(board,piece(0));
+        gameUI::appendPiece(board,piece(0));
+        assert(at<Record>(board,0x10a0)==piece(count-1) && at<Record>(board,0x109c)==piece(0));
         at<Record>(board,0x10a8)=record;
         at<Record>(board,0x10ac)=record+17;
         at<Record>(board,0x10b0)=record+19+6*count;
@@ -198,7 +300,7 @@ void pieceRecords()
         // Reverse the drawing order so it cannot be confused with storage order.
         for (int i=0;i<count;++i) {
             auto tile=piece(i);
-            at<Record>(tile,0x32)=i ? piece(i-1) : nullptr;
+            assert(at<Record>(tile,0x32)==(i ? piece(i-1) : nullptr));
             at<int>(tile,8)=i-20;
             at<int>(tile,12)=400-i;
             tile[33]=i%8;
@@ -809,6 +911,9 @@ void listRows()
     at<int>(board,0x88) = 1;
     at<int*>(board,0xb0) = offsets;
     at<Record>(board,0xd8) = data;
+    at<int>(data,120)=-37;
+    assert(gameUI::rowCount(board)==3 && gameUI::rowData(board,1)==-37);
+    assert(!gameUI::rowData(board,3));
     auto copy = game<Method<int,int,char*,int>>(0x4e5439);
     char label[112];
     for (int limit : {0,1,2,80,100,101,102}) {
@@ -871,12 +976,353 @@ void turns()
 }
 }
 
-int main()
+extern "C" int __fastcall ReadScene(Record, void *, char *, Record, int);
+
+namespace {
+// Use the linked WinMan overloads. Inspect the raw slot independently of
+// the production types so swapped timer IDs and delays cannot pass together.
+void timerOwnership()
 {
+    unsigned char manager[0x100]{}, clock[8]{}, first{}, second{};
+    at<Record>(manager,0x94)=clock;
+    auto slots=game<Record>(0x594078);
+    auto check=[&](int i,Record owner,int id,int delay) {
+        Record s=slots+24*i;
+        assert(at<Record>(s,0)==owner && at<int>(s,12)==id && at<int>(s,4)==delay);
+    };
+    assert((game<Method<int,int,int,Record>>(0x4c80db)(manager,60,10,&first)));
+    assert((game<Method<int,Record,int,int>>(0x4c801f)(manager,&second,10,1000)));
+    assert((game<Method<int,Record,int,int>>(0x4c801f)(manager,&first,231,100)));
+    check(0,&first,10,60);
+    check(1,&second,10,1000);
+    check(2,&first,231,100);
+    game<Method<void,Record,int>>(0x4c7fc3)(manager,&first,231);
+    assert(at<unsigned>(slots,68)&1);
+    assert(!(at<unsigned>(slots,20)&1));
+    game<Method<void,Record,int>>(0x4c8051)(manager,&first,231);
+    assert(!(at<unsigned>(slots,68)&1));
+    game<Method<void,int,Record>>(0x4c80ad)(manager,10,&first);
+    check(0,nullptr,0,0);
+    check(2,&first,231,100);
+    game<Method<void,Record,int>>(0x4c7f95)(manager,&first,-1);
+    check(1,&second,10,1000);
+    check(2,nullptr,0,0);
+    assert(at<int>(clock,0)==1);
+    game<Method<void,Record,int>>(0x4c7f95)(manager,&second,10);
+    assert(!at<int>(clock,0) && !at<int>(clock,4));
+
+    assert(gameUI::startTimer(manager,&first,10,{60}));
+    assert(gameUI::startTimer(manager,&second,10,{1000}));
+    check(0,&first,10,60);
+    check(1,&second,10,1000);
+    gameUI::pauseAll(manager);
+    assert((at<unsigned>(slots,20)&1) && (at<unsigned>(slots,44)&1));
+    gameUI::resumeAll(manager);
+    gameUI::pauseTimer(manager,&second,10);
+    assert(!(at<unsigned>(slots,20)&1) && (at<unsigned>(slots,44)&1));
+    gameUI::stopTimer(manager,&first,-1);
+    check(1,&second,10,1000);
+    gameUI::stopTimer(manager,&second,10);
+    assert(!at<int>(clock,0) && !at<int>(clock,4));
+}
+
+void dialogControls()
+{
+    unsigned char dialog[0x110]{},first[0x84]{},second[0x84]{},settings[0x170]{};
+    at<Record>(dialog,0x34)=first;
+    at<Record>(first,0x3c)=second;
+    at<int>(first,0x24)=2002;
+    at<int>(second,0x24)=2090;
+    assert(gameUI::dialogItem(dialog,2090)==second && !gameUI::dialogItem(dialog,2091));
+    assert(!gameUI::isVisible(dialog));
+    gameUI::setRestore(dialog);
+    assert(at<int>(dialog,12)==1);
+    gameUI::endDialog(dialog,2);
+    assert(at<int>(dialog,0x84)==1 && at<int>(dialog,0x88)==2 && at<int>(dialog,0x98)==1);
+    at<int>(settings,0x169)=1;
+    at<int>(settings,0x101)=76;
+    at<int>(settings,0x2d)=51;
+    auto &prefs=gameView::preferences(settings);
+    assert(prefs.subtitles && prefs.masterLevel==76 && prefs.voiceLevel==51);
+    prefs.musicMuted=1;
+    assert(at<int>(settings,0x85)==1 && !prefs.masterMuted && !prefs.effectsMuted);
+}
+
+void saveTransitions(int argc,char **argv)
+{
+    unsigned char reader[128]{},state[0x200b]{},header[256]{},data[8192]{},before[sizeof state];
+    auto previous=slot(gameSlot::packReader);
+    slot(gameSlot::packReader)=game<Method<Record,unsigned short>>(0x49e8e3)(reader,0);
+    auto filter=game<Record*>(0x53b118);
+    auto savedFilter=*filter;
+    *filter=nullptr; // compare the unconverted payload byte for byte
+    auto load=[&](char *path) {
+        memcpy(before,state,sizeof state);
+        assert(ReadScene(state,nullptr,path,header,0)==0);
+        assert(!memcmp(state,before,sizeof state) && !memcmp(header,data,256));
+        assert(ReadScene(state,nullptr,path,header,2)==0);
+        assert(!memcmp(state,before,256) && !memcmp(state+256,data+256,7936));
+        assert(at<int>(state,0x2006)==1);
+    };
+    char path[MAX_PATH]{};
+    assert(GetTempFileNameA(".", "sav",0,path));
+    auto write=[&](int bytes) {
+        FILE *f{};
+        assert(!fopen_s(&f,path,"wb"));
+        assert(fwrite(data,1,bytes,f)==size_t(bytes) && !fclose(f));
+    };
+    data[0]=1;
+    data[0x103]=5; data[0x105]=1; // conversation without a room
+    write(sizeof data);
+    load(path);
+    memcpy(before,state,sizeof state);
+    data[0x105]=0;
+    for (int size : {8192,8191}) {
+        write(size);
+        assert(ReadScene(state,nullptr,path,header,2)==-1);
+        assert(!memcmp(state,before,sizeof state));
+    }
+    assert(DeleteFileA(path));
+    for (int i=2;i<argc;++i) {
+        char file[MAX_PATH]{};
+        sprintf_s(file,"%s\\%s",argv[1],argv[i]);
+        FILE *f{};
+        assert(!fopen_s(&f,file,"rb"));
+        assert(fread(data,1,sizeof data,f)==sizeof data && !fclose(f));
+        load(file);
+        printf("Verified preview and load of %s\n",argv[i]);
+    }
+    game<Method<void>>(0x49fcd0)(reader);
+    *filter=savedFilter;
+    slot(gameSlot::packReader)=previous;
+}
+
+void cradlePicking()
+{
+    using regions::SceneFace;
+    unsigned char view[0xa00]{}, camera[0x400]{}, points[96]{};
+    at<Record>(view,0x118)=camera;
+    at<float>(points,32)=at<float>(points,68)=50;
+    SceneFace target{3,0,0,1,42,SceneFace::normal};
+    SceneFace frame{3,0,0,62,25,SceneFace::drawOnly};
+    SceneFace *faces[]={&target,&frame};
+    int first[]={0,0}, count[]={3,3};
+    at<Record>(camera,0x3b4)=points;
+    at<int*>(camera,0x3bc)=first;
+    at<int*>(camera,0x3c0)=count;
+    at<int>(camera,0x3c4)=2;
+    at<SceneFace**>(camera,0x3c8)=faces;
+    auto pick=game<Method<int,int,int>>(0x4f6898);
+    assert(pick(view,10,10)==42);
+    frame.mode=SceneFace::twoSided;
+    assert(pick(view,10,10)==25);
+}
+
+void installedCradle(const char *root)
+{
+    using regions::SceneFace;
+    char file[MAX_PATH]{};
+    sprintf_s(file,"%s\\DATA\\R01\\R01.BSP",root);
+    unsigned char tree[0x8c]{}, mask[12]{};
+    game<Method<Record,const char*>>(0x5142f0)(tree,file);
+    auto faces=at<SceneFace*>(tree,0x24);
+    int total=at<int>(tree,0x20), tagged=0;
+    assert(faces && total>0);
+    for(int i=0;i<total;++i) {
+        auto &f=faces[i];
+        bool support=f.object==25 && f.material==62;
+        assert(f.mode==(support ? SceneFace::twoSided : SceneFace::normal));
+        tagged+=support;
+    }
+    assert(tagged==36);
+    // Select just the cradle. Observe it from above and beyond either post.
+    unsigned bits[1024]{};
+    at<unsigned*>(mask,8)=bits;
+    at<Record>(tree,0x88)=mask;
+    SceneFace visible[64]{};
+    for (float z : {16.85f,17.354f,17.85f,18.33f,18.85f}) for (bool hidden : {false,true}) {
+        bits[0]=hidden ? 0 : 1u<<25;
+        at<float>(tree,0x70)=-4.9f;
+        at<float>(tree,0x74)=-2.75f;
+        at<float>(tree,0x78)=z;
+        at<SceneFace*>(tree,0x84)=visible;
+        game<Method<void,int,int>>(0x514adc)(tree,0,0);
+        int supports=0, reversed=0;
+        for(auto f=visible;f<at<SceneFace*>(tree,0x84);++f) {
+            assert(!hidden && f->object==25);
+            if(f->material!=62) { assert(f->mode==SceneFace::normal); continue; }
+            ++supports;
+            if(f->mode==SceneFace::drawOnly) ++reversed;
+        }
+        assert(supports==(hidden ? 0 : 36));
+        assert(hidden || reversed>0);
+    }
+    game<Method<void>>(0x514618)(tree);
+}
+
+void installedCorridor(const char *root)
+{
+    char file[MAX_PATH]{};
+    sprintf_s(file,"%s\\DATA\\R09\\R09.BSP",root);
+    unsigned char tree[0x8c]{};
+    game<Method<Record,const char*>>(0x5142f0)(tree,file);
+    auto faces=at<regions::SceneFace*>(tree,0x24);
+    auto points=at<float*>(tree,4);
+    auto indices=at<unsigned short*>(tree,12);
+    auto uv=at<float*>(tree,20);
+    assert(faces && points && indices && uv);
+    int joins=0, floorCorners=0;
+    for (int i=0;i<at<int>(tree,32);++i) {
+        const auto &f=faces[i];
+        for (int j=f.first;j<f.first+f.count;++j) {
+            auto p=points+3*indices[j];
+            if (f.material!=68) continue;
+            bool floor=false;
+            for (int h=f.first;h<f.first+f.count;++h)
+                if (points[3*indices[h]+1]<-19) floor=true;
+            if (floor) {
+                if (uv[2*j]>0.51166f && uv[2*j]<0.51168f) {
+                    assert(uv[2*j+1]>0.72772f && uv[2*j+1]<0.72773f);
+                    ++floorCorners;
+                }
+                continue;
+            }
+            if (p[0]<0.039f || p[0]>0.040f || p[1]<-19) continue;
+            assert(f.mode==regions::SceneFace::panorama && uv[2*j]==0.5f);
+            // Compare both sides at the same physical corner.
+            bool matched=false;
+            for (int k=0;k<at<int>(tree,32);++k) {
+                const auto &g=faces[k];
+                if (g.object!=f.object || g.material!=69) continue;
+                for (int h=g.first;h<g.first+g.count;++h) {
+                    if (indices[h]!=indices[j] || g.mode!=regions::SceneFace::panorama) continue;
+                    assert(uv[2*h]==uv[2*j]);
+                    float diff=uv[2*j+1]-uv[2*h+1];
+                    if (diff>-0.00001f && diff<0.00001f) matched=true;
+                }
+            }
+            assert(matched);
+            ++joins;
+        }
+    }
+    assert(joins==12 && floorCorners==4);
+    game<Method<void>>(0x514618)(tree);
+    puts("Verified Anasazi corridor panorama alignment and floor mapping.");
+}
+
+void movieSkip()
+{
+    using dvd::Skip;
+    constexpr auto target = dvd::introDialogue;
+    const char *intro = "DATA\\C01\\C01.022";
+    for (int key : {1,2,4}) {
+        int held = 0;
+        assert(dvd::skipAction(intro,target-1,key,held)==Skip::dialogue);
+        assert(dvd::skipAction(intro,target,key,held)==Skip::none);
+        assert(dvd::skipAction(intro,target+1,0,held)==Skip::none);
+        assert(dvd::skipAction(intro,target+2,key,held)==Skip::end);
+        assert(dvd::skipAction(intro,target,key,held)==Skip::end);
+        assert(dvd::skipAction("C01.021",0,key,held)==Skip::end);
+        assert(dvd::skipAction("XC01.022",0,key,held)==Skip::end);
+        assert(dvd::skipAction("data/c01/c01.022",0,key,held)==Skip::dialogue);
+    }
+    assert(!strcmp(dvd::fileName("DATA\\TUTORIAL.VOB"),"TUTORIAL.VOB"));
+}
+
+void installedCaptions(const char *root)
+{
+    char intro[MAX_PATH]{};
+    sprintf_s(intro,"%s\\DATA\\C01\\C01.022",root);
+    dvd::Stream stream;
+    stream.open(intro);
+    stream.seek(dvd::introDialogue);
+    assert(stream.now()==dvd::introDialogue);
+    puts("Verified intro chapter seek on installed DVD media.");
+    struct Clip { const char *name; int cues; };
+    for (auto clip : {Clip{"EXAM\\EXAMW.010",1},Clip{"R10\\R10.038",1},Clip{"C41\\C41.000",58}}) {
+        char file[MAX_PATH]{};
+        sprintf_s(file,"%s\\DATA\\%s",root,clip.name);
+        for (unsigned lang : {0u,1u,2u}) {
+            Record records{};
+            int count{};
+            assert(game<int(__cdecl *)(const char*,Record*,int*,unsigned)>(0x4437af)(file,&records,&count,lang)==11);
+            assert(records && count==clip.cues);
+            auto record=records;
+            for (int i=0;i<count;++i) {
+                assert(at<int>(record,16)==int(lang)+1);
+                assert(at<int>(record,0)>=21 && memchr(record+20,0,at<int>(record,0)-20));
+                record+=at<int>(record,0);
+            }
+            game<void(__cdecl *)(Record)>(gameEntry::freeGameObject)(records);
+        }
+        printf("Verified three caption tracks for %s\n",clip.name);
+    }
+}
+}
+
+static void saveCamera()
+{
+    alignas(4) unsigned char view[0xa00]{},camera[1000]{},record[28]{};
+    at<Record>(view,0x118)=camera;
+    at<float>(view,0x93c)=12;
+    at<float>(view,0x944)=6;
+    game<Method<void,int>>(0x4f845d)(view,1);
+    auto reset=[&](float height) {
+        at<float>(view,0x92c)=height;
+        at<float>(view,0x938)=-20;
+        game<Method<void,float,float,float>>(0x50d4ae)(camera,0,height,0);
+        game<Method<void,float>>(0x50d705)(camera,-.34906585f);
+    };
+    auto lower=game<Method<void,float>>(0x4f85da);
+    auto stepView=game<Method<void,unsigned>>(0x4f8614);
+    reset(6);
+    lower(view,-1);
+    stepView(view,500);
+    assert(at<float>(view,0x92c)==3.5f);
+    // Reloading the same room reuses the existing camera and playback state.
+    unsigned char scene[0x124]{};
+    at<Record>(view,0x11c)=scene;
+    for (float height : {6.f,1.8f}) {
+        reset(height);
+        lower(view,-1);
+        game<Method<void,float>>(0x4f853d)(view,-1);
+        controls::RoomPause gate;
+        gate.enter();
+        at<int>(view,0x948)=at<int>(view,0x94c)=-1;
+        at<int>(view,0x994)=1;
+        game<Method<void>>(0x4f7f4f)(view);
+        assert(!at<int>(view,0x948) && !at<int>(view,0x94c) && !at<int>(view,0x994));
+        game<Method<HRESULT,Record>>(0x4f443c)(view,record);
+        assert(at<short>(record,4)==short(height*16) && at<short>(record,10)==-20);
+        gate.leave([](int){return 0;});
+        unsigned last=50,elapsed=500;
+        gate.restart(3050u,last,elapsed);
+        stepView(view,elapsed);
+        for (int tick=0;tick<125;++tick) stepView(view,16);
+        assert(at<float>(view,0x92c)==height && at<float>(view,0x938)==-20);
+    }
+}
+
+int main(int argc,char **argv)
+{
+    _set_error_mode(_OUT_TO_STDERR);
+    movieSkip();
+    saveCamera();
+    puts("Verified camera height and pitch after same-room reset.");
+    timerOwnership();
+    dialogControls();
+    saveTransitions(argc,argv);
+    if (argc>1) installedCaptions(argv[1]);
+    puts("Verified window timer ownership and staged save transitions.");
     conversation();
     lists();
     variables();
+    cradle();
+    cradlePicking();
+    if (argc>1) installedCradle(argv[1]);
+    if (argc>1) installedCorridor(argv[1]);
     grille();
+    pieceRotation();
     sharedSnapTargets();
     pieceRecords();
     domino();

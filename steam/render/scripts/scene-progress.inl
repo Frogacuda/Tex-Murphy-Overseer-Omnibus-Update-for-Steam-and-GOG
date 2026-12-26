@@ -23,7 +23,7 @@ extern "C" P __fastcall InitSceneProgress(P self, void *, P, float total, const 
     std::snprintf(reinterpret_cast<char *>(self + 0x189), 128, "%s", detail ? detail : "");
     constexpr unsigned char colors[] = {37,200,254, 122,221,254, 1,176,235};
     std::memcpy(self + 0x209, colors, sizeof(colors));
-    views::invoke(gameEntry::setRestore, self);
+    gameUI::setRestore(self);
     return self;
 }
 
@@ -32,7 +32,7 @@ extern "C" void __fastcall ShowSceneProgress(P self, void *)
     using views::invoke;
     at<float>(self, 0x105) = 0;
     invoke(0x4c36a4, self, 0);
-    P control = invoke<P>(gameEntry::dialogItem, self, 0x818);
+    P control = gameUI::dialogItem(self, 0x818);
     auto outer = at<raster::Region>(control, 0x14);
     auto &bar = at<raster::Region>(self, 0x212);
     bar = {outer.left + 3, outer.top + 3, outer.right - 4, outer.bottom - 3};
@@ -50,24 +50,24 @@ extern "C" void __fastcall AdvanceSceneGauge(P self, void *, float increment)
     int percent = int(double(progress) * 100 / total);
     char label[32];
     std::snprintf(label, sizeof(label), "%d%%", percent);
-    P control = views::invoke<P>(gameEntry::dialogItem, self, 0x819);
+    P control = gameUI::dialogItem(self, 0x819);
     at<gameAbi::Method<void, char *, int>>(at<P>(control, 0), 0xc8)(control, label, 0);
     auto bar = at<raster::Region>(self, 0x212);
     bar.right = bar.left + bar.width() * percent / 100;
     P canvas = views::invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), self);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     auto color = [&](P rgb) {
         Pixel out{};
         unsigned packed = rgb[0] | (rgb[1] << 8) | (rgb[2] << 16);
-        at<Pixel *(__thiscall *)(P, Pixel *, unsigned)>(at<P>(canvas, 0), 0x2c)(canvas, &out, packed);
+        at<Pixel *(__thiscall *)(P, Pixel *, unsigned)>(raster::state(canvas).methods, 0x2c)(canvas, &out, packed);
     };
     color(self + 0x209);
     DrawCanvasRectangle(canvas, nullptr, bar.left, bar.top, bar.right, bar.bottom);
     for (int edge = 0; edge < 2; ++edge) {
         color(self + 0x20c + edge * 3);
-        at<int>(canvas, 0x4c) = bar.left;
-        at<int>(canvas, 0x50) = bar.bottom;
+        raster::state(canvas).penX = bar.left;
+        raster::state(canvas).penY = bar.bottom;
         CanvasLineTo(canvas, nullptr, edge ? bar.right : bar.left, edge ? bar.bottom : bar.top);
         CanvasLineTo(canvas, nullptr, bar.right, bar.top);
     }

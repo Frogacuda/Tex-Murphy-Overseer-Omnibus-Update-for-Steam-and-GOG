@@ -89,12 +89,13 @@ struct Display
         resetBackdrop();
         heldPuzzle = fromPuzzle;
         menu = !fromPuzzle;
-        backdrop.resize(640 * 480);
+        constexpr auto art=native::ViewSpace::original();
+        backdrop.resize(art.w * art.h);
         for (unsigned line = 0; line < h; ++line)
         {
             auto pixels = row(line);
-            if (line >= y && line < y + 480)
-                std::transform(pixels + x, pixels + x + 640, backdrop.begin() + (line - y) * 640,
+            if (line >= y && line < y + art.h)
+                std::transform(pixels + x, pixels + x + art.w, backdrop.begin() + (line - y) * art.w,
                                [](Pixel p) { return p == transparent ? 0u : rgba(p, false); });
             std::fill_n(pixels, w, transparent);
         }
@@ -338,7 +339,7 @@ public:
           manager(gameAbi::slot(gameSlot::windows)), board(page==Page::Board)
     {
         const auto space=content(page,d.w,d.h);
-        if (board && (!manager || !boardCanvas.attach(at<P>(manager,0x1c),space.w,space.h))) {
+        if (board && (!manager || !boardCanvas.attach(gameView::windows(manager).screen,space.w,space.h))) {
             active=false;
             return;
         }
@@ -350,13 +351,13 @@ public:
     PageScope(const PageScope &)=delete;
     bool valid() const {
         return active && display.get()==&owner && (!board ||
-               (gameAbi::slot(gameSlot::windows)==manager && boardCanvas.active(at<P>(manager,0x1c))));
+               (gameAbi::slot(gameSlot::windows)==manager && boardCanvas.active(gameView::windows(manager).screen)));
     }
     void restore() {
         if (!active) return;
         active=false;
         if (board && gameAbi::slot(gameSlot::windows)==manager)
-            boardCanvas.detach(at<P>(manager,0x1c));
+            boardCanvas.detach(gameView::windows(manager).screen);
         if (display.get()!=&owner) return;
         owner.page=previous;
         owner.cursorClip=clip;

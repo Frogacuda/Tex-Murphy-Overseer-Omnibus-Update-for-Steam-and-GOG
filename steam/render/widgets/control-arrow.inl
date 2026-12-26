@@ -13,13 +13,13 @@ extern "C" void __fastcall PaintControlArrow(P self,void *,controlPaint::DrawIte
     if (!label) border(self,canvas,edge,!down);
     SelectCanvasRaster(canvas,nullptr,0,-1);
     pen(self,canvas,0x50);
-    at<int>(canvas,0x58)=1;
+    raster::state(canvas).filled=1;
     DrawCanvasRectangle(canvas,nullptr,edge.left+1,edge.top+1,edge.right-1,edge.bottom-1);
     if (label) {
         border(self,canvas,edge,false);
         P font=at<P>(self,0x105), text=views::dispatch<P>(event->control,0xcc);
         if (!font || !text) return;
-        at<Pixel>(canvas,0x90)=*game<Pixel *>(0x594008);
+        raster::state(canvas).ink=*game<Pixel *>(0x594008);
         int width=views::invoke<int>(gameEntry::smoothTextWidth,font,text);
         position(canvas,edge.left+(bounds.width()-width)/2,edge.top+(bounds.height()-at<P>(font,0)[9])/2);
         views::invoke(gameEntry::drawText,canvas,text,0);
@@ -27,7 +27,7 @@ extern "C" void __fastcall PaintControlArrow(P self,void *,controlPaint::DrawIte
     }
     bool up=id>=2810 && id<=2817;
     if (!up && (id<2800 || id>2807)) return;
-    at<Pixel>(canvas,0x90)=*game<Pixel *>(0x594058);
+    raster::state(canvas).ink=*game<Pixel *>(0x594058);
     int x=edge.left+(edge.width()-2)/2+down;
     int step=up?1:-1;
     int y=edge.top+(edge.height()-2)/2+down+(up?-4:3);

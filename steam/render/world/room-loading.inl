@@ -32,7 +32,7 @@ static int load(P view,const char *path,int room,int slot,bool restore)
         memmove(view+8,path,strlen(path)+1);
         path = reinterpret_cast<char *>(view+8);
         at<int>(view,0x108) = room;
-        invoke(0x4f8114,view);
+        controls::stopCamera(view);
     }
     invoke(gameEntry::selectPointerStyle,puzzle::cursor(),6);
     P &gauge = *game<P *>(0x5952fc);
@@ -50,8 +50,8 @@ static int load(P view,const char *path,int room,int slot,bool restore)
     }
     P strings = gameAbi::slot(gameSlot::resources);
     char fmt[128]{},name[128]{},caption[256]{};
-    invoke(gameEntry::getString,strings,restore?16018:16017,fmt,128);
-    invoke(gameEntry::getString,strings,5000+room,name,128);
+    gameUI::getString(strings,restore?16018:16017,fmt,128);
+    gameUI::getString(strings,5000+room,name,128);
     snprintf(caption,sizeof caption,fmt,name);
     auto fail = [&]() {
         dismiss(gauge);
@@ -62,7 +62,7 @@ static int load(P view,const char *path,int room,int slot,bool restore)
     };
     P dialog = views::allocate(0x222);
     if (!dialog) return fail();
-    P owner = gauge = invoke<P>(0x4850c4,dialog,at<P>(puzzle::manager(),4),100.f,caption,view+8);
+    P owner = gauge = invoke<P>(0x4850c4,dialog,gameView::windows().root,100.f,caption,view+8);
     if (!owner) return fail();
     invoke(0x485392,gauge);
     if (owner!=gauge) return 0;

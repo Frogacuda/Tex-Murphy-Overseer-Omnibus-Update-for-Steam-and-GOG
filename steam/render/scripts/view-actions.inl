@@ -32,7 +32,7 @@ extern "C" void __cdecl ShowMusicError()
 {
     using Message = int(__thiscall *)(P, const char *, const char *, unsigned);
     auto message = GetErrorString(*game<unsigned *>(0x53a888));
-    game<Message>(gameEntry::windowMessageDialog)(at<P>(gameAbi::slot(gameSlot::windows), 4), message, nullptr, 2);
+    game<Message>(gameEntry::windowMessageDialog)(gameView::windows().root, message, nullptr, 2);
 }
 
 extern "C" void __cdecl ReleaseGameView()
@@ -51,8 +51,7 @@ METHOD RestoreResumeSlot(P state, void *)
 extern "C" void __fastcall StoreResumeSlot(P state, void *)
 {
     char description[256]{};
-    using LoadText = gameAbi::Method<char *, int, char *, int>;
-    game<LoadText>(gameEntry::getString)(gameAbi::slot(gameSlot::resources), 23, description, sizeof(description));
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 23, description, sizeof(description));
     at<unsigned char>(state, 0x2001) = 0;
     WriteScene(state, nullptr, game<char *>(0x540708), description);
 }
@@ -64,9 +63,9 @@ extern "C" void __fastcall RefreshSpeech(P owner, void *)
 
 extern "C" void __fastcall FinishWindowPaint(P manager, void *)
 {
-    game<gameAbi::Method<void>>(0x4a3be8)(at<P>(manager, 0x1c));
-    EndCanvas(at<P>(manager, 0x1c), nullptr, manager + 0x24);
-    Painted(at<P>(manager, 0xd4), nullptr);
+    game<gameAbi::Method<void>>(0x4a3be8)(gameView::windows(manager).screen);
+    EndCanvas(gameView::windows(manager).screen, nullptr, manager + 0x24);
+    Painted(gameView::windows(manager).cursor, nullptr);
 }
 
 extern "C" void __fastcall SetButtonImage(P button, void *, int resource, int flags)

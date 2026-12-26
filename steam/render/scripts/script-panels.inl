@@ -20,7 +20,7 @@ extern "C" void __fastcall ComboCommand(P self, void *, P, int event)
             P parent = at<P>(self, 0x30);
             if (parent) at<gameAbi::Method<void,P,int>>(at<P>(parent, 0), 0x18)(parent, self, id);
         }
-        views::invoke(gameEntry::disableWindow, at<P>(self, 0xac));
+        gameUI::disableWindow(at<P>(self, 0xac));
         at<gameAbi::Method<void>>(at<P>(self, 0), 0xac)(self);
     }
 }
@@ -58,7 +58,7 @@ extern "C" void __fastcall CluePageCommand(P self, void *, P sender, int)
 {
     int id = at<int>(sender, 0x24);
     if (id == 1 || id == 2) {
-        views::invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         return;
     }
     if (self[0xc9f] & 1) return;
@@ -98,18 +98,18 @@ extern "C" void __fastcall OpenScriptPanel(P self, void *)
             invoke(0x4f6fef, gameAbi::slot(gameSlot::scene), 0, 0);
             invoke(0x41e969, root, 0);
             invoke(0x47f93c, at<P>(root, 0xbc));
-            for (int off : {0xbc, 0xb8, 0xc0}) invoke(gameEntry::enableWindow, at<P>(root, off));
+            for (int off : {0xbc, 0xb8, 0xc0}) gameUI::enableWindow(at<P>(root, off));
         }
-        invoke(gameEntry::enableWindow, at<P>(root, 0xb4));
+        gameUI::enableWindow(at<P>(root, 0xb4));
         invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
         P panel = at<P>(root, 0xc0);
         at<int>(panel, 0x10c) = 1;
-        invoke(gameEntry::enableWindow, panel);
+        gameUI::enableWindow(panel);
         at<int>(panel, 0xc) = 1;
         invoke(gameEntry::refreshTravelView, *game<P *>(0x53b118), 0, -1);
         invoke(gameEntry::resumePanelTransition, panel, 1, 1);
-        P canvas = at<P>(puzzle::manager(), 0x1c);
-        invoke(gameEntry::positionGamePointer, puzzle::cursor(), at<int>(canvas, 8) / 4, at<int>(canvas, 12) / 2);
+        P canvas = gameView::windows().screen;
+        invoke(gameEntry::positionGamePointer, puzzle::cursor(), raster::state(canvas).width / 4, raster::state(canvas).height / 2);
         invoke(0x4d4c88, puzzle::cursor(), 1);
         self[0x25] = 1;
     }

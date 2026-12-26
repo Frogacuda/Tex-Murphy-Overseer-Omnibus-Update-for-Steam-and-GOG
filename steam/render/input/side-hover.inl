@@ -21,7 +21,7 @@ static int sideHover(P self, int x, int y, bool travel)
         if (!hit && state(self) != Pinned) {
             views::invoke(0x40739d, self);
             if (!travel && at<int>(self, 0x114)) {
-                views::invoke(gameEntry::killTimer, puzzle::manager(), 20, self);
+                gameUI::stopTimer(puzzle::manager(), self, 20);
                 at<int>(self, 0x114) = 0;
             }
         }

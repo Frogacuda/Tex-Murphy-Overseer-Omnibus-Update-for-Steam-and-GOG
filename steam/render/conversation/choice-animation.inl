@@ -23,7 +23,7 @@ extern "C" P __fastcall InitChoicePanel(P self, void *, P parent)
     image[0x5e] |= 8;
     SelectCanvasRaster(image, nullptr, image[0x5e] >> 4, -1);
     char text[12]{};
-    char *done = invoke<char *>(gameEntry::getString, resources, 27, text, 10);
+    char *done = gameUI::getString(resources, 27, text, 10);
     at<int>(self, 0x130) = 0;
     actionIcons::rgb(image, 255, 0, 0);
     invoke(0x476dc8, self, image, 132, -7, done);

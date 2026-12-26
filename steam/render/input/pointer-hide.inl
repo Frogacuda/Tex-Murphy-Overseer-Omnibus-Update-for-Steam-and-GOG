@@ -16,7 +16,7 @@ static void paintPointer(P self, bool restore, bool draw, int x=0, int y=0) {
     P manager=puzzle::manager();
     if (!canvas || !invoke<int>(0x4c6110,manager)) return;
     Region clip=at<Region>(canvas,0x20), bounds=at<Region>(canvas,0x30);
-    Region full{0,0,at<int>(canvas,8)-1,at<int>(canvas,12)-1};
+    Region full{0,0,raster::state(canvas).width-1,raster::state(canvas).height-1};
     at<Region>(canvas,0x20)=at<Region>(canvas,0x30)=full;
     int dx=at<int>(self,0x48),dy=at<int>(self,0x4c);
     int w=at<int>(self,0x50),h=at<int>(self,0x54);
@@ -33,7 +33,7 @@ static void paintPointer(P self, bool restore, bool draw, int x=0, int y=0) {
             saved=1;
             // Save and restore the entire patch across page changes, but
             // never draw past the active page on the cursor's own clone.
-            if (P screen=at<P>(manager,0x1c)) {
+            if (P screen=gameView::windows(manager).screen) {
                 Region page{0,0,at<int>(screen,8)-1,at<int>(screen,12)-1};
                 at<Region>(canvas,0x20)=at<Region>(canvas,0x30)=intersectInclusive(full,page);
             }
@@ -169,7 +169,7 @@ extern "C" void __fastcall ChangeGamePointer(P self,void *,P image) {
             if (patch) views::dispatch(patch,0x20,1);
             w=(std::max)(w,at<int>(image,24));
             h=(std::max)(h,at<int>(image,28));
-            patch=views::dispatch<P>(at<P>(puzzle::manager(),0x1c),0x1c,w,h);
+            patch=views::dispatch<P>(gameView::windows().screen,0x1c,w,h);
         }
         if (visible) {
             at<volatile int>(self,0x10)=1;

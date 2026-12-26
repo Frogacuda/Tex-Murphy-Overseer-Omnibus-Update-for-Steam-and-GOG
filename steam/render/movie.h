@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <string>
 namespace dvd
@@ -8,6 +9,30 @@ constexpr int rate = 180000, field = 3003;
 // Keep source timestamps in 180 kHz units, advance 60 fields per wall second.
 constexpr int wallRate = field * 60;
 static_assert(wallRate * 1000 == rate * 1001);
+
+// 2:12.355 at 60 fields/sec, stored in source ticks like picture timestamps.
+constexpr int64_t introDialogue = 23847724;
+inline const char *fileName(const char *path)
+{
+    const char *name = path;
+    for (int i = 0; i < 128; ++i) {
+        if (!path[i]) return name;
+        if (path[i] == '/' || path[i] == '\\') name = path + i + 1;
+    }
+    return "";
+}
+
+enum class Skip { none, dialogue, end };
+inline Skip skipAction(const char *path, int64_t position, int keys, int &held)
+{
+    // A held key must not skip the dialogue on the next timer poll.
+    held &= keys;
+    if (!(keys & ~held)) return Skip::none;
+    if (position < 0 || position >= introDialogue || _stricmp(fileName(path), "C01.022"))
+        return Skip::end;
+    held = keys;
+    return Skip::dialogue;
+}
 struct Picture
 {
     int64_t pts;

@@ -54,7 +54,7 @@ extern "C" void __fastcall RestoreCanvasArea(P self, void *)
 {
     P &saved = at<P>(self, 0x38);
     if (!saved || !at<int>(self, 0x34)) return;
-    P canvas = views::invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), at<P>(puzzle::manager(), 4));
+    P canvas = views::invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), gameView::windows().root);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     canvas[0x5e] &= 0xf7;
     SelectCanvasRaster(canvas, nullptr, canvas[0x5e] >> 4, -1);

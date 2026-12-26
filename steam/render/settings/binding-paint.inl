@@ -8,7 +8,7 @@ static void colorFrom(P canvas,P color) {
 }
 static void outline(P self,P canvas,P control,bool selected) {
     if (!control) return;
-    at<int>(canvas,0x58)=0;
+    raster::state(canvas).filled=0;
     colorFrom(canvas,self+(selected?0x10d:0x110));
     Region r=at<Region>(control,0x14);
     invoke(gameEntry::drawCanvasRectangle,canvas,r.left-1,r.top-1,r.right+1,r.bottom+1);
@@ -19,7 +19,7 @@ extern "C" void __fastcall PaintBindingRow(P self,void *,P slot) {
     controlPaint::Paint paint(nullptr);
     P canvas=paint.canvas;
     actionIcons::rgb(canvas,16,16,16);
-    at<int>(canvas,0x58)=1;
+    raster::state(canvas).filled=1;
     Region r=at<Region>(control,0x14);
     invoke(gameEntry::drawCanvasRectangle,canvas,r);
     int selected=at<int>(self,0x1ef);
@@ -28,8 +28,8 @@ extern "C" void __fastcall PaintBindingRow(P self,void *,P slot) {
         int index=invoke<int>(0x45991c,self,control);
         if (index>=0 && row(self,index)[8]==1) colorFrom(canvas,self+0x59);
         else actionIcons::rgb(canvas,255,0,0);
-        at<int>(canvas,0x4c)=r.left+10;
-        at<int>(canvas,0x50)=r.top+2;
+        raster::state(canvas).penX=r.left+10;
+        raster::state(canvas).penY=r.top+2;
         invoke(gameEntry::drawText,canvas,label,0);
     }
 }

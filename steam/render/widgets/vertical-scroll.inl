@@ -75,8 +75,8 @@ void drag(P self, P canvas, int y)
     dispatch(self, 0xb4);
     if (!self[0xe4]) {
         int previous = invoke<int>(gameEntry::selectCanvasRaster, canvas, 1, -1);
-        at<unsigned>(canvas, 0x90) = *game<unsigned *>(0x594008);
-        at<int>(canvas, 0x58) = 0;
+        raster::state(canvas).ink = *game<unsigned *>(0x594008);
+        raster::state(canvas).filled = 0;
         invoke(gameEntry::drawCanvasRectangle, canvas, box.left + 1, y - half - 1, box.right - 1, y + half);
         invoke(gameEntry::selectCanvasRaster, canvas, previous, -1);
     }
@@ -124,7 +124,7 @@ extern "C" void __fastcall PressVerticalScroll(P self, void *, int x, int y)
         s.original = s.value;
         s.dragX = x;
     } else if (s.pressed) {
-        invoke(0x4c80db, manager, 250, 0, self);
+        gameUI::startTimer(manager, self, 0, {250});
         at<int>(self, 0xed) = at<int>(self, 0xe9) = 1;
     }
     invoke(gameEntry::finishWindowPaint, manager);
@@ -149,10 +149,10 @@ extern "C" void __fastcall ReleaseVerticalScroll(P self, void *, int x, int y)
     int before = s.value;
     P manager = puzzle::manager();
     if (at<int>(self, 0xe9)) {
-        invoke(gameEntry::killTimer, manager, 0, self);
+        gameUI::stopTimer(manager, self, 0);
         at<int>(self, 0xe9) = 0;
     }
-    if (at<P>(manager, 16) == self) invoke(gameEntry::dropCapture, self);
+    if (gameView::windows(manager).capture == self) gameUI::dropCapture(self);
     int part = hit(self, x, y);
     P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, self);
     arrow(self, canvas, part, 1);
@@ -170,9 +170,9 @@ extern "C" void __fastcall RepeatVerticalScroll(P self, void *, int)
     int before = s.value;
     P manager = puzzle::manager();
     if (at<int>(self, 0xed)) {
-        invoke(gameEntry::killTimer, manager, 0, self);
+        gameUI::stopTimer(manager, self, 0);
         at<int>(self, 0xed) = 0;
-        invoke(0x4c80db, manager, 100, 0, self);
+        gameUI::startTimer(manager, self, 0, {100});
     }
     POINT point{};
     if (!GetPoint(&point)) return;

@@ -29,7 +29,7 @@ static void init(P self, int id, unsigned table)
 
 static void sizeToParent(P self)
 {
-    P parent = at<P>(gameAbi::slot(gameSlot::windows), 4);
+    P parent = gameView::windows().root;
     invoke(gameEntry::windowSize, self, at<int>(parent, 0x1c), at<int>(parent, 0x20), 1);
 }
 
@@ -44,9 +44,9 @@ static P menu(P self, int selection, P canvas, int id, unsigned table)
     // Resolve the transparent magenta key in the canvas pixel format.
     using MapColor = unsigned *(__thiscall *)(P, unsigned *, int, int, int);
     unsigned key;
-    auto map = at<MapColor>(at<P>(canvas, 0), 0x28);
-    at<unsigned>(canvas, 0xd4) = *map(canvas, &key, 252, 0, 252);
-    auto &flags = at<unsigned short>(canvas, 0x5e);
+    auto map = at<MapColor>(raster::state(canvas).methods, 0x28);
+    raster::state(canvas).key = *map(canvas, &key, 252, 0, 252);
+    auto &flags = raster::state(canvas).flags;
     flags |= 8;
     invoke<int>(gameEntry::selectCanvasRaster, canvas, (flags >> 4) & 15, -1);
     invoke(gameEntry::customizeDialog, self, canvas, 0, font, 8, 16, 0, 0, 640, 480);
@@ -65,7 +65,7 @@ static P indexed(P self)
 extern "C" P __fastcall InitDialog1010(P self, void *, int)
 {
     views::init(self, 1010, 0x52af38);
-    views::invoke(gameEntry::setRestore, self);
+    gameUI::setRestore(self);
     at<int>(self, 0x10d) = -1;
     return self;
 }
@@ -73,7 +73,7 @@ extern "C" P __fastcall InitDialog1010(P self, void *, int)
 extern "C" P __fastcall InitDialog1009(P self, void *, int)
 {
     views::init(self, 1009, 0x52b018);
-    views::invoke(gameEntry::setRestore, self);
+    gameUI::setRestore(self);
     at<int>(self, 0x105) = -1;
     return self;
 }
@@ -88,7 +88,7 @@ extern "C" P __fastcall InitFixedDialog(P self, void *)
 extern "C" P __fastcall InitHelpView(P self, void *, P, int, P text, P heading)
 {
     views::init(self, 1008, 0x52b0f8);
-    views::invoke(gameEntry::setRestore, self);
+    gameUI::setRestore(self);
     at<unsigned>(self, 0x112) = 0;
     self[0x111] = 0;
     at<P>(self, 0x109) = heading;

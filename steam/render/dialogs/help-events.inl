@@ -3,7 +3,7 @@ using views::invoke;
 using views::dispatch;
 static P archive() { return gameAbi::slot(gameSlot::packReader); }
 static P history() { return gameAbi::slot(gameSlot::helpHistory); }
-static P child(P panel, int id) { return invoke<P>(gameEntry::dialogItem, panel, id); }
+static P child(P panel, int id) { return gameUI::dialogItem(panel, id); }
 static P allocate(unsigned size) { return game<P(__cdecl *)(unsigned)>(0x424b65)(size); }
 static void release(P p) { game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(p); }
 
@@ -30,7 +30,7 @@ extern "C" void __fastcall InitHelpSearch(P self, void *)
             invoke(0x4e4978, list, row);
             invoke(0x4cfa2f, edit, query, 1);
         }
-    } else if (invoke<int>(0x4e54fe, list)) invoke(gameEntry::chooseRow, list, 0);
+    } else if (gameUI::rowCount(list)) invoke(gameEntry::chooseRow, list, 0);
     dispatch(list, 0xac);
     dispatch(edit, 0xac);
 }
@@ -40,7 +40,7 @@ extern "C" void __fastcall HelpSearchAction(P self, void *, P control, int event
     P list = at<P>(self, 0x105);
     int &topic = at<int>(self, 0x10d);
     switch (at<int>(control, 0x24)) {
-    case 2: invoke(gameEntry::endDialog, self, -1); break;
+    case 2: gameUI::endDialog(self, -1); break;
     case 0x803:
         if (event == 601) {
             char text[65]{};
@@ -51,7 +51,7 @@ extern "C" void __fastcall HelpSearchAction(P self, void *, P control, int event
                 invoke(gameEntry::chooseRow, list, -1);
                 return;
             }
-            topic = invoke<int>(0x4e5370, list, row);
+            topic = gameUI::rowData(list, row);
             invoke(gameEntry::chooseRow, list, row);
             invoke(0x4e4978, list, row);
         }
@@ -60,14 +60,14 @@ extern "C" void __fastcall HelpSearchAction(P self, void *, P control, int event
     case 0x806: {
         // OK can be pressed without a change notification or after a failed search.
         int row = invoke<int>(gameEntry::currentSelection, list);
-        if (row < 0 || row >= invoke<int>(0x4e54fe, list)) {
+        if (row < 0 || row >= gameUI::rowCount(list)) {
             topic = -1;
             return;
         }
-        topic = invoke<int>(0x4e5370, list, row);
+        topic = gameUI::rowData(list, row);
         if (at<int>(control, 0x24) == 0x804 && event != 502) return;
         invoke(0x4e5439, list, row, game<P>(0x53ae70), 256);
-        invoke(gameEntry::endDialog, self, topic);
+        gameUI::endDialog(self, topic);
         break;
     }
     }
@@ -136,7 +136,7 @@ static bool selectPage(P self, int id)
     if (type == 2) {
         dispatch(self, 0xa8, 1);
         panelCommands::playClip(reinterpret_cast<const char *>(title),
-                                at<int>(gameAbi::slot(gameSlot::settings), 0x169), false, true);
+                                gameView::preferences().subtitles, false, true);
         for (int drain : {0x42a82a, 0x42a89e}) game<void(__cdecl *)(P)>(drain)(*game<P *>(0x53e830));
         dispatch(self, 0xa4);
     }
@@ -202,12 +202,12 @@ extern "C" void __fastcall InitTextOptions(P self, void *)
 extern "C" void __fastcall JournalHintTimer(P self, void *, int id)
 {
     if (id != 21) return invoke(0x406fc2, self, id);
-    invoke(gameEntry::killTimer, puzzle::manager(), 21, self);
+    gameUI::stopTimer(puzzle::manager(), self, 21);
     at<int>(self, 0x12c) = 0;
     int x = 0, y = 0;
     invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
     char label[61]{};
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), at<int>(self, 0x128)+5000, label, 60);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), at<int>(self, 0x128)+5000, label, 60);
     P &hint = at<P>(self, 0x130);
     if (hint) dispatch(hint, 0x9c, 1);
     hint = nullptr;

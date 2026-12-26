@@ -19,16 +19,16 @@ extern "C" P __fastcall InitResponsePanel(P self,void *,P parent)
     at<int>(self,0x29a) = height/8;
     at<int>(self,0x296) = height+2*(height/8);
     P settings = gameAbi::slot(gameSlot::settings);
-    at<int>(self,0x2ae) = at<int>(settings,0x169);
+    at<int>(self,0x2ae) = gameView::preferences(settings).subtitles;
     if (settings[0x1d4]&1) {
         *game<int *>(0x53b888) = 2;
         *game<int *>(0x53b88c) = 3;
     }
-    P screen = at<P>(puzzle::manager(),0x1c);
+    P screen = gameView::windows().screen;
     int x = at<int>(self,0x2a6) = at<int>(screen,8)-252;
     int y = at<int>(self,0x2aa) = at<int>(screen,12)-5*at<int>(self,0x296)-2* *game<int *>(0x53b888);
     invoke(0x4bf8c0,self,x,y);
-    invoke(gameEntry::setRestore,self);
+    gameUI::setRestore(self);
     return self;
 }
 
@@ -93,7 +93,7 @@ extern "C" void __fastcall AvoidPuzzleReadout(P self,void *,P piece)
     Region box = at<Region>(panel,0x14);
     auto &r = at<Region>(piece,8);
     if (!overlap(r,box)) return;
-    P screen = at<P>(puzzle::manager(),0x1c);
+    P screen = gameView::windows().screen;
     int dx = box.left<at<int>(screen,8)/2 ? box.right-r.left+1 : box.left-r.right-1;
     int dy = box.top<at<int>(screen,12)/2 ? box.bottom-r.top+1 : box.top-r.bottom-1;
     if (abs(dx)>abs(dy)) dx = 0;
@@ -108,14 +108,14 @@ extern "C" void __fastcall MovePickedPiece(P self,void *,int x,int y)
     P piece = at<P>(self,0x544);
     if (!piece) {
         P manager = puzzle::manager();
-        invoke(gameEntry::setFocusCapture,manager,0,0);
+        gameUI::setFocusCapture(manager,0,0);
         P child = invoke<P>(gameEntry::findWindowAtPoint,manager,self,x,y);
         if (child && child!=self) {
             forwarding = 1;
             dispatch(child,0x5c,x,y);
             forwarding = 0;
         }
-        invoke(gameEntry::setFocusCapture,manager,self,1);
+        gameUI::setFocusCapture(manager,self,1);
         dispatch(self,0xac);
         return;
     }
@@ -141,7 +141,7 @@ extern "C" void __fastcall AddResponseChoice(P self, void *, const char *text, i
     int measured=views::invoke<int>(gameEntry::smoothTextWidth,at<P>(self,0x22a),row);
     width=(std::max)(width,at<int>(at<P>(self,0x222),8)+2*padding+measured+13);
     ++count;
-    P screen=at<P>(puzzle::manager(),0x1c);
+    P screen=gameView::windows().screen;
     int right=at<int>(screen,8)-2, height=count*line+2*padding;
     int top=at<int>(self,0x18);
     if ((gameAbi::slot(gameSlot::settings))[0x1d4]&1) {

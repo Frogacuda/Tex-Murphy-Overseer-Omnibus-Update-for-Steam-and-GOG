@@ -35,7 +35,7 @@ extern "C" void __fastcall RunDialogClip(P dialog, void *)
     invoke(0x48e66e, dialog + 0x105, 0);
     dispatch(dialog, 0xbc, -1, -1);
     dispatch(dialog, 0xc0, 0, 0, 1);
-    invoke(0x4c80db, gameAbi::slot(gameSlot::windows), 80, 0x200, dialog);
+    gameUI::startTimer(gameAbi::slot(gameSlot::windows), dialog, 0x200, {80});
     dispatch(dialog, 0xa8, 0);
     at<int>(dialog, 0x2be) = 0;
 }
@@ -60,7 +60,7 @@ extern "C" int __cdecl CloseSceneMovie(int restore)
     unsigned flags = (gameAbi::slot(gameSlot::settings))[0x1d4];
     if ((flags & 0x81) != 1) return 0;
     int closed = ClipClose(sharedClip());
-    at<int>(gameAbi::slot(gameSlot::windows), 8) = 0;
+    gameView::windows().focus = nullptr;
     if (closed && restore) {
         P splash = gameAbi::slot(gameSlot::rootView);
         invoke(gameEntry::showChapterArtwork, splash, 0);
@@ -76,16 +76,16 @@ extern "C" void __fastcall DismissMovieDialog(P dialog, void *)
     if (at<int>(dialog, 0x2be) != 1 || !(settings[0x1d4] & 1))
         ClipPause(movieDialog::sharedClip(), nullptr, 0);
     at<int>(dialog, 0x282) = at<int>(dialog, 0x27a) = 1;
-    views::invoke(gameEntry::killTimer, puzzle::manager(), 0x200, dialog);
+    gameUI::stopTimer(puzzle::manager(), dialog, 0x200);
     if (settings[0x1d6] & 0x10) {
         controlPaint::Paint paint(nullptr);
         if (P canvas = paint.canvas) {
             at<int>(canvas, 0x90) = *game<int *>(0x594058);
-            at<int>(canvas, 0x58) = 1;
+            raster::state(canvas).filled = 1;
             Backdrop(canvas, nullptr, 0, 0, 800, 600);
         }
     }
-    views::invoke(gameEntry::endDialog, dialog, 0);
+    gameUI::endDialog(dialog, 0);
 }
 
 extern "C" int __cdecl ShowSceneMovie(int first, int second, int third, int fourth,
@@ -132,7 +132,7 @@ extern "C" int __fastcall PlayFilmSequence(P self,void *,char *path,int option,i
         invoke(gameEntry::closeMovie,self,0);
         result = ShowSceneMovie(reinterpret_cast<int>(path),6,option,start,scale,flags,offset);
         game<void(__cdecl *)(P,P)>(0x4ad590)(at<P>(gameAbi::slot(gameSlot::video),0x1a9e),
-                                             at<P>(at<P>(puzzle::manager(),0x1c),0x44));
+                                             at<P>(gameView::windows().screen,0x44));
         if (!*game<P>(0x567735)) invoke(gameEntry::closeMovie,self,0);
     }
     if (resume) {
@@ -153,8 +153,8 @@ static void matte(P settings)
 {
     controlPaint::Paint paint(nullptr);
     if (P canvas = paint.canvas) {
-        at<unsigned>(canvas,0x90) = *game<unsigned *>(settings[0x1d6]&16 ? 0x594004 : 0x594058);
-        at<int>(canvas,0x58) = 1;
+        raster::state(canvas).ink = *game<unsigned *>(settings[0x1d6]&16 ? 0x594004 : 0x594058);
+        raster::state(canvas).filled = 1;
         Backdrop(canvas,nullptr,0,0,800,600);
     }
 }
@@ -163,7 +163,7 @@ extern "C" int __cdecl PrepareMovieBackdrop()
 {
     matte(gameAbi::slot(gameSlot::settings));
     game<void(__cdecl *)(P,P)>(0x4ad590)(at<P>(gameAbi::slot(gameSlot::video),0x1a9e),
-                                         at<P>(at<P>(puzzle::manager(),0x1c),0x44));
+                                         at<P>(gameView::windows().screen,0x44));
     return 1;
 }
 
@@ -171,8 +171,8 @@ static void reportOpenFailure()
 {
     P strings = gameAbi::slot(gameSlot::resources);
     char title[256]{}, message[1024]{};
-    invoke(gameEntry::getString,strings,16024,title,256);
-    invoke(gameEntry::getString,strings,16025,message,1024);
+    gameUI::getString(strings,16024,title,256);
+    gameUI::getString(strings,16025,message,1024);
     invoke(gameEntry::showGamePointer,puzzle::cursor());
     if (P storage = views::allocate(0x115)) {
         P box = invoke<P>(gameEntry::initGameMessage,storage,message,title,2);
@@ -208,8 +208,8 @@ static Placement placement(P settings,bool lowResolution,bool full)
 static void preparePlayback(P settings,P clip)
 {
     int volume = 0;
-    if (!at<int>(settings,0x105) && !at<int>(settings,0x21))
-        volume = at<int>(settings,0x2d)*at<int>(settings,0x101)/10;
+    if (!gameView::preferences(settings).masterMuted && !gameView::preferences(settings).effectsMuted)
+        volume = gameView::preferences(settings).voiceLevel*gameView::preferences(settings).masterLevel/10;
     if (P script = gameAbi::slot(gameSlot::script))
         volume = volume*invoke<int>(0x414380,script)/100;
     ClipVolume(clip,nullptr,volume);
@@ -230,7 +230,7 @@ extern "C" void __fastcall PresentSceneMovie(P dialog,void *,int type,const char
     at<int>(dialog,0x2ba) = flags;
     if (settings[0x1d4]&32) options = 1;
     if (!(settings[0x1d5]&128)) PrepareMovieBackdrop();
-    bool lowResolution = at<int>(at<P>(manager,0x1c),12)==480;
+    bool lowResolution = raster::state(gameView::windows(manager).screen).height==480;
     at<int>(dialog,0x28a) = lowResolution;
     char *name = reinterpret_cast<char *>(dialog+0x1ba);
     memmove(name,path,strlen(path)+1);
@@ -244,7 +244,7 @@ extern "C" void __fastcall PresentSceneMovie(P dialog,void *,int type,const char
     bool suspend = (settings[0x1d5]&16)!=0;
     if (suspend) {
         if (*game<int *>(0x53ea04)!=3) invoke(0x4f5804,gameAbi::slot(gameSlot::scene));
-        invoke(0x4e6c09,at<P>(manager,0x20),17);
+        invoke(0x4e6c09,gameView::windows(manager).video,17);
     }
     auto r = placement(settings,lowResolution,flags!=0);
     at<int>(dialog,0x2aa) = r.x;
@@ -263,7 +263,7 @@ extern "C" void __fastcall PresentSceneMovie(P dialog,void *,int type,const char
         at<int>(dialog,0x282) = 1;
         if ((settings[0x1d4]&0x81)!=0x81) ClipClose(clip);
     } else reportOpenFailure();
-    if (suspend && !invoke<int>(0x4e6c09,at<P>(manager,0x20),17) && !*game<P>(0x567735))
+    if (suspend && !invoke<int>(0x4e6c09,gameView::windows(manager).video,17) && !*game<P>(0x567735))
         invoke(0x4f942d,gameAbi::slot(gameSlot::scene));
     invoke(0x48de01,dialog+0x105);
 }
@@ -273,24 +273,24 @@ namespace movieDialog {
 static void pauseLabel(bool show)
 {
     char label[256]{};
-    invoke(gameEntry::getString,gameAbi::slot(gameSlot::resources),3224,label,256);
+    gameUI::getString(gameAbi::slot(gameSlot::resources),3224,label,256);
     P font = *game<P *>(0x53e860);
     int width = invoke<int>(gameEntry::smoothTextWidth,font,label);
-    bool high = at<int>(at<P>(puzzle::manager(),0x1c),12)==600;
+    bool high = raster::state(gameView::windows().screen).height==600;
     int x = ((high ? int(gameAbi::canvasWidth) : 640)-width)/2;
     int y = high ? 160 : 100;
     controlPaint::Paint paint(nullptr);
     P canvas = paint.canvas;
     at<int>(canvas,0x90) = *game<int *>(0x594058);
-    at<int>(canvas,0x58) = 1;
+    raster::state(canvas).filled = 1;
     if (!show) {
         invoke(gameEntry::drawCanvasRectangle,canvas,x,y,x+width,y+20);
         return;
     }
     for (int delta : {1,0}) {
         if (!delta) at<int>(canvas,0x90) = *game<int *>(0x59400c);
-        at<int>(canvas,0x4c) = x+delta;
-        at<int>(canvas,0x50) = y+delta;
+        raster::state(canvas).penX = x+delta;
+        raster::state(canvas).penY = y+delta;
         invoke(0x4b5989,font,canvas,label,0);
     }
 }
@@ -330,29 +330,6 @@ extern "C" void __fastcall ReopenDialogFilm(P dialog,void *)
     at<int>(dialog,0x282) = 0;
 }
 
-static bool skipPrologue(P dialog,P clip)
-{
-    int &skipped = at<int>(dialog,0x2a6);
-    const char *path = reinterpret_cast<char *>(dialog+0x1ba);
-    const char *name = strrchr(path,'\\');
-    name = name ? name+1 : path;
-    if (skipped || strcmp(name,"C01.022")) return false;
-    skipped = 1;
-    int options = at<int>(gameAbi::slot(gameSlot::settings),0x1d4);
-    constexpr int target = 42520;
-    if (options&16 || (options&8 && ClipFrame(clip,nullptr,0)<1217)) {
-        ClipPause(clip,nullptr,0);
-    } else {
-        if (options&12) return false;
-        int time = ClipTime(clip,nullptr,0);
-        if (time<0 || time>=target) return false;
-    }
-    if (!ClipPlayAt(clip,nullptr,target,0)) return false;
-    at<DWORD>(dialog,0x292) = timeGetTime();
-    at<DWORD>(dialog,0x28e) = 130360;
-    return true;
-}
-
 // The dialog timer handles input and menu transitions only. Caption timing
 // follows the player clock, including after a pause or a chapter seek.
 extern "C" void __fastcall TickDialogFilm(P dialog,void *,int event)
@@ -388,18 +365,20 @@ extern "C" void __fastcall TickDialogFilm(P dialog,void *,int event)
             result = 1;
             dispatch(dialog,0x10);
         } else if (elapsed>300 && !down(VK_CONTROL)) {
-            if (down(VK_ESCAPE)) {
+            const int keys = (down(VK_ESCAPE) ? 1 : 0) | (down(VK_SPACE) ? 2 : 0) |
+                             (down(VK_RETURN) ? 4 : 0);
+            auto action = dvd::skipAction(reinterpret_cast<const char *>(dialog+0x1ba),
+                display && display->player ? display->player->now() : -1, keys, at<int>(dialog,0x2a6));
+            if (action == dvd::Skip::dialogue) {
+                if (!seekMovieTicks(dvd::introDialogue) && ClipRun(clip,nullptr,0)) {
+                    last = timeGetTime();
+                    elapsed = DWORD(dvd::introDialogue * 1000 / dvd::wallRate);
+                } else action = dvd::Skip::end;
+            }
+            if (action == dvd::Skip::end) {
                 dispatch(dialog,0x10);
-                result = 2;
-            } else if (down(VK_SPACE)) {
-                if (!skipPrologue(dialog,clip)) {
-                    dispatch(dialog,0x10);
-                    result = 2;
-                }
-            } else if (down(VK_RETURN)) {
-                dispatch(dialog,0x10);
-                result = 3;
-            } else if (down(*game<P>(0x567681))) dispatch(dialog,0x30,-5);
+                result = keys == 4 ? 3 : 2;
+            } else if (!keys && down(*game<P>(0x567681))) dispatch(dialog,0x30,-5);
         }
     }
     busy = 0;

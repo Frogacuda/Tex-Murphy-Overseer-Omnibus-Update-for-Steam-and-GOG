@@ -41,7 +41,7 @@ try
         return run(first, second);
     auto d = display.get();
     P manager = gameAbi::slot(gameSlot::windows);
-    P canvas = manager ? at<P>(manager, 0x1c) : nullptr;
+    P canvas = manager ? gameView::windows(manager).screen : nullptr;
     const auto board=ViewSpace::original();
     if (!d || !canvas || d->page == Page::Board || d->w < board.w || d->h < board.h)
         return run(first, second);
@@ -52,7 +52,7 @@ try
     {
         // Remove the software cursor before taking the still. Redraw it
         // on the restored canvas so its save-under follows the new layout.
-        P cursor = at<P>(manager, 0xd4);
+        P cursor = gameView::windows(manager).cursor;
         bool visible = cursor && at<int>(cursor, 0x38) == 0x82 && at<int>(cursor, 0x34) == 1;
         if (visible) game<gameAbi::Method<void, int>>(gameEntry::hidePointerView)(cursor, 1);
         d->retainArtwork([&](unsigned line) { return d->primary.data() + line * d->w; }, 0, 0, true);

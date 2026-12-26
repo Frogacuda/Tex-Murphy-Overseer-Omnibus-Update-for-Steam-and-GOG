@@ -28,6 +28,8 @@ for %%f in (conceal.inc row.inc port.h sse2.h threads.c) do copy /y "%native%\%%
 OmniBuild.exe prepare || exit /b 1
 
 OmniBuild.exe tables ..\..\steam\data || exit /b 1
+cl /nologo /std:c++17 /O2 /MT /EHsc /Fesettings-check.exe ..\..\steam\tests\settings-check.cpp user32.lib || exit /b 1
+settings-check.exe || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHsc /Fegif-check.exe ..\..\steam\tests\gif-check.cpp || exit /b 1
 gif-check.exe || exit /b 1
 cl /nologo /std:c++17 /O2 /MT /EHsc /Fepuzzle-check.exe ..\..\steam\tests\puzzle-cue.cpp || exit /b 1

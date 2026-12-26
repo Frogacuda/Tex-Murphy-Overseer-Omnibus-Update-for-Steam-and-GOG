@@ -49,16 +49,48 @@ struct Presentation
 {
     bool trilinear = true, msaa = true, cubic = true, expand = false, aniso = true, warp = false, classic = false;
     bool surround = false;
-    int gamma = 50, mode = 2; // 0 window, 1 exclusive, 2 borderless
+    enum { windowed, exclusive, borderless };
+    static constexpr int neutralGamma = 50, maxGamma = 100;
+    int gamma = neutralGamma, mode = borderless;
     std::wstring monitor;
     unsigned width = 0, height = 0;
-    static Presentation defaults(bool software)
+
+    void nativeSize() { width = height = 0; }
+    void selectMonitor(const std::wstring &key)
     {
-        Presentation p;
-        p.aniso = p.msaa = p.cubic = !software;
-        p.warp = software;
-        return p;
+        monitor = key;
+        nativeSize();
     }
+    void resetBasic()
+    {
+        classic = Presentation{}.classic;
+        mode = borderless;
+        nativeSize();
+    }
+    void resetAdvanced()
+    {
+        const Presentation defaults;
+        trilinear = defaults.trilinear;
+        msaa = defaults.msaa;
+        aniso = defaults.aniso;
+        warp = defaults.warp;
+        surround = defaults.surround;
+    }
+    void setGamma(int value) { gamma = std::clamp(value, 0, maxGamma); }
+    void setTrilinear(bool enabled)
+    {
+        trilinear = enabled;
+        if (!enabled) aniso = false;
+    }
+    void setAnisotropy(bool enabled)
+    {
+        aniso = enabled;
+        if (enabled) trilinear = true;
+    }
+    // Software rendering masks hardware preferences without erasing them.
+    bool useMSAA() const { return !warp && msaa; }
+    bool useAnisotropy() const { return !warp && trilinear && aniso; }
+
     int screen() const
     {
         for (int i = 0; i < int(monitors.size()); ++i)
@@ -85,14 +117,14 @@ struct Presentation
     void apply(Gpu &gpu) const
     {
         gpu.trilinear = trilinear;
-        gpu.anisotropic = !gpu.software && trilinear && aniso;
+        gpu.anisotropic = !gpu.software && useAnisotropy();
         gpu.cubicMovies = cubic;
         gpu.expandMovieRange = expand;
-        gpu.gammaPower = std::exp2((50 - gamma) / 50.f);
+        gpu.gammaPower = std::exp2(float(neutralGamma - gamma) / neutralGamma);
     }
     bool resetNeeded(const Presentation &p) const
     {
         return monitor != p.monitor || width != p.width || height != p.height || mode != p.mode || warp != p.warp ||
-               msaa != p.msaa;
+               useMSAA() != p.useMSAA();
     }
 };

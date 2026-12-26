@@ -79,8 +79,13 @@ struct Track
     void play(int target, Tick now)
     {
         if (end <= 0 || target < -1) return;
+        // A script can request a return to rest before the first key
+        // advances. Finish the outbound motion and wrap just as we would
+        // after key 1. An idle object at rest still has nothing to do.
+        const bool earlyReturn = target == 0 && frame == 0 && running &&
+                                 !loop && last > 0;
         loop = target == -1;
-        chain = !loop && target < frame;
+        chain = !loop && (target < frame || earlyReturn);
         next = chain ? target : 0;
         last = loop || chain || target >= end ? end - 1 : target;
         if (!loop && !chain && frame == last)

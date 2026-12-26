@@ -30,9 +30,9 @@ extern "C" int __cdecl ConfirmSelection()
     if (!*game<P>(0x569630)) {
         char caption[100]{}, message[100]{};
         P resources = gameAbi::slot(gameSlot::resources);
-        char *title = invoke<char *>(gameEntry::getString, resources, 15, caption, 100);
-        char *text = invoke<char *>(gameEntry::getString, resources, 24, message, 100);
-        invoke<int>(gameEntry::windowMessageDialog, at<P>(puzzle::manager(), 4), text, title, 2);
+        char *title = gameUI::getString(resources, 15, caption, 100);
+        char *text = gameUI::getString(resources, 24, message, 100);
+        invoke<int>(gameEntry::windowMessageDialog, gameView::windows().root, text, title, 2);
         return 0;
     }
     alignas(4) unsigned char dialog[0x10c]{};
@@ -51,13 +51,13 @@ extern "C" void __fastcall SetupKeyGraphics(P self, void *)
     for (int i = 0; i < 18; ++i) {
         char name[32];
         std::snprintf(name, sizeof(name), "keyg%02d.gif", i);
-        P key = invoke<P>(gameEntry::dialogItem, self, 2200 + i);
+        P key = gameUI::dialogItem(self, 2200 + i);
         if (!key) continue;
         invoke(0x4cdae3, key, game<P>(0x53fe10), name);
         invoke(0x4ce11b, key, 2, frames, 150, 0, 0, 0);
         invoke(0x4cc8ab, key, 1);
     }
-    if (P ok = invoke<P>(gameEntry::dialogItem, self, 1)) invoke(0x4cc8ab, ok, 1);
+    if (P ok = gameUI::dialogItem(self, 1)) invoke(0x4cc8ab, ok, 1);
     invoke(gameEntry::startPatternDialog, self);
 }
 
@@ -88,7 +88,7 @@ extern "C" P __fastcall InitLabelWindow(P self, void *, P parent, int id)
     P resources = gameAbi::slot(gameSlot::resources);
     P font = at<P>(self, 0x8c) = invoke<P>(gameEntry::findBitmapFont, resources, 30008);
     self[0x89] = self[0x8a] = self[0x8b] = 0;
-    invoke<char *>(gameEntry::getString, resources, 61, self + 0x94, 30);
+    gameUI::getString(resources, 61, self + 0x94, 30);
     at<int>(self, 0xb2) = invoke<int>(gameEntry::bitmapTextWidth, font, self + 0x94);
     return self;
 }

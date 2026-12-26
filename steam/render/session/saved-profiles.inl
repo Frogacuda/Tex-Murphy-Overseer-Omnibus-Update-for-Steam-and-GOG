@@ -2,16 +2,16 @@ namespace savedProfiles
 {
 static P profileItem(P dialog, int id)
 {
-    return views::invoke<P>(gameEntry::dialogItem, dialog, id);
+    return gameUI::dialogItem(dialog, id);
 }
 
 static int confirm(int message, int buttons)
 {
     char title[100]{}, body[200]{};
     P resources = gameAbi::slot(gameSlot::resources);
-    char *caption = views::invoke<char *>(gameEntry::getString, resources, 15, title, 100);
-    char *text = views::invoke<char *>(gameEntry::getString, resources, message, body, 200);
-    return views::invoke<int>(gameEntry::windowMessageDialog, at<P>(puzzle::manager(), 4), text, caption, buttons);
+    char *caption = gameUI::getString(resources, 15, title, 100);
+    char *text = gameUI::getString(resources, message, body, 200);
+    return views::invoke<int>(gameEntry::windowMessageDialog, gameView::windows().root, text, caption, buttons);
 }
 static bool confirmRemoval(const char *name, const char *saved)
 {
@@ -105,12 +105,12 @@ extern "C" void __fastcall SavedProfileEvent(P self, void *, P widget, int event
 {
     using namespace savedProfiles;
     using views::invoke;
-    P focus = at<P>(puzzle::manager(), 8);
+    P focus = gameView::windows().focus;
     switch (at<int>(widget, 0x24)) {
     case 1: invoke(0x46de6b, self); break;
     case 2:
         std::memcpy(game<P>(gameSlot::profile), self + 0x105, 256);
-        invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         break;
     case 9: at<gameAbi::Method<void>>(at<P>(self, 0), 0x14)(self); break;
     case 2041: invoke(0x46e156, self); break;
@@ -126,10 +126,10 @@ extern "C" void __fastcall SavedProfileEvent(P self, void *, P widget, int event
             break;
         }
         invoke(0x4e08dd, combo, index, game<P>(0x567631));
-        invoke(gameEntry::setFocusCapture, puzzle::manager(), self, 1);
+        gameUI::setFocusCapture(puzzle::manager(), self, 1);
         at<gameAbi::Method<void>>(at<P>(self, 0), 0xac)(self);
         invoke(0x46c666, at<P>(self, 0x101));
-        invoke(gameEntry::setFocusCapture, puzzle::manager(), P{}, 0);
+        gameUI::setFocusCapture(puzzle::manager(), P{}, 0);
         P list = profileItem(self, 2002);
         at<gameAbi::Method<void>>(at<P>(list, 0), 0xb4)(list);
         break;

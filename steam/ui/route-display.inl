@@ -33,7 +33,7 @@ void RouteDisplay::redraw()
     reinterpret_cast<RouteBoard*>(this)->paintPaths(int(buffer));
     previous=solved;
     for (auto* piece=head;piece;piece=piece->next)
-        buffer->blit(piece->left,piece->top,reinterpret_cast<Canvas*>(piece->mask));
+        buffer->blit(piece->bounds.left,piece->bounds.top,reinterpret_cast<Canvas*>(piece->image));
     panelPainter()->start(nullptr)->copy(x+board.left,y+board.top,buffer,board);
     panelPainter()->finish();
 }

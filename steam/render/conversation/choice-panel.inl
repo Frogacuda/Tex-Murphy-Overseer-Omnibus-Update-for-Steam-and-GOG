@@ -1,6 +1,6 @@
 extern "C" void __fastcall PlaceChoicePanel(P self, void *)
 {
-    auto screen = at<raster::Region>(at<P>(puzzle::manager(), 4), 0x14);
+    auto screen = at<raster::Region>(gameView::windows().root, 0x14);
     P image = at<P>(self, 0x84);
     auto &closed = at<raster::Region>(self, 0xa0);
     closed = {screen.right - at<int>(image, 8), screen.bottom - 1, screen.right, screen.bottom};
@@ -51,8 +51,8 @@ extern "C" int __fastcall RenderOverlaySprite(P self, void *)
 {
     P canvas = at<P>(self, 0x27);
     if (!canvas) return 0;
-    int right = at<int>(canvas, 8) - 1;
-    int bottom = at<int>(canvas, 12) - 1;
+    int right = raster::state(canvas).width - 1;
+    int bottom = raster::state(canvas).height - 1;
     raster::Region full{std::min(0, right), std::min(0, bottom), std::max(0, right), std::max(0, bottom)};
     at<raster::Region>(canvas, 0x20) = at<raster::Region>(canvas, 0x30) = full;
     P image = at<P>(self, 0x2b);

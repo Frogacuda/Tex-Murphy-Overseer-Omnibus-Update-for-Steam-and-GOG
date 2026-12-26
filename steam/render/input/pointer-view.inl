@@ -108,12 +108,12 @@ extern "C" void __fastcall DrawPointerFrame(P self, void *, P canvas, int x, int
     int width = at<int>(self, 0x18), height = at<int>(self, 0x1c);
     if (width <= 0 || height <= 0) return;
     int left = abs(at<int>(self, 0x138) * width);
-    Pixel oldKey = at<Pixel>(canvas, 0xd4);
+    Pixel oldKey = raster::state(canvas).key;
     unsigned char oldMask = canvas[0x5e] & 8;
     actionIcons::keyed(canvas);
     CopyCanvasRegion(canvas, nullptr, x - at<int>(self, 0x10), y - at<int>(self, 0x14),
                      at<P>(self, 12), {left, 0, left + width - 1, height - 1});
     canvas[0x5e] = (canvas[0x5e] & 0xf7) | oldMask;
     SelectCanvasRaster(canvas, nullptr, canvas[0x5e] >> 4, -1);
-    at<Pixel>(canvas, 0xd4) = oldKey;
+    raster::state(canvas).key = oldKey;
 }

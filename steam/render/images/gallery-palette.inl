@@ -20,7 +20,7 @@ extern "C" P __fastcall InitializeConfigGallery(P s, void *, int id, P canvas)
         sprintf_s(name, game<const char *>(0x540e84), j);
         alignas(4) BYTE art[48]{};
         invoke(gameEntry::initArchivePicture, art, game<P>(0x540e94), name, 0);
-        at<P>(s, 0x111 + 4 * j) = invoke<P>(gameEntry::tgaCanvas, art, 2, at<int>(itemResources::screen(), 16));
+        at<P>(s, 0x111 + 4 * j) = invoke<P>(gameEntry::tgaCanvas, art, 2, raster::state(itemResources::screen()).bits);
         invoke(gameEntry::destroyTga, art);
     }
     invoke(gameEntry::customizeDialog, s, canvas, 0, at<P>(s, 0x109), 8, 16, 0, 0, 640, 480);

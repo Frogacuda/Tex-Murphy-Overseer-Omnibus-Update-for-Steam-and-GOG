@@ -1,7 +1,7 @@
 extern "C" void __fastcall LayoutDockPane(P self, void *)
 {
     using raster::Region;
-    auto screen = at<Region>(at<P>(puzzle::manager(), 4), 0x14);
+    auto screen = at<Region>(gameView::windows().root, 0x14);
     auto &closed = at<Region>(self, 0xa0);
     auto &preview = at<Region>(self, 0xb0);
     auto &open = at<Region>(self, 0xd0);

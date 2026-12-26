@@ -11,7 +11,7 @@ extern "C" void __fastcall PollMotionWindow(P s, void *, int)
     MotionBindings(game<P>(gameSlot::profile), nullptr, keys);
     if (*game<P>(0x567735))
         return;
-    auto held = [&](int slot) { return GetAsyncKeyState(keys[slot]) != 0; };
+    auto held = [&](int slot) { return controls::down(keys[slot]); };
     float speed = held(14) ? 3.f : 1.f;
     if (held(12))
         speed = 2.f;
@@ -48,13 +48,13 @@ extern "C" void __fastcall PageWindowClick(P s, void *, P button, int event)
     switch (id)
     {
     case 2:
-        invoke(gameEntry::endDialog, s, 2);
+        gameUI::endDialog(s, 2);
         break;
     case 0x802:
         if (event == 500) {
             P list = at<P>(s, 0x105);
             int row = invoke<int>(0x44d693, list);
-            if (row >= 0 && row < invoke<int>(0x4e54fe, at<P>(list, 0)))
+            if (row >= 0 && row < gameUI::rowCount(at<P>(list, 0)))
                 show(invoke<int>(0x44d66d, list, row));
         }
         break;

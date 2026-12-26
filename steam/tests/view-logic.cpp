@@ -3,6 +3,33 @@
 #include <initializer_list>
 #include <cstdio>
 #include "../render/sequence-clock.h"
+#include "../render/input/room-pause.h"
+
+static void checkRoomPause()
+{
+    for (unsigned spent : {1u,500u,10000u,120000u}) {
+        controls::RoomPause gate;
+        unsigned last=1000, elapsed=16;
+        gate.enter();
+        gate.enter(); // Overwrite confirmation inside Save.
+        auto read=[](int key) { return key=='S' || key==17 ? 0x8001 : 1; };
+        gate.leave(read);
+        assert(!gate.held('S',0x8000) && !gate.resume);
+        gate.leave(read);
+        gate.restart(1000+spent,last,elapsed);
+        assert(elapsed==0 && last==1000+spent);
+        elapsed=1016+spent-last;
+        gate.restart(1016+spent,last,elapsed);
+        assert(elapsed==16);
+        assert(!gate.held('A',1) && !gate.held(0,0x8000));
+        assert(!gate.held('S',0x8001) && !gate.held(17,0x8000));
+        gate.keyDown(17,true);
+        assert(!gate.held(17,0x8000));
+        gate.keyDown(17,false); // Release and re-press between polls.
+        assert(gate.held(17,0x8000));
+        assert(!gate.held('S',0) && gate.held('S',0x8001));
+    }
+}
 
 struct {
     void *tables[8];
@@ -418,7 +445,7 @@ void dispatch(P,int message,raster::Region) { assert(message==0xf0); ++updates; 
 template<class T=void> T invoke(int,P,int,int=0) { assert(false); return T(); }
 }
 namespace puzzle { void keyArtwork(P) {} }
-namespace gameEntry { constexpr int endDialog=0; }
+namespace gameUI { void endDialog(P,int) { assert(false); } }
 void CopyCanvasRegion(P target,void *,int x,int y,P source,raster::Region tile) {
     for (int j=0;j<tile.height();++j) for (int i=0;i<tile.width();++i) {
         int u=tile.left+i,v=tile.top+j;
@@ -554,14 +581,14 @@ static void check()
     alignas(int) unsigned char window[40]{};
     std::vector<Pixel> canvas(1067*600,0x123456);
     VoiceLayer voice;
-    auto paint=[&](int w,int h,bool puzzle,bool examine,int x,int y) {
+    auto paint=[&](int w,int h,bool puzzle,bool examine,int x,int y,CaptionMode mode=CaptionMode::authored) {
         at<int>(window,0x14)=x;
         at<int>(window,0x18)=y;
         at<int>(window,0x1c)=x+399;
         at<int>(window,0x20)=y+59;
         assert(voice.begin(window,w,h,native::content(puzzle ? native::Page::Board :
-            examine ? native::Page::Inspection : native::Page::Interface,w,h)));
-        int px=x+8, py=y+6;
+            examine ? native::Page::Inspection : native::Page::Interface,w,h),mode));
+        int px=voice.x+8, py=voice.y+6;
         auto row=[&](int i){return canvas.data()+i*1067;};
         voice.line(row,[&]{row(py)[px]=0xffffff;},px,py);
         assert(row(py)[px]==0x123456 && voice.plane().pixels);
@@ -593,8 +620,78 @@ static void check()
     voice.remove(window);
     checkPuzzle(paint(1067,600,false,true,333,480));
     voice.remove(window);
-    auto bottom=paint(1067,600,false,false,300,540);
+    assert(!paint(1067,600,false,false,300,540,CaptionMode::inspection).docked);
+    auto bottom=paint(1067,600,false,false,300,540,CaptionMode::chapter);
     assert(bottom.docked && bottom.w==640 && bottom.h==80);
+    assert(paint(640,480,true,false,300,540,CaptionMode::chapter).docked);
+    voice.remove(window);
+    assert(paint(640,480,true,false,120,420,CaptionMode::chapter).docked);
+    assert(!paint(640,480,true,false,120,420,CaptionMode::puzzle).docked);
+    voice.remove(window);
+
+    // The same inspection may open from a room or a board. Repeated
+    // animation paints must leave both the frame and the paragraph intact.
+    for (auto space : {native::ViewSpace::original(),native::ViewSpace::centered(800,600),
+                       native::ViewSpace::centered(1067,600),native::ViewSpace::centered(2400,600)}) {
+        auto box=native::CaptionBox::inspection(space,580,3,15);
+        assert(box.x==space.x+20 && box.y==space.y+390 && box.width==600 && box.height==80);
+        at<int>(window,0x14)=box.x;
+        at<int>(window,0x18)=box.y;
+        at<int>(window,0x1c)=box.x+box.width-1;
+        at<int>(window,0x20)=box.y+box.height-1;
+        int w=space.x*2+640,h=space.y*2+480;
+        std::vector<Pixel> pixels(w*h,0x123456);
+        auto row=[&](int y){assert(y>=0 && y<h);return pixels.data()+y*w;};
+        assert(voice.begin(window,w,h,space));
+        assert(!voice.layout.docked && voice.x==box.x && voice.y==box.y);
+        int px=voice.x+8,py=voice.y+46;
+        voice.line(row,[&]{row(py)[px+579]=0xffffff;},px,py);
+        assert(voice.plane().pixels[46*600+587]);
+        assert(row(py)[px+579]==0x123456);
+        voice.remove(window);
+        SubtitleLayer film;
+        for (int n=1;n<=4;++n) {
+            film.clear();
+            for (int i=0;i<n;++i)
+                film.movieLine(w,h,n,i,row,[&](int x,int y) {
+                    assert(x==space.x+30 && y>=h-70 && y<=h-25);
+                    row(y)[x]=row(y)[x+579]=0xffffff;
+                });
+            assert(film.ink.size()==640*80);
+            assert(std::count(film.ink.begin(),film.ink.end(),0xffffffffu)==2*n);
+            assert(std::count(pixels.begin(),pixels.end(),0x123456u)==w*h);
+        }
+    }
+
+    // R10.038. The room window was built on the adaptive interface.
+    // The first caption can arrive after the password panel takes over.
+    for (int roomWidth : {800,1067,1433,2400}) {
+        int left=(roomWidth-520)/2;
+        at<int>(window,0x14)=left;
+        at<int>(window,0x18)=5;
+        at<int>(window,0x1c)=left+519;
+        at<int>(window,0x20)=109;
+        auto board=native::ViewSpace::original();
+        auto view=native::ViewSpace::adaptive(roomWidth,600);
+        assert(voice.begin(window,640,480,board,CaptionMode::room));
+        assert(voice.x==60 && voice.width==520 && voice.y==5);
+        for (int line=0;line<2;++line) {
+            int px=voice.x+8, py=voice.y+6+20*line;
+            auto row=[&](int j){assert(j>=0 && j<480);return canvas.data()+j*1067;};
+            voice.line(row,[&]{row(py)[px+503]=0xffffff;},px,py);
+            assert(row(py)[px+503]==0x123456);
+            assert(voice.plane().pixels[(6+20*line)*520+511]!=0);
+        }
+        assert(voice.begin(window,roomWidth,600,view,CaptionMode::room));
+        assert(voice.layout.x==60 && voice.layout.space.w==640);
+        voice.remove(window);
+        assert(voice.begin(window,roomWidth,600,view,CaptionMode::room));
+        assert(voice.layout.x==left);
+        assert(voice.begin(window,640,480,board,CaptionMode::room));
+        assert(voice.layout.x==left && voice.layout.space.w==unsigned(roomWidth));
+        assert(voice.x+voice.width<=640);
+        voice.remove(window);
+    }
 }
 }
 
@@ -672,6 +769,7 @@ static void checkResponseLabels()
 
 int main()
 {
+    checkRoomPause();
     checkResponseLabels();
     boardTest::check();
     checkCanvasView();

@@ -9,18 +9,18 @@ extern "C" void __fastcall SetupCaptionPair(P s, void *, P owner, P normal, P ac
     at<P>(s, 0xc) = normal;
     at<P>(s, 0x8) = active;
     char label[80];
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 50, label, 80);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 50, label, 80);
     int x = at<int>(s, 0xfa) +
             (abs(at<int>(s, 0x102) - at<int>(s, 0xfa)) + 1 - invoke<int>(gameEntry::bitmapTextWidth, at<P>(s, 0xe6), label)) / 2;
     for (P canvas : {normal, active})
     {
         // Black is the text key. Restore the artwork key after lettering.
-        at<Pixel>(canvas, 0xd4) = actionIcons::rgb(canvas, 0, 0, 0);
+        raster::state(canvas).key = actionIcons::rgb(canvas, 0, 0, 0);
         controlPaint::enableTransparency(canvas);
-        at<P>(canvas, 0x64) = at<P>(s, 0xe6);
+        raster::state(canvas).font = at<P>(s, 0xe6);
         actionIcons::rgb(canvas, 224, 224, 224);
         invoke(gameEntry::copyBitmapText, canvas, x, at<int>(s, 0xfe) - 20, label);
-        at<Pixel>(canvas, 0xd4) = actionIcons::rgb(canvas, 252, 0, 252);
+        raster::state(canvas).key = actionIcons::rgb(canvas, 252, 0, 252);
     }
     memset(s + 0x1c, 255, 13);
 }
@@ -70,14 +70,14 @@ extern "C" void __fastcall UpdateTravelFlags(P s, void *)
 
 extern "C" void __fastcall CenterPuzzleButton(P s, void *)
 {
-    P button = invoke<P>(gameEntry::dialogItem, s, 1), label = dispatch<P>(button, 0xcc), font = at<P>(s, 0x540);
+    P button = gameUI::dialogItem(s, 1), label = dispatch<P>(button, 0xcc), font = at<P>(s, 0x540);
     int x = at<int>(button, 0x14) - at<int>(s, 0x14) +
             (abs(at<int>(button, 0x1c) - at<int>(button, 0x14)) + 1 - invoke<int>(gameEntry::bitmapTextWidth, font, label)) / 2;
     int y = at<int>(button, 0x18) - at<int>(s, 0x18) +
             (abs(at<int>(button, 0x20) - at<int>(button, 0x18)) + 1 - at<unsigned short>(font, 0x13)) / 2;
     for (P canvas : {at<P>(s, 0x101), at<P>(s, 0x105)})
     {
-        at<P>(canvas, 0x64) = font;
+        raster::state(canvas).font = font;
         actionIcons::rgb(canvas, s[0x12d], s[0x12e], s[0x12f]);
         invoke(0x4a79d7, canvas, x, y, label);
     }
@@ -87,34 +87,35 @@ extern "C" void __fastcall PuzzleShortcut(P s, void *, int key)
 {
     if (key == VK_ESCAPE)
     {
-        invoke(gameEntry::endDialog, s, 0);
+        gameUI::endDialog(s, 0);
         return;
     }
     if (key == VK_LEFT || key == VK_RIGHT)
     {
-        P current = at<P>(s, 0x544);
-        if (current && current[34])
-            invoke(0x434f3e, s, key == VK_LEFT ? -current[34] : int(current[34]));
+        P current = pieces::held(s);
+        if (!current) return;
+        int step = pieces::info(current).rotationStep;
+        if (step) TurnBoardPiece(s, nullptr, key == VK_LEFT ? -step : step);
         return;
     }
     if (key != VK_F4 && !(key == VK_F1 && at<int>(s, 0x138)))
         return;
     int x = 0, y = 0;
-    if (at<P>(s, 0x544))
+    if (pieces::held(s))
     {
         invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
         invoke(gameEntry::showGamePointer, puzzle::cursor());
         invoke(0x4d4eee, puzzle::cursor());
     }
-    int state = at<int>(gameAbi::slot(gameSlot::windows), 8);
-    invoke(0x4c7ff1, gameAbi::slot(gameSlot::windows), 0, -1);
+    P previousFocus = gameView::windows().focus;
+    gameUI::pauseAll(gameAbi::slot(gameSlot::windows));
     if (key == VK_F1)
         invoke(gameEntry::showHelpRecord, gameAbi::slot(gameSlot::helpHistory), s, at<int>(s, 0x138));
     else
         game<void(__cdecl *)()>(gameEntry::showHintPrompt)();
-    invoke(0x4c807f, gameAbi::slot(gameSlot::windows), 0, -1);
-    at<int>(gameAbi::slot(gameSlot::windows), 8) = state;
-    if (at<P>(s, 0x544))
+    gameUI::resumeAll(gameAbi::slot(gameSlot::windows));
+    gameView::windows().focus = previousFocus;
+    if (pieces::held(s))
     {
         invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
         dispatch(s, 0x3c, x, y);
@@ -128,7 +129,7 @@ extern "C" void __fastcall DigitLockMessage(P s, void *, P button, int event)
     if (id == 1 || id == 2)
     {
         if (event == 100)
-            invoke(gameEntry::endDialog, s, 0);
+            gameUI::endDialog(s, 0);
         return;
     }
     if (id == 0x7fa)
@@ -150,7 +151,7 @@ extern "C" void __fastcall DigitLockMessage(P s, void *, P button, int event)
         if (offset == 6)
         {
             *game<P>(0x5677f7) = 1;
-            invoke(gameEntry::endDialog, s, 0);
+            gameUI::endDialog(s, 0);
             return;
         }
         offset += 3;
@@ -159,7 +160,7 @@ extern "C" void __fastcall DigitLockMessage(P s, void *, P button, int event)
     }
     for (int j = 0; j < 3; ++j)
     {
-        P control = invoke<P>(gameEntry::dialogItem, s, 2200 + j);
+        P control = gameUI::dialogItem(s, 2200 + j);
         at<P>(control, 0x8c) = at<P>(s, 0x139);
         invoke(gameEntry::drawPressButton, control, 1);
     }

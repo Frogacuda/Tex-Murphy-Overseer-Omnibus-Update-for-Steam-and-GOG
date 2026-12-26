@@ -1,15 +1,17 @@
 struct Preference
 {
-    int control;
     const wchar_t *key;
     bool Presentation::*field;
 };
 constexpr Preference preferences[] = {
-    {0, L"Surround", &Presentation::surround},
-    {2771, L"Trilinear", &Presentation::trilinear}, {2772, L"MSAA", &Presentation::msaa},
-    {2773, L"Anisotropy", &Presentation::aniso},
-    {0, L"Bicubic", &Presentation::cubic},          {0, L"ExpandRange", &Presentation::expand},
-    {0, L"Software", &Presentation::warp},          {0, L"Classic", &Presentation::classic}};
+    {L"Surround", &Presentation::surround},
+    {L"Trilinear", &Presentation::trilinear},
+    {L"MSAA", &Presentation::msaa},
+    {L"Anisotropy", &Presentation::aniso},
+    {L"Bicubic", &Presentation::cubic},
+    {L"ExpandRange", &Presentation::expand},
+    {L"Software", &Presentation::warp},
+    {L"Classic", &Presentation::classic}};
 struct MenuSettings
 {
     wchar_t file[MAX_PATH]{};
@@ -21,20 +23,21 @@ struct MenuSettings
     {
         return *file ? int(GetPrivateProfileIntW(L"Presentation", key, fallback, file)) : fallback;
     }
-    void load(Presentation fallback)
+    void load()
     {
-        saved = fallback;
-        for (auto &p : preferences)
+        saved = Presentation{};
+        explicitCubic = false;
+        for (const auto &p : preferences)
         {
-            auto v = number(p.key, 2);
-            if (v == 0 || v == 1)
-                saved.*p.field = v != 0;
+            int v = number(p.key, 2);
+            if (v != 0 && v != 1) continue;
+            saved.*p.field = v != 0;
+            if (p.field == &Presentation::cubic) explicitCubic = true;
         }
-        if (!saved.trilinear)
-            saved.aniso = false;
-        explicitCubic = number(L"Bicubic", 2) != 2;
-        saved.gamma = std::clamp(number(L"Gamma", 50), 0, 100);
-        saved.mode = std::clamp(number(L"Mode", 2), 0, 2);
+        // A saved nearest-neighbor choice wins over a stale anisotropy bit.
+        saved.setTrilinear(saved.trilinear);
+        saved.setGamma(number(L"Gamma", saved.gamma));
+        saved.mode = std::clamp<int>(number(L"Mode", saved.mode), Presentation::windowed, Presentation::borderless);
         saved.width = number(L"Width", 0);
         saved.height = number(L"Height", 0);
         wchar_t key[64]{};
@@ -43,9 +46,8 @@ struct MenuSettings
         saved.monitor = key;
         if (!monitors.empty() && !saved.monitor.empty() && saved.monitor != saved.panel().key)
         {
-            saved.mode = 2;
-            saved.monitor.clear();
-            saved.width = saved.height = 0;
+            saved.mode = Presentation::borderless;
+            saved.selectMonitor({});
         }
         draft = saved;
     }
@@ -54,18 +56,21 @@ struct MenuSettings
         wcscpy_s(file, settings::path().c_str());
         refreshMonitors();
         require(!monitors.empty(), "display enumeration");
-        load(Presentation{});
+        load();
     }
     void finish(bool accept, Gpu &gpu)
     {
         if (accept)
         {
             auto write = [&](const wchar_t *key, std::wstring value) {
-                if (!*file || !WritePrivateProfileStringW(L"Presentation", key, value.c_str(), file))
-                    report("Cannot save presentation setting %ls", key);
+                if (*file && WritePrivateProfileStringW(L"Presentation", key, value.c_str(), file))
+                    return true;
+                report("Cannot save presentation setting %ls", key);
+                return false;
             };
-            for (auto &p : preferences)
-                write(p.key, draft.*p.field ? L"1" : L"0");
+            for (const auto &p : preferences)
+                if (write(p.key, draft.*p.field ? L"1" : L"0") && p.field == &Presentation::cubic)
+                    explicitCubic = true;
             write(L"Gamma", std::to_wstring(draft.gamma));
             write(L"Mode", std::to_wstring(draft.mode));
             write(L"Width", std::to_wstring(draft.width));

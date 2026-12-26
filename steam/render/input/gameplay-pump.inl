@@ -32,7 +32,7 @@ OV_FAILURE_VOID
 extern "C" int __fastcall DialogDispatch(P manager)
 try
 {
-    if (!at<int>(manager,0x98) && !at<int>(manager,0) && !at<int>(manager,0xb0))
+    if (!gameView::windows(manager).userExitKey && !at<int>(manager,0) && !at<int>(manager,0xb0))
         awaitInput(idleInterval());
     return game<gameAbi::Method<int>>(0x4c6d7e)(manager);
 }
@@ -52,7 +52,7 @@ static void moveLockedCursor(const MSG &msg)
         d->inactive || d->changingFocus || d->busy || d->inFrame)
         return;
     P manager = gameAbi::slot(gameSlot::windows);
-    P cursor = manager ? at<P>(manager, 0xd4) : nullptr;
+    P cursor = manager ? gameView::windows(manager).cursor : nullptr;
     if (!cursor || at<int>(cursor, 0x38) != 0x82 || at<int>(cursor, 0x34) <= 0)
         return;
     auto p = d->logical({GET_X_LPARAM(msg.lParam), GET_Y_LPARAM(msg.lParam)});

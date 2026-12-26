@@ -52,6 +52,6 @@ extern "C" void __fastcall SetupPlayerList(P self, void *)
     P extra = savedProfiles::profileItem(self, 2041);
     at<gameAbi::Method<void>>(at<P>(extra, 0), 0xd4)(extra);
     at<gameAbi::Method<void, int>>(at<P>(extra, 0), 0xa8)(extra, 1);
-    invoke(gameEntry::disableWindow, extra);
+    gameUI::disableWindow(extra);
     invoke(0x47be2c, self);
 }

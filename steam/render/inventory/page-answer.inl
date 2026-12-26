@@ -14,12 +14,12 @@ struct Field {
     int measure(char *s) { return invoke<int>(gameEntry::bitmapTextWidth,font,s); }
     void hideCaret() { if (at<int>(self,0xcb0)) dispatch(self,0x84,0); }
     void keyed(P canvas, bool enabled) {
-        auto &flags = at<unsigned short>(canvas,0x5e);
+        auto &flags = raster::state(canvas).flags;
         flags = (flags & ~8) | (enabled ? 8 : 0);
         invoke(gameEntry::selectCanvasRaster,canvas,(flags>>4)&15,-1);
     }
     void erase(P canvas,int x,int end) {
-        at<int>(canvas,0x58)=1;
+        raster::state(canvas).filled=1;
         actionIcons::rgb(canvas,0,0,0);
         int y = top+at<int>(self,0xca4), bottom = top+at<int>(self,0xcac);
         if (end<x) std::swap(x,end);
@@ -28,7 +28,7 @@ struct Field {
     }
     void selectFont(P canvas) {
         keyed(canvas,true);
-        at<P>(canvas,0x64)=font;
+        raster::state(canvas).font=font;
         actionIcons::rgb(canvas,208,208,208);
     }
     bool matches() const {
@@ -66,7 +66,7 @@ struct Field {
         hideCaret();
         self[0xc9f]=1;
         char message[81]{};
-        invoke(gameEntry::getString,gameAbi::slot(gameSlot::resources),71,message,80);
+        gameUI::getString(gameAbi::slot(gameSlot::resources),71,message,80);
         {
             controlPaint::Paint paint(nullptr);
             unsigned color{};
@@ -84,7 +84,7 @@ struct Field {
         if (!matches()) return reject();
         *game<P>(0x5677f7)=1;
         self[0xc9f]=0;
-        invoke(gameEntry::setFocusCapture,puzzle::manager(),P{},0);
+        gameUI::setFocusCapture(puzzle::manager(),P{},0);
         switch (at<int>(self,0xc83)) {
         case 0: case 2: case 3: case 6: invoke(gameEntry::paintAnswerPage,self,1); break;
         case 1: invoke(gameEntry::paintAnswerPage,self,1); at<int>(self,0xce9)=10; break;
@@ -92,7 +92,7 @@ struct Field {
             { controlPaint::Paint paint(nullptr); invoke(gameEntry::clearPageArea,self,paint.canvas); }
             invoke(0x454fe6,self);
             break;
-        default: invoke(gameEntry::endDialog,self,0);
+        default: gameUI::endDialog(self,0);
         }
     }
 };

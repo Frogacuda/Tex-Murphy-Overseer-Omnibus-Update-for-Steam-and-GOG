@@ -111,7 +111,7 @@ extern "C" int __fastcall DispatchFilteredInput(P manager, void *)
 try
 {
     if (at<int>(manager, 0xb0)) game<gameAbi::Method<void>>(0x4c834c)(manager);
-    if (at<int>(manager, 0) || at<int>(manager, 0x98)) return 1;
+    if (at<int>(manager, 0) || gameView::windows(manager).userExitKey) return 1;
     game<int(__cdecl *)()>(0x42a9b7)();
     return 0;
 }

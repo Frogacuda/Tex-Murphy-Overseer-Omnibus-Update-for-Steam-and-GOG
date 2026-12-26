@@ -24,8 +24,8 @@ static void diagnostics(P view,P camera,P scene,Vec position) {
         char text[192]{};
         _snprintf_s(text,sizeof text,_TRUNCATE,game<const char *>(format),args...);
         at<int>(canvas,0x90)=*game<int *>(0x594008);
-        at<int>(canvas,0x4c)=3;
-        at<int>(canvas,0x50)=y;
+        raster::state(canvas).penX=3;
+        raster::state(canvas).penY=y;
         invoke(0x4b5989,*game<P *>(0x53e860),canvas,text,0);
     };
     bool debug=*game<int *>(0x53e9f0)!=0;
@@ -37,7 +37,7 @@ static void diagnostics(P view,P camera,P scene,Vec position) {
                 int total=*game<int *>(0x55f18c);
                 line(19,0x55f36c,total,total-*game<int *>(0x55f190));
             }
-        } else line(at<int>(itemResources::screen(),12)-20,0x55f390,
+        } else line(raster::state(itemResources::screen()).height-20,0x55f390,
                     invoke<P>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),16000),fps);
     }
     if (debug && mode>=3 && mode!=5) {
@@ -65,7 +65,7 @@ extern "C" int __fastcall DrawRoomFrame(P view,void *,Callback callback,int arg)
         int busy=invoke<int>(0x4e6c09,video,17);
         if (!busy) invoke(0x4f942d,view);
         if (*game<int *>(0x53ea10)==4)
-            invoke(gameEntry::windowMessageDialog,at<P>(puzzle::manager(),4),game<P>(busy?0x55f320:0x55f2f4),
+            invoke(gameEntry::windowMessageDialog,gameView::windows().root,game<P>(busy?0x55f320:0x55f2f4),
                    game<P>(busy?0x55f30c:0x55f2e0),2);
     }
     if (view[8] && !at<int>(view,0x110)) {
@@ -75,8 +75,20 @@ extern "C" int __fastcall DrawRoomFrame(P view,void *,Callback callback,int arg)
     P camera=at<P>(view,0x118),scene=at<P>(view,0x11c),renderer=at<P>(view,0x114);
     dispatch(renderer,0x24);
     invoke(0x50e5a7,camera);
+    if (controls::pause.resume)
+        controls::pause.restart(timeGetTime(),*game<DWORD *>(0x55f164),*game<DWORD *>(0x55f168));
     DWORD elapsed=*game<DWORD *>(0x55f168);
+    // Record only the first vertical change after loading, never typed keys.
+    auto &until=controls::pause.traceUntil;
+    const float oldY=at<float>(view,0x92c), oldPitch=at<float>(view,0x938);
     WheelTick(view,nullptr,elapsed);
+    if (until && LONG(until-timeGetTime())<=0) until=0;
+    if (until && (oldY!=at<float>(view,0x92c) || oldPitch!=at<float>(view,0x938))) {
+        diagnostics::log("Post-load camera: %lu ms, eye %.3f -> %.3f, pitch %.2f -> %.2f, lift %.3f, center %d, crouch %d, single %d",
+            elapsed,oldY,at<float>(view,0x92c),oldPitch,at<float>(view,0x938),at<float>(view,0x964),
+            at<int>(view,0x94c),int(controls::motion.moving),at<int>(view,0x994));
+        until=0;
+    }
     if (at<int>(view,0x994)) {
         invoke(0x4f8114,view);
         at<int>(view,0x994)=0;
@@ -106,8 +118,8 @@ extern "C" int __fastcall DrawRoomFrame(P view,void *,Callback callback,int arg)
     if (FAILED(Back(video,nullptr,&back,0))) return E_FAIL;
     bind(reinterpret_cast<P>(back),at<P>(video,0x1aa2));
     HidePointerView(puzzle::cursor(),nullptr,0);
-    dispatch(at<P>(puzzle::manager(),4),0x74,1);
-    if (callback && callback(arg)) dispatch(at<P>(puzzle::manager(),4),0x74,1);
+    dispatch(gameView::windows().root,0x74,1);
+    if (callback && callback(arg)) dispatch(gameView::windows().root,0x74,1);
     diagnostics(view,camera,scene,position);
     dispatch(renderer,0x30);
     P front=nullptr;

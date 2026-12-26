@@ -49,8 +49,9 @@ extern "C" void __fastcall TitleArt(P dst, void *, int x, int y, P src, int l, i
 try
 {
     game<gameAbi::Method<void, int, int, P, int, int, int, int>>(gameEntry::copyCanvasRegion)(dst, x, y, src, l, t, r, b);
-    if (!display || !src || at<int>(src, 8) != 640 || at<int>(src, 12) != 480 || x < 0 || y < 0 ||
-        unsigned(x + 640) > display->w || unsigned(y + 480) > display->h || at<int>(dst, 16) != 32)
+    constexpr auto art=native::ViewSpace::original();
+    if (!display || !src || at<int>(src, 8) != int(art.w) || at<int>(src, 12) != int(art.h) || x < 0 || y < 0 ||
+        unsigned(x) + art.w > display->w || unsigned(y) + art.h > display->h || at<int>(dst, 16) != 32)
         return;
     auto &d = *display;
     d.retainArtwork([&](unsigned line) { return canvasRow(dst, line); }, x, y, false);

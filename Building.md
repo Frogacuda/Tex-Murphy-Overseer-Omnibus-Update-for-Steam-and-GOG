@@ -42,9 +42,21 @@ The target is Win32 with SSE2 and Direct3D 11. Add ordinary C++ files to `Overse
 
 ## Regression tests
 
-Before staging, both configurations link a separate console test with the player objects. The test runs script commands through the game dispatch table, checks conversation labels and resumption, and substitutes a recording callback for each puzzle launcher. It exercises board placement, completion flags, brain movement and chess menu decoding without opening a window or using player files. Run `build\Release\script-check.exe` to repeat the Release check. The console test stays out of the player package.
+Before staging, both configurations link a separate console test with the player objects. The test runs script commands through the game dispatch table, checks conversation labels and resumption, and substitutes a recording callback for each puzzle launcher. It exercises board placement, completion flags, brain movement and chess menu decoding without opening a window or using player files.
 
-Both configurations run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The runtime tests check normal and exceptional cleanup across a separately compiled C++ callback frame. They compare IA32 math calls against indirect CRT calls across 8,193 inputs. Tests run without installed game files. The mixer check exercises packet completion, cancellation, drain and spatial orientation at 44.1 and 48 kHz. To check installed audio as well, pass one or more SQSH files such as `DATA\R03\R03.008` to `build\Release\mixer-check.exe`. The test renders to memory.
+The linked checks also cover timer ownership and pause behavior, dialog controls, rotation of asymmetric images, drawing order and exact save bytes for all 13 board definitions. Synthetic save tests check that a failed load leaves the current session intact.
+
+To exercise the installed English game's data, run the following from the checkout with your own installation path and save names.
+
+```powershell
+.\build\Release\script-check.exe "D:\Games\Overseer" games\PLAYER.001
+```
+
+The installation path alone tests the opening credits skip and enables checks of English, French and German caption records in an examination, a room and a movie. Each additional argument names an existing 8,192-byte save relative to that directory. The test reads the save, previews it and compares the loaded payload byte for byte with migration disabled. It uses temporary files in the working directory and leaves player files unchanged.
+
+The settings test uses a temporary profile to check first-launch import, save and cancel, missing monitors, and hardware preferences in software mode. It leaves the player's Tex.ini untouched. Both configurations also run standalone tests for GIF decoding, puzzle cues, segment allocation, runtime services, animation and sound. The runtime tests check normal and exceptional cleanup across a separately compiled C++ callback frame. They compare IA32 math calls against indirect CRT calls across 8,193 inputs. Tests run without installed game files. The mixer check exercises packet completion, cancellation, drain and spatial orientation at 44.1 and 48 kHz. To check installed audio as well, pass one or more SQSH files such as `DATA\R03\R03.008` to `build\Release\mixer-check.exe`. The test renders to memory.
+
+Run `build\Release\script-check.exe` to repeat the Release check. The console test stays out of the player package.
 
 Run `build\Release\OmniBuild.exe audit build\Release\Overseer-Omnibus-Fix.exe` from the checkout to repeat the executable audit. For a clean build, keep only the pinned dependency cache under `build/deps` or allow the first build to fetch the dependencies.
 
@@ -52,12 +64,12 @@ Run `build\Release\OmniBuild.exe audit build\Release\Overseer-Omnibus-Fix.exe` f
 
 GitHub Actions runs the Release build and its tests on pushes and pull requests to main, on version tags and on manual runs. Download the Overseer-Win32 artifact for the player ZIP and SHA-256 file. A pushed version tag also creates a draft GitHub release. The release job alone can write to the repository.
 
-For each release, update the version in the player guide, decoder notices, manifest, startup log and README. Add matching release notes under distribution using the tag as the filename, such as v1.3.4.md. Tag the tested commit with the same version prefixed by v. A mismatch with the player guide fails packaging.
+For each release, update the version in the player guide, decoder notices, manifest, startup log and README. Add matching release notes under distribution using the tag as the filename, such as v1.3.5.md. Tag the tested commit with the same version prefixed by v. A mismatch with the player guide fails packaging.
 
 To reproduce the unsigned package locally after a Release build, run the following in PowerShell from the repository root.
 
 ```powershell
-.\tools\Package.ps1 -Tag v1.3.4
+.\tools\Package.ps1 -Tag v1.3.5
 ```
 
 The packager requires a new output directory under build/release-assets for each version. It checks the candidate against the tested hashes, audits the executable and verifies all six files after extracting the ZIP.

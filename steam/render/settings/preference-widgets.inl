@@ -4,7 +4,7 @@ P config()
 }
 P item(P dialog, int id)
 {
-    return game<gameAbi::Method<P, int>>(gameEntry::dialogItem)(dialog, id);
+    return gameUI::dialogItem(dialog, id);
 }
 void checkedItem(P dialog, int id, bool value, bool radio = false)
 {
@@ -14,7 +14,7 @@ void checkedItem(P dialog, int id, bool value, bool radio = false)
 void disable(P c)
 {
     if (c)
-        game<gameAbi::Method<void>>(gameEntry::disableWindow)(c);
+        gameUI::disableWindow(c);
 }
 static void styleCombo(P box)
 {
@@ -57,7 +57,7 @@ void fillCombo(P box, const std::vector<std::string> &names, int index)
 void basicValues(P dialog)
 {
     auto &p = menu.draft;
-    checkedItem(dialog, 2090, at<int>(config(), 0x169) != 0);
+    checkedItem(dialog, 2090, gameView::preferences(config()).subtitles != 0);
     checkedItem(dialog, 2091, at<int>(config(), 0x16d) != 0);
     checkedItem(dialog, 2415, p.classic, true);
     checkedItem(dialog, 2416, !p.classic, true);
@@ -78,16 +78,14 @@ void hardwareOptions(P dialog)
     const auto &p = menu.draft;
     for (int id : {2772, 2773})
     {
-        checkedItem(dialog, id, !p.warp && (id == 2772 ? p.msaa : p.aniso));
+        checkedItem(dialog, id, id == 2772 ? p.useMSAA() : p.useAnisotropy());
         if (auto control = item(dialog, id))
-            game<gameAbi::Method<void>>(p.warp ? gameEntry::disableWindow : gameEntry::enableWindow)(control);
+            (p.warp ? gameUI::disableWindow : gameUI::enableWindow)(control);
     }
 }
 void advancedValues(P dialog)
 {
-    for (auto &p : preferences)
-        if (p.control && p.control < 2900)
-            checkedItem(dialog, p.control, menu.draft.*p.field);
+    checkedItem(dialog, 2771, menu.draft.trilinear);
     hardwareOptions(dialog);
     checkedItem(dialog, 2767, menu.draft.warp, true);
     checkedItem(dialog, 2768, !menu.draft.warp, true);

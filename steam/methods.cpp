@@ -119,3 +119,4 @@
 #include "game/puzzle-storage.inl"
 #include "game/view-queries.inl"
 #include "game/profile-commands.inl"
+#include "ui/game-ui.inl"

@@ -196,7 +196,7 @@ void RouteBoard::connect(AnchoredArea* tile,int type)
     x=(x-bounds.left)/21;
     y=(y-bounds.top)/21;
     if (type>3) type=3;
-    auto mask=wallMasks[type*4+(tile->snapBlocked>>1)];
+    auto mask=wallMasks[type*4+(tile->orientation>>1)];
     auto* edge=wallEdges;
     for (;mask;mask>>=1,++edge) {
         if (!(mask&1)) continue;

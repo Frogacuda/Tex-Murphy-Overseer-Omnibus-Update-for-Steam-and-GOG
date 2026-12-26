@@ -180,7 +180,7 @@ extern "C" void __fastcall ShowSolvedArtwork(P s, void *)
         }
         alignas(4) unsigned char art[48]{};
         invoke(gameEntry::initArchivePicture, art, game<P>(0x53fe64), game<P>(0x53fe58), 0);
-        P image = invoke<P>(gameEntry::tgaCanvas, art, 2, at<int>(itemResources::screen(), 16));
+        P image = invoke<P>(gameEntry::tgaCanvas, art, 2, raster::state(itemResources::screen()).bits);
         if (image)
         {
             BlitCanvas(at<P>(s, 0x101), nullptr, 170, 146, image);
@@ -206,7 +206,7 @@ extern "C" void __fastcall NavigationTap(P s, void *, int timer)
     if (!at<int>(s, 0x14c))
         return;
     at<int>(s, 0x14c) = 0;
-    invoke(gameEntry::killTimer, gameAbi::slot(gameSlot::windows), 80, s);
+    gameUI::stopTimer(gameAbi::slot(gameSlot::windows), s, 80);
     const auto direction = controls::panelDirection(at<int>(s, 0x150));
     controls::moveScene(gameAbi::slot(gameSlot::scene), direction, controls::pointerSpeed(), false);
     at<int>(s, 0x150) = 0;
@@ -223,7 +223,7 @@ static void drawElapsed(P canvas, P font, int x, int y, int width, int seconds, 
     invoke(gameEntry::copyBitmapText, canvas, x, y, buffer);
     int used = invoke<int>(gameEntry::bitmapTextWidth, font, buffer);
     if (used < width) {
-        at<int>(canvas, 0x58) = 1;
+        raster::state(canvas).filled = 1;
         actionIcons::rgb(canvas, 0, 0, 0);
         invoke(gameEntry::drawCanvasRectangle, canvas, x+used, y, x+width-1, y+at<short>(font,0x13)-int(compact));
     }
@@ -239,30 +239,30 @@ extern "C" void __fastcall DrawStatusBadge(P s, void *, int flags)
     P font = at<P>(s, 0x8c);
     int left = at<int>(s, 0xb2) + 10, width = invoke<int>(gameEntry::bitmapTextWidth, font, game<P>(0x5401c4)) + 4;
     controlPaint::Paint paint(nullptr);
-    P canvas = paint.canvas, previous = at<P>(canvas, 0x64);
-    auto key = at<Pixel>(canvas, 0xd4);
-    at<P>(canvas, 0x64) = font;
+    P canvas = paint.canvas, previous = raster::state(canvas).font;
+    auto key = raster::state(canvas).key;
+    raster::state(canvas).font = font;
     canvas[0x5e] &= 0xf7;
     SelectCanvasRaster(canvas, nullptr, canvas[0x5e] >> 4, -1);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     auto background = [&]() {
         Pixel out{};
-        return *at<Pixel *(__thiscall *)(P, Pixel *, unsigned)>(at<P>(canvas, 0x0), 0x2c)(
+        return *at<Pixel *(__thiscall *)(P, Pixel *, unsigned)>(raster::state(canvas).methods, 0x2c)(
             canvas, &out, at<int>(s, 0x89) & 0xffffff);
     };
-    at<Pixel>(canvas, 0xd4) = background();
+    raster::state(canvas).key = background();
     if (flags & 1)
     {
         actionIcons::rgb(canvas, 0, 148, 252);
         invoke(gameEntry::copyBitmapText, canvas, 0, 0, s + 0x94);
     }
     background();
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle, canvas, left - 3, 0, left + width - 1, int(at<unsigned short>(font, 0x13)) - 1);
     actionIcons::rgb(canvas, 255, 0, 0);
     drawElapsed(canvas, font, left, 0, width, at<int>(s,0x84), true);
-    at<P>(canvas, 0x64) = previous;
-    at<Pixel>(canvas, 0xd4) = key;
+    raster::state(canvas).font = previous;
+    raster::state(canvas).key = key;
     controlPaint::enableTransparency(canvas);
 }
 } // namespace clipAndPath

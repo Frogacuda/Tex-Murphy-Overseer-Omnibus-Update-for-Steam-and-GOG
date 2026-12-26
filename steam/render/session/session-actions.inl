@@ -74,7 +74,7 @@ extern "C" void __cdecl ExitSession()
 {
     at<int>(at<P>(gameAbi::slot(gameSlot::rootView), 0xc0), 0x108) = 0;
     P manager = puzzle::manager();
-    at<int>(manager, 0x98) = at<int>(manager, 0) = 1;
+    gameView::windows(manager).userExitKey = at<int>(manager, 0) = 1;
     *game<int *>(0x53e9f8) = 1;
     *game<int *>(0x53ea18) = 1;
     ShutdownScore();
@@ -91,7 +91,7 @@ extern "C" void __cdecl OpenGraphicsLibrary()
     P &library = *game<P *>(0x564f18);
     if (library) return;
     // Select by height so widescreen canvases use the same high-res art.
-    const int height = at<int>(at<P>(puzzle::manager(), 0x1c), 12);
+    const int height = raster::state(gameView::windows().screen).height;
     auto name = game<char *>(height == 480 ? 0x5406c0 : 0x5406cc);
     library = views::invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), name, 0);
 }

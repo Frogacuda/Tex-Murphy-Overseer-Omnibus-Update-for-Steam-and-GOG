@@ -62,15 +62,15 @@ extern "C" int __fastcall SelectDirectoryEntry(P self, void *, int index, int re
     if (report & 255) {
         char message[110]{}, title[101]{};
         P resources = gameAbi::slot(gameSlot::resources);
-        views::invoke(gameEntry::getString, resources, 7, message, 100);
+        gameUI::getString(resources, 7, message, 100);
         if (char *marker = strchr(message, '*')) {
             char number[16]{};
             int digits = sprintf_s(number, "%d", index);
             memset(marker, ' ', 6);
             memcpy(marker, number, std::min(6, digits));
         }
-        char *heading = views::invoke<char *>(gameEntry::getString, resources, 6, title, 100);
-        views::invoke(gameEntry::windowMessageDialog, at<P>(puzzle::manager(), 4), message, heading, 2);
+        char *heading = gameUI::getString(resources, 6, title, 100);
+        views::invoke(gameEntry::windowMessageDialog, gameView::windows().root, message, heading, 2);
     }
     return 0;
 }

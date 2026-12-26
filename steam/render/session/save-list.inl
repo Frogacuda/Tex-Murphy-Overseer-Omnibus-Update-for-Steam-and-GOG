@@ -7,7 +7,7 @@ using AddRow = void(__cdecl *)(P, P, const char *);
 extern "C" void __fastcall EnumerateSavedGames(P self, void *, P list, savedProfiles::AddRow add)
 {
     using views::invoke;
-    invoke(gameEntry::selectPointerStyle, at<P>(puzzle::manager(), 0xd4), 6);
+    invoke(gameEntry::selectPointerStyle, gameView::windows().cursor, 6);
     auto change = game<int(__cdecl *)(P)>(0x51a5f0);
     if (!change(game<P>(0x53e86c))) {
         char pattern[36]{};
@@ -30,7 +30,7 @@ extern "C" void __fastcall EnumerateSavedGames(P self, void *, P list, savedProf
         }
         change(game<P>(0x540744));
     }
-    invoke(gameEntry::selectPointerStyle, at<P>(puzzle::manager(), 0xd4), 5);
+    invoke(gameEntry::selectPointerStyle, gameView::windows().cursor, 5);
 }
 
 // Each row is a space-padded record. The sorting keys precede the visible
@@ -60,7 +60,7 @@ extern "C" void __cdecl AppendSavedGame(P list, P header, const char *filename)
     game<int(__cdecl *)(char *, P)>(0x41f233)(text, header + 0x46);
     field(0x19, 9, text);
     auto resource = [&](int id) {
-        return views::invoke<char *>(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, label, 100);
+        return gameUI::getString(gameAbi::slot(gameSlot::resources), id, label, 100);
     };
     std::snprintf(text, sizeof(text), "%s %d", resource(21), int(header[0x41]));
     field(0x47, 13, text);
@@ -84,7 +84,7 @@ extern "C" void __fastcall PopulateSavedGames(P self, void *)
         auto bounds = at<raster::Region>(widget, 0x14);
         at<raster::Region>(column, 4) = at<raster::Region>(column, 20) = bounds;
         at<int>(column, 40) = at<int>(widget, 0x2c);
-        invoke(gameEntry::disableWindow, widget);
+        gameUI::disableWindow(widget);
         at<int>(column, 36) = columns[i];
     }
     at<int>(self, 0x4c) = at<int>(self, 0x70);
@@ -98,9 +98,9 @@ extern "C" void __fastcall PopulateSavedGames(P self, void *)
     at<int>(list, 0xa4) = 1000 * 283 + 16 - at<int>(list, 0xa0);
     game<void(__cdecl *)()>(0x46ca0b)();
     EnumerateSavedGames(game<P>(gameSlot::profile), nullptr, list, AppendSavedGame);
-    if (invoke<int>(0x4e54fe, list)) {
+    if (gameUI::rowCount(list)) {
         unsigned char row[284]{};
-        invoke(0x4e4edf, list);
+        gameUI::sortRows(list);
         invoke(gameEntry::chooseRow, list, 0);
         invoke(0x4e53ad, list, 0, row);
         invoke(0x46d15c, self, row);
@@ -141,7 +141,7 @@ extern "C" int __fastcall SortSaveColumn(P self, void *, int x, int y)
     }
     if (column > 6) return 0;
     if (column == 3) column = 2;
-    P list = invoke<P>(gameEntry::dialogItem, at<P>(self, 0), 2002);
+    P list = gameUI::dialogItem(at<P>(self, 0), 2002);
     int &previous = *game<int *>(0x53f9bc);
     auto &descending = game<P>(0x53f9c0)[column];
     if (previous == column) descending ^= 1;
@@ -153,14 +153,14 @@ extern "C" int __fastcall SortSaveColumn(P self, void *, int x, int y)
     at<int>(list, 0xb4) = offsets[column];
     at<int>(list, 0xb8) = lengths[column];
     int selected = invoke<int>(gameEntry::currentSelection, list);
-    int count = invoke<int>(0x4e54fe, list);
+    int count = gameUI::rowCount(list);
     unsigned char row[512]{}, saved[512]{};
     for (int i = 0; i < count; ++i) {
         invoke(0x4e53ad, list, i, row);
         if (i == selected) memcpy(saved, row, sizeof(row));
         invoke(0x4e4e3b, list, i, row);
     }
-    invoke(0x4e4edf, list);
+    gameUI::sortRows(list);
     if (selected >= 0 && selected < count) {
         int index = invoke<int>(0x4e5174, list, saved);
         if (index >= 0) invoke(gameEntry::chooseRow, list, index);

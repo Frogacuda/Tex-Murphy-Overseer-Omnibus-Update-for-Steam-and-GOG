@@ -1,14 +1,14 @@
 extern "C" int __fastcall MeasureStaticText(P self, void *, int width)
 {
     if (width < 0) width = std::abs(at<int>(self, 0x1c) - at<int>(self, 0x14)) + 1;
-    P canvas = at<P>(gameAbi::slot(gameSlot::windows), 0x1c);
+    P canvas = gameView::windows().screen;
     int height = 0;
     P text = at<P>(self, 0x28);
     while (text) {
         unsigned char line[256]{};
         P next = views::invoke<P>(0x4ea0ed, self, text, line, width, canvas);
         if (!line[0]) break;
-        height += at<P>(at<P>(canvas, 0x68), 0)[9] + 1;
+        height += at<P>(raster::state(canvas).smoothFont, 0)[9] + 1;
         if (next == text) break;
         text = next;
     }
@@ -24,6 +24,10 @@ extern "C" void __fastcall TickCaptionButton(P self, void *, int timer)
     if (cue && timeGetTime() - at<unsigned>(self, 0x10f) >= at<unsigned>(cue, 4)) {
         at<int>(self, 0x10b) = at<int>(cue, 12);
         at<gameAbi::Method<void, P, int>>(at<P>(self, 0), 0xc8)(self, cue + 20, 0);
+        // A modal inspection can hide the room window. SetText only calls
+        // Paint on visible windows, but the speech plane still needs this cue.
+        if (display && display->page==Page::Inspection && !gameUI::isVisible(self))
+            VoicePaint(self,nullptr,1);
         int index = ++at<int>(self, 0x113);
         cue = index < at<int>(self, 0x117) ? cue + at<int>(cue, 0) : nullptr;
     }
@@ -45,16 +49,16 @@ extern "C" P __fastcall InitCheckbox(P self, void *, P label, int x, int y, int 
     at<P>(self, 0) = game<P>(0x52e7d0);
     at<int>(self, 0x84) = at<int>(self, 0x88) = at<int>(self, 0x8c) = 0;
     at<P>(self, 0x90) = views::invoke<P>(0x4c8264, gameAbi::slot(gameSlot::windows));
-    views::invoke(gameEntry::setRestore, self);
+    gameUI::setRestore(self);
     return self;
 }
 
 extern "C" void __fastcall ReleaseCheckbox(P self, void *, int x, int y)
 {
-    if (!at<int>(self, 0x8c) || !views::invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 8)) return;
+    if (!at<int>(self, 0x8c) || !gameUI::isVisible(self) || (self[0x2c] & 8)) return;
     at<gameAbi::Method<void, int, int>>(at<P>(self, 0), 0x5c)(self, x, y);
     at<int>(self, 0x8c) = 0;
-    views::invoke(gameEntry::dropCapture, self);
+    gameUI::dropCapture(self);
     int &checked = at<int>(self, 0x84);
     if (at<int>(self, 0x88)) checked = !checked;
     views::invoke(0x4d7a36, self);
@@ -108,5 +112,5 @@ extern "C" void __fastcall CheckBoardCode(P self, void *)
     selected = -1;
     for (int i = 0; i < 8; ++i) if (self[0x122b + i] != 1) return;
     *game<unsigned char *>(0x5677f7) = 1;
-    views::invoke(gameEntry::endDialog, self, 0);
+    gameUI::endDialog(self, 0);
 }

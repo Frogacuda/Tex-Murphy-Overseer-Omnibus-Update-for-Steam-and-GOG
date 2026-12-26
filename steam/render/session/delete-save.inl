@@ -12,10 +12,10 @@ extern "C" void __fastcall DeleteSelectedSave(P self, void *)
     if (index == -1 || std::strpbrk(filename, "/\\:")) return;
     char caption[100]{}, message[256]{};
     P resources = gameAbi::slot(gameSlot::resources);
-    invoke(gameEntry::getString, resources, 80, caption, 100);
+    gameUI::getString(resources, 80, caption, 100);
     std::snprintf(message, sizeof(message), caption, filename);
-    invoke(gameEntry::getString, resources, 82, caption, 100);
-    if (invoke<int>(gameEntry::windowMessageDialog, at<P>(puzzle::manager(), 4), message, caption, 4) != IDYES) return;
+    gameUI::getString(resources, 82, caption, 100);
+    if (invoke<int>(gameEntry::windowMessageDialog, gameView::windows().root, message, caption, 4) != IDYES) return;
     auto change = game<int(__cdecl *)(P)>(0x51a5f0);
     if (change(game<P>(0x53e86c))) return;
     bool deleted = DeleteFileA(filename) != FALSE;

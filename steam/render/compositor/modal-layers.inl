@@ -3,13 +3,14 @@
 METHOD FilmMenuModal(P dialog)
 try
 {
+    controls::MenuPause pauseRoom;
     auto d = display.get();
     auto run = game<gameAbi::Method<int>>(gameEntry::runModalDialog);
     if (!d || d->menu || (!d->movie.active && d->held.empty()))
         return run(dialog);
 
     P manager = gameAbi::slot(gameSlot::windows);
-    P cursor = manager ? at<P>(manager, 0xd4) : nullptr;
+    P cursor = manager ? gameView::windows(manager).cursor : nullptr;
     auto hide = [&] {
         if (!cursor || at<int>(cursor, 0x38) != 0x82 || at<int>(cursor, 0x34) != 1)
             return false;

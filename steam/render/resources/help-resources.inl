@@ -32,7 +32,7 @@ extern "C" void __fastcall OpenDialogHelp(P self, void *)
 
 extern "C" void __fastcall InitHelpList(P self, void *)
 {
-    P control = views::invoke<P>(gameEntry::dialogItem, self, 0x802);
+    P control = gameUI::dialogItem(self, 0x802);
     at<P>(self, 0x101) = control;
     at<int>(control, 0x2c) |= 0x4000;
     P list = views::allocate(8);

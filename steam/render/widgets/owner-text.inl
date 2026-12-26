@@ -99,12 +99,12 @@ extern "C" void __fastcall PaintDocumentPreview(P self, void *) try
     P canvas = paint.canvas;
     const int left = at<int>(self, 0x272), top = at<int>(self, 0x276);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
-    at<int>(canvas, 0x58) = 1;
-    auto &ink = at<Pixel>(canvas, 0x90);
+    raster::state(canvas).filled = 1;
+    auto &ink = raster::state(canvas).ink;
     ink = *game<Pixel *>(0x594058);
-    DrawCanvasRectangle(canvas, nullptr, left, top, left + 640, top + 480);
+    DrawCanvasRectangle(canvas, nullptr, left, top, left + 639, top + 479);
     ink = *game<Pixel *>(0x594008);
-    DrawCanvasRectangle(canvas, nullptr, left + 150, top, left + 490, top + 480);
+    DrawCanvasRectangle(canvas, nullptr, left + 150, top, left + 490, top + 479);
     ink = *game<Pixel *>(0x594058);
 
     char *source = at<char *>(self, 0x191);

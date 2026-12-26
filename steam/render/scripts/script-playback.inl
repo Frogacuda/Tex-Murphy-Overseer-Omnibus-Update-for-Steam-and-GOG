@@ -73,13 +73,13 @@ extern "C" void __fastcall ScriptMovie(P self, void *) {
     if (file) invoke(gameEntry::closeStream,gameAbi::slot(gameSlot::packReader),file);
     if (!file || !path[0]) {
         P msg = invoke<P>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),16004);
-        invoke(gameEntry::windowMessageDialog,at<P>(puzzle::manager(),4),msg,path,2);
+        invoke(gameEntry::windowMessageDialog,gameView::windows().root,msg,path,2);
         return;
     }
     prepare(0);
     auto &start = *game<P>(0x5678d1);
     self[0x23] = BYTE(PlayFilmSequence(gameAbi::slot(gameSlot::movies),nullptr,path,
-        at<int>(gameAbi::slot(gameSlot::settings),0x169),start,0));
+        gameView::preferences().subtitles,start,0));
     start = 0;
     if (self[0x21] && !self[0x23]) invoke(0x42efa0,at<P>(gameAbi::slot(gameSlot::rootView),0xb0));
 }

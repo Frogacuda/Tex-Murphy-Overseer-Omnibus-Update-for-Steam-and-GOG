@@ -12,7 +12,7 @@ constexpr Channel channels[] = {
 };
 static void setCheck(P self, const Channel &channel, P settings)
 {
-    if (P checkbox = views::invoke<P>(gameEntry::dialogItem, self, channel.checkbox))
+    if (P checkbox = gameUI::dialogItem(self, channel.checkbox))
         views::invoke(0x4d79f2, checkbox, at<int>(settings, channel.enabled));
 }
 }
@@ -72,7 +72,7 @@ extern "C" void __fastcall SoundControlCommand(P self, void *, P sender, int eve
     switch (id) {
     case 1: case 2:
         MenuFinish(owner, nullptr, id == 2);
-        views::invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         return;
     case 9: views::dispatch(self, 0x14); return;
     case 2048: ResetSoundControls(self, nullptr); return;
@@ -99,20 +99,20 @@ extern "C" void __fastcall PaintSoundDialog(P self, void *)
     using views::invoke;
     P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
     int x = at<int>(self, 0x14), y = at<int>(self, 0x18);
-    at<Pixel>(canvas, 0xd4) = actionIcons::rgb(canvas, 252, 0, 252);
+    raster::state(canvas).key = actionIcons::rgb(canvas, 252, 0, 252);
     canvas[0x5e] |= 8;
     SelectCanvasRaster(canvas, nullptr, canvas[0x5e] >> 4, -1);
     invoke(0x4c23ed, self);
     actionIcons::rgb(canvas, 16, 16, 16);
-    int saved = at<int>(canvas, 0x58);
-    at<int>(canvas, 0x58) = 0;
+    int saved = raster::state(canvas).filled;
+    raster::state(canvas).filled = 0;
     for (int i = 0; i < 3; ++i)
         invoke(gameEntry::drawCanvasRectangle, canvas, x + 19 + i, y + 129 + i, x + 622 - i, y + 419 - i);
-    at<int>(canvas, 0x58) = saved;
+    raster::state(canvas).filled = saved;
     for (int column : {123, 372}) {
         for (int i = 0; i < 3; ++i) {
-            at<int>(canvas, 0x4c) = x + column + i;
-            at<int>(canvas, 0x50) = y + 129;
+            raster::state(canvas).penX = x + column + i;
+            raster::state(canvas).penY = y + 129;
             invoke(gameEntry::canvasLineTo, canvas, x + column + i, y + 419);
         }
     }

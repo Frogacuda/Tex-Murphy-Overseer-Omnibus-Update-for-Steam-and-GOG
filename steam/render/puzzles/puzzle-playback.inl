@@ -15,7 +15,7 @@ extern "C" void __fastcall CloseSharedImageDialog(P self, void *)
 {
     at<P>(self, 0) = game<P>(0x52b690);
     for (int id = 2200; id <= 2202; ++id)
-        if (P control = views::invoke<P>(gameEntry::dialogItem, self, id))
+        if (P control = gameUI::dialogItem(self, id))
             at<P>(control, 0x8c) = nullptr;
     puzzle::dispose(at<P>(self, 0x4f0));
     FinishPatternScreen(self, nullptr);

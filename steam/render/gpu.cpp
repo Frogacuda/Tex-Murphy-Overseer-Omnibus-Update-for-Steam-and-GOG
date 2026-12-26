@@ -225,14 +225,19 @@ void Gpu::upload(unsigned slot, const Image &im)
 {
     if (slot >= textures.size() || im.indices.size() != uint64_t(im.w) * im.h)
         throw std::runtime_error("upload");
-    keyed[slot] = im.keyed;
     im.expandInto(texturePixels);
-    auto t = desc(im.w, im.h, color, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
+    uploadPixels(slot, im.w, im.h, texturePixels.data(), im.keyed);
+}
+void Gpu::uploadPixels(unsigned slot, unsigned w, unsigned h, const Pixel *pixels, bool hasKey)
+{
+    require(slot < textures.size() && pixels, "texture upload");
+    keyed[slot] = hasKey;
+    auto t = desc(w, h, color, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
     t.MipLevels = 0;
     t.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
     ComPtr<ID3D11Texture2D> tex;
     check(dev->CreateTexture2D(&t, nullptr, &tex));
-    ctx->UpdateSubresource(tex.Get(), 0, nullptr, texturePixels.data(), im.w * 4, 0);
+    ctx->UpdateSubresource(tex.Get(), 0, nullptr, pixels, w * 4, 0);
     check(dev->CreateShaderResourceView(tex.Get(), nullptr, textures[slot].ReleaseAndGetAddressOf()));
     ctx->GenerateMips(textures[slot].Get());
 }
@@ -248,7 +253,7 @@ void Gpu::refresh(unsigned slot, const Image &im)
 }
 void Gpu::triangles(const Vertex *src, unsigned n, unsigned slot, unsigned repeatMask)
 {
-    if (n < 3 || n > 4096 || slot >= 256 || !textures[slot])
+    if (n < 3 || n > 4096 || slot >= textures.size() || !textures[slot])
         return;
     submission.append(src,n,slot,repeatMask);
 }
@@ -471,8 +476,15 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
         };
         const auto uiLayout = project(content(page,w,h));
         const auto &canvas = uiLayout.area;
-        if (picture && movie && movie->applicable(w, h))
+        constexpr auto art=ViewSpace::original();
+        const auto artworkLayout=project(art);
+        constexpr int stripW=CaptionStrip::width, stripH=CaptionStrip::height;
+        auto strip=artworkLayout.project({0,float(art.h-stripH),stripW,stripH});
+        const bool showingMovie=picture && movie && movie->active;
+        if (showingMovie)
         {
+            const auto frame=movie->full ? output(4,3) : output(16,9);
+            strip=CaptionStrip::movie(frame,float(height),movie->full);
             if (!dvdView)
             {
                 auto t = desc(720, 480, color, D3D11_BIND_SHADER_RESOURCE);
@@ -482,7 +494,7 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             ctx->UpdateSubresource(dvdImage.Get(), 0, nullptr, picture, 720 * 4, 0);
             renderLayer(
                 {0, movie->full ? 0.f : float(MovieFit::top), 720.f, movie->full ? 480.f : float(MovieFit::lines)},
-                movie->full ? output(4, 3) : output(16, 9), true);
+                frame, true);
         }
         auto renderText = [&](const Pixel *data, unsigned tw, unsigned th, Rect r) {
             if (!subtitleView || tw!=textW || th!=textH)
@@ -496,16 +508,14 @@ void Gpu::compose(const Pixel *pixels, unsigned w, unsigned h, bool showWorld, c
             ctx->UpdateSubresource(subtitleImage.Get(), 0, nullptr, data, tw * 4, 0);
             renderLayer({0, 0, float(tw), float(th)}, r, false, false, true);
         };
-        const auto artworkLayout = project(ViewSpace::original());
-        const auto strip = artworkLayout.project({0,400,640,80});
-        if (picture && subtitles && movie && movie->applicable(w, h))
-            renderText(subtitles,640,80,strip);
+        if (showingMovie && subtitles)
+            renderText(subtitles,stripW,stripH,strip);
         if (artwork && interfacePage)
         {
             if (!titleView)
             {
-                auto t = desc(640, 480, color, D3D11_BIND_SHADER_RESOURCE);
-                D3D11_SUBRESOURCE_DATA initial{artwork, 640 * 4, 0};
+                auto t = desc(art.w, art.h, color, D3D11_BIND_SHADER_RESOURCE);
+                D3D11_SUBRESOURCE_DATA initial{artwork, art.w * sizeof(Pixel), 0};
                 check(dev->CreateTexture2D(&t, &initial, titleImage.ReleaseAndGetAddressOf()));
                 check(dev->CreateShaderResourceView(titleImage.Get(), nullptr, titleView.ReleaseAndGetAddressOf()));
             }

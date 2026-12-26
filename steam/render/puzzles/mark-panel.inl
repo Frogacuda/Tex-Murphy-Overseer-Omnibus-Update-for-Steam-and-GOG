@@ -26,12 +26,12 @@ static void panelNarration(P self, int base, int bank, int id, int flags)
     P &panel = at<P>(self,base+14);
     if (flags & 3) {
         invoke(gameEntry::hidePointerView,puzzle::cursor(),1);
-        P canvas = at<P>(puzzle::manager(),0x1c);
+        P canvas = gameView::windows().screen;
         P storage = views::allocate(0x128);
         if (storage) {
-            panel = invoke<P>(0x49a940,storage,0,at<int>(canvas,12)-76,at<int>(canvas,8),76,self);
-            invoke(gameEntry::setRestore,panel);
-            panel[0x127] = 3;
+            panel = invoke<P>(0x49a940,storage,0,raster::state(canvas).height-76,raster::state(canvas).width,76,self);
+            gameUI::setRestore(panel);
+            captionMode(panel) = CaptionMode::puzzle;
             invoke(0x49b7d7,panel,at<unsigned>(self,base+18)&0xffffff);
             char caption[256]{};
             game<int(__cdecl *)(int,int,char *,int)>(gameEntry::locateSceneResource)(bank,id,caption,0);
@@ -80,7 +80,7 @@ extern "C" void __fastcall ShowPanelMarks(P self, void *, int alternate)
     }
     controlPaint::Paint paint(nullptr);
     P canvas = paint.canvas;
-    at<Pixel>(canvas,0xd4) = actionIcons::rgb(canvas,252,0,252);
+    raster::state(canvas).key = actionIcons::rgb(canvas,252,0,252);
     controlPaint::enableTransparency(canvas);
     for (int offset : {0x582,0x66a,0x6a4}) {
         int x = at<int>(self,0x14)+at<int>(self,offset+8)-15;

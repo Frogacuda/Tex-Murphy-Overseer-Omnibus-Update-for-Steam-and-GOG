@@ -151,7 +151,7 @@ static void addControl(P self, const wchar_t *field, DLGITEMTEMPLATE *item, int 
         if (!(style & 3)) flags |= 0x10;
         else if (style & 2) flags |= 0x4000;
         if (P label = create(0x8c, 0x4e9aa0, caption, x, y, w, h, self, id, flags | 0x80))
-            if (at<int>(self, 12)) invoke(gameEntry::setRestore, label);
+            if (at<int>(self, 12)) gameUI::setRestore(label);
         break;
     case 0x83:
         if (style & 1) flags |= 1;
@@ -209,11 +209,11 @@ extern "C" int __fastcall CreateFormWindow(P self, void *)
     auto vertical = [&](int units) { return units * at<int>(self, 0xe5) / 8; };
     int border = at<int>(self, 0xf9);
     int header = at<int>(self, 0xc8) = (form->style & WS_CAPTION)
-        ? at<P>(at<P>(puzzle::manager(), 0xa0), 0)[9] + border : 0;
+        ? at<P>(gameView::windows().captionFont, 0)[9] + border : 0;
     int &w = at<int>(self, 0xf1), &h = at<int>(self, 0xf5);
     if (!w) w = horizontal(form->cx) + 2 * border;
     if (!h) h = vertical(form->cy) + 2 * border + header;
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     int &x = at<int>(self, 0xe9), &y = at<int>(self, 0xed);
     if (x == -1) x = at<int>(screen, 8) / 2 - w / 2;
     if (y == -1) y = at<int>(screen, 12) / 2 - h / 2;

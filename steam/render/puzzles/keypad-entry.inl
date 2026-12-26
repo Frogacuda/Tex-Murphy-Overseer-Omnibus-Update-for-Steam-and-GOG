@@ -2,7 +2,7 @@ extern "C" void __fastcall PressEntryKey(P self, void *, P control, int event) {
     using namespace views;
     if (event != 100) return;
     const int id = at<int>(control, 0x24);
-    if (id == 1 || id == 2) return invoke(gameEntry::endDialog, self, 0);
+    if (id == 1 || id == 2) return gameUI::endDialog(self, 0);
     auto &done = *game<P>(0x5677f7);
     if (done || id < 2200 || id > 2211) return;
     auto &used = at<int>(self, 0x4db);
@@ -18,7 +18,7 @@ extern "C" void __fastcall PressEntryKey(P self, void *, P control, int event) {
         wait(300, 2);
         invoke(gameEntry::playPatternCue, self, 12, 1);
         invoke(gameEntry::showGamePointer, puzzle::cursor());
-        invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
     };
     auto indicator = [&](int offset, int glyph, bool error = false) {
         at<int>(self, offset) = glyph;

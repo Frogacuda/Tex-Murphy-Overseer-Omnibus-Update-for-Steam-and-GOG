@@ -15,7 +15,7 @@ static void label(P self, P control, int id, P font, P ink, int flags, bool smoo
     int y = bounds.top + (abs(bounds.bottom - bounds.top) + 1 - height) / 2;
     int width = abs(bounds.right - bounds.left) + 1;
     char text[102]{};
-    char *cursor = invoke<char *>(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, text, 100);
+    char *cursor = gameUI::getString(gameAbi::slot(gameSlot::resources), id, text, 100);
     using Wrap = char *(__cdecl *)(char *,int,int,char *,int *,P,int);
     bool first = true;
     while (cursor && *cursor) {
@@ -63,12 +63,12 @@ extern "C" void __fastcall PatternShortcut(P self, void *, int key)
         invoke(gameEntry::readCursorPosition, puzzle::cursor(), &x, &y);
         invoke(0x4d4c88, puzzle::cursor(), 1);
     }
-    P focus = at<P>(puzzle::manager(), 8);
-    invoke(0x4c7ff1, puzzle::manager(), P{}, -1);
+    P focus = gameView::windows().focus;
+    gameUI::pauseAll(puzzle::manager());
     if (key == VK_F1) invoke(gameEntry::showHelpRecord, gameAbi::slot(gameSlot::helpHistory), self, topic);
     else game<void(__cdecl *)()>(gameEntry::showHintPrompt)();
-    invoke(0x4c807f, puzzle::manager(), P{}, -1);
-    at<P>(puzzle::manager(), 8) = focus;
+    gameUI::resumeAll(puzzle::manager());
+    gameView::windows().focus = focus;
     if (level < 1) {
         invoke(0x4d4c3a, puzzle::cursor(), level, 1);
         invoke(gameEntry::positionGamePointer, puzzle::cursor(), x, y);
@@ -79,7 +79,7 @@ extern "C" void __fastcall RestorePatternDialog(P self, void *)
 {
     using views::invoke;
     P manager = puzzle::manager();
-    puzzle::keyArtwork(at<P>(manager, 0x1c));
+    puzzle::keyArtwork(gameView::windows(manager).screen);
     invoke(0x4c23ed, self);
     views::dispatch(self, 0xe4);
     P indicator = at<P>(self, 0x1b9);

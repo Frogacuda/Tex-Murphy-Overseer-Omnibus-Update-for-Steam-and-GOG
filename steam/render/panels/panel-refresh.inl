@@ -89,7 +89,7 @@ extern "C" void __fastcall RestoreInventorySlider(P self, void *, P canvas)
 
 extern "C" void __fastcall PaintInventoryHeader(P self, void *)
 {
-    bool large = at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 600;
+    bool large = raster::state(gameView::windows().screen).height == 600;
     P art = at<P>(self, 0x84), panel = at<P>(self, 0x88);
     raster::Region header{0, 0, at<int>(art, 8)-1, large ? 135 : 108};
     auto key = game<void(__cdecl *)(P)>(gameEntry::enableDrawingKey);
@@ -116,7 +116,7 @@ extern "C" void __fastcall InventoryHintTimer(P self, void *, int timer)
     bool header = InventoryHit(self, nullptr, x, y) != 0;
     if (!header && id == -1) return;
     char text[61]{};
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), header ? 3223 : 4000 + id, text, 60);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), header ? 3223 : 4000 + id, text, 60);
     raster::Region box{x-8, y+24, x+16, y+24};
     P storage = allocate(0x90);
     at<P>(self, 0x118) = storage ? invoke<P>(0x447500, storage, self, box, text) : nullptr;
@@ -125,15 +125,17 @@ extern "C" void __fastcall InventoryHintTimer(P self, void *, int timer)
 extern "C" void __fastcall PaintExaminationMatte(P self, void *)
 {
     using namespace controlPaint;
-    P screen = at<P>(puzzle::manager(), 0x1c);
-    if (at<int>(screen, 12) == 480) return;
+    // Only document previews on the interface need a painted surround.
+    // An inspection or board already has a compositor-owned matte.
+    if (display && display->page!=Page::Interface) return;
+    P screen = gameView::windows().screen;
     const auto &r = at<Region>(self, 0x14);
     int right = at<int>(screen, 8)-1, bottom = at<int>(screen, 12)-1;
     Paint paint(nullptr);
     P canvas = paint.canvas;
     Pixel black{};
     dispatch(canvas, 0x28, &black, 0, 0, 0);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     if (r.top > 0) DrawCanvasRectangle(canvas, nullptr, 0, 0, right, r.top-1);
     if (r.left > 0) DrawCanvasRectangle(canvas, nullptr, 0, r.top, r.left-1, r.bottom);
@@ -178,7 +180,7 @@ static void drawResponseRows(P self, P panel)
 extern "C" void __fastcall PaintResponsePanel(P self, void *)
 {
     using namespace controlPaint;
-    if (!invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 2)) return;
+    if (!gameUI::isVisible(self) || (self[0x2c] & 2)) return;
     P backdrop = at<P>(self, 0x21e);
     if (backdrop && at<int>(self, 0x2a2)) {
         Paint paint(nullptr);
@@ -209,9 +211,9 @@ extern "C" void __fastcall SelectResponseRow(P self, void *, int index)
     if (action == 1 || action == 2) {
         P panel = at<P>(gameAbi::slot(gameSlot::rootView), action == 1 ? 0xac : 0xb8);
         dispatch(panel, 0xa8, 1);
-        invoke(gameEntry::setRestore, panel);
+        gameUI::setRestore(panel);
         dispatch(panel, 0xa4);
-        invoke(gameEntry::enableWindow, panel);
+        gameUI::enableWindow(panel);
         invoke(gameEntry::resumePanelTransition, panel, 1, 1);
         (*conversation)[0x20 + action] = 1;
     } else {

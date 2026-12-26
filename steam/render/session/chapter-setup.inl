@@ -17,7 +17,7 @@ extern "C" void __cdecl InitializeGameTheme()
     *game<P *>(0x53e864) = invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources), game<P>(0x53f308), game<P>(0x53f2fc));
     at<P>(screen, 0x68) = *game<P *>(0x53e860);
     invoke(0x4c6ce6, gameAbi::slot(gameSlot::windows), *game<P *>(0x53e860));
-    at<P>(gameAbi::slot(gameSlot::windows), 0xa0) = *game<P *>(0x53e864);
+    gameView::windows().captionFont = *game<P *>(0x53e864);
     alignas(4) unsigned char art[48]{};
     invoke(0x4daa7b, art, game<P>(0x53f314), 0);
     P source = invoke<P>(gameEntry::tgaCanvas, art, 1, at<int>(screen, 0x10)), tile = nullptr;
@@ -60,7 +60,7 @@ extern "C" P __fastcall InitializeIconBag(P s, void *)
     invoke(0x4b785c, canvas, 56, 56, at<P>(s, 0x18), at<P>(s, 0x1c));
     at<P>(s, 0x4) = canvas;
     invoke(0x4ab37a, canvas, 56, 56);
-    at<P>(s, 0x0) = at<P>(canvas, 0x94);
+    at<P>(s, 0x0) = raster::state(canvas).palette;
     at<P>(s, 0x2f6) = s + 0x16a;
     at<int>(s, 0x8) = 0;
     at<short>(s, 0x31e) = -1;
@@ -72,7 +72,7 @@ extern "C" P __fastcall InitializeIconBag(P s, void *)
         at<P>(slot, 0x6) = at<P>(s, 0x1c) + n * 0x1040;
         at<P>(slot, 0x2) = at<P>(slot, 0x6) + 1024;
     }
-    bool large = at<int>(itemResources::screen(), 12) == 600;
+    bool large = raster::state(itemResources::screen()).height == 600;
     at<int>(s, 0x2fa) = large ? 5 : 4;
     at<int>(s, 0x2fe) = large ? 6 : 5;
     at<int>(s, 0x302) = at<int>(s, 0x2fa) * at<int>(s, 0x2fe);
@@ -96,15 +96,20 @@ static void filename(char *name, int n)
     name[2] = char('0' + n % 10);
 }
 
+static void placeChapterCaption(P caption)
+{
+    bool large = raster::state(itemResources::screen()).height == 600;
+    CaptionMove(caption, nullptr, captionCenter(580) - (large ? 35 : 15), large ? 500 : 420, 580, large ? 100 : 80);
+    captionMode(caption) = CaptionMode::chapter;
+}
+
 extern "C" int __fastcall SelectGameChapter(P s, void *, int id, short *data)
 {
     game<void(__cdecl *)()>(0x415149)();
     invoke(0x4f2984, gameAbi::slot(gameSlot::mixer));
     P caption = at<P>(gameAbi::slot(gameSlot::rootView), 0xc4);
     invoke(gameEntry::clearVoiceCaption, caption);
-    bool large = at<int>(itemResources::screen(), 12) == 600;
-    CaptionMove(caption, nullptr, large ? 75 : 15, large ? 500 : 420, 580, large ? 100 : 80);
-    caption[0x127] = 1;
+    placeChapterCaption(caption);
     at<int>(s, 0x11c) = id;
     *game<short *>(0x567733) = short(id);
     *game<P>(0x567735) = 1;

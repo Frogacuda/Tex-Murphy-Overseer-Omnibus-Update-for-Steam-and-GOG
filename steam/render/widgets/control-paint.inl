@@ -69,7 +69,7 @@ static_assert(sizeof(DrawItem) == 44);
 
 static ControlState stateOf(P self)
 {
-    return {(self[0x2c] & 8) != 0, at<P>(puzzle::manager(),8) == self};
+    return {(self[0x2c] & 8) != 0, gameView::windows().focus == self};
 }
 static void border(P self, P canvas, Region box, bool raised)
 {

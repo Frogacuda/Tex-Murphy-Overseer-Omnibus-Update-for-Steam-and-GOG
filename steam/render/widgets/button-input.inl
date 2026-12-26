@@ -9,14 +9,14 @@ static void notify(P self, int event)
 static void drop(P self)
 {
     if (self[0x90]) {
-        views::invoke(gameEntry::dropCapture, self);
+        gameUI::dropCapture(self);
         self[0x90] = 0;
     }
 }
 
 static void stop(P self)
 {
-    views::invoke(gameEntry::killTimer, gameAbi::slot(gameSlot::windows), 0, self);
+    gameUI::stopTimer(gameAbi::slot(gameSlot::windows), self, 0);
     self[0x96] = 0;
 }
 
@@ -48,7 +48,7 @@ static bool latch(P self, unsigned char before, unsigned char value)
 
 static void press(P self, int x, int y, bool twice)
 {
-    if (!views::invoke<int>(gameEntry::isVisible, self) || (self[0x92] & 16) ||
+    if (!gameUI::isVisible(self) || (self[0x92] & 16) ||
         (self[0x2c] & 10) || self[0x9f]) return;
     auto bounds = at<raster::Region>(self, 0x14);
     inset(self, bounds);
@@ -66,7 +66,7 @@ static void press(P self, int x, int y, bool twice)
     if (repeat && !self[0x96]) {
         self[0x95] = self[0x96] = 1;
         at<int>(self, 0x103) = at<int>(self, 0xff);
-        views::invoke(0x4c80db, gameAbi::slot(gameSlot::windows), 250, 0, self);
+        gameUI::startTimer(gameAbi::slot(gameSlot::windows), self, 0, {250});
     }
 }
 }
@@ -111,7 +111,7 @@ extern "C" void __fastcall ReleaseButton(P self, void *, int, int)
 extern "C" void __fastcall TrackButton(P self, void *, int x, int y)
 {
     using namespace buttonInput;
-    if (!views::invoke<int>(gameEntry::isVisible, self) || (self[0x92] & 16) || (self[0x2c] & 8)) return;
+    if (!gameUI::isVisible(self) || (self[0x92] & 16) || (self[0x2c] & 8)) return;
     auto bounds = at<raster::Region>(self, 0x14);
     P parent = at<P>(self, 0x30);
     at<gameAbi::Method<void, int, int>>(at<P>(parent, 0), 0x5c)(parent, x, y);
@@ -150,9 +150,9 @@ extern "C" void __fastcall RepeatButton(P self, void *, int)
         int &delay = at<int>(self, 0x103);
         if (delay) --delay;
         else {
-            views::invoke(gameEntry::killTimer, manager, 0, self);
+            gameUI::stopTimer(manager, self, 0);
             self[0x95] = 0;
-            views::invoke(0x4c80db, manager, 100, 0, self);
+            gameUI::startTimer(manager, self, 0, {100});
         }
         return;
     }

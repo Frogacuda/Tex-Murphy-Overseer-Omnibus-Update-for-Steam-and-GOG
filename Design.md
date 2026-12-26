@@ -6,6 +6,10 @@ The game retains its Win32 calling conventions, object sizes and script identifi
 
 [Host startup](steam/render/host.cpp) selects double precision and runs the game initializers in order before starting a session. The [game adapters](steam/game-abi.h) resolve record identifiers relative to linked storage and look up callback identifiers in a sorted table. These identifiers remain stable when the linker moves functions or Windows rebases the executable. The [game records](steam/data/README.md) hold direct pointers for virtual calls and dispatch. Keep structure changes local to the owning adapter and check sizes and offsets.
 
+Use the [typed UI methods](steam/ui/game-ui.h) for known window and dialog operations. Pass the timer owner, ID and delay in milliseconds in that order. The adapter handles the different argument orders of the underlying methods. Keep dynamic dispatch where the game selects the callback at runtime.
+
+The [window and preference views](steam/render/game-records.h) borrow existing storage. The [board piece layout](steam/game/board-piece.h) is shared by drawing, hit testing and persistence. Preserve packed field offsets when changing these definitions. An extra padding byte would change the stride for every subsequent piece.
+
 ## Rendering and interaction
 
 [game.cpp](steam/render/game.cpp) translates room drawing and interface calls into one Direct3D 11 presentation. [gpu.cpp](steam/render/gpu.cpp) owns the device, swap chain, render targets and textures. The system requests hardware rendering and supports WARP for software rendering. Performance-sensitive features depend on device capabilities. The scene's lighting is largely baked into the artwork. Preserve its colors and use filtering and antialiasing to improve edges and texture sampling.

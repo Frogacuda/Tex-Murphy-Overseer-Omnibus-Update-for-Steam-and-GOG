@@ -1,19 +1,12 @@
 extern "C" void __fastcall PaintBrainIndicator(P self, void *, int flush, int frame)
 {
     using views::invoke;
-    P manager = puzzle::manager();
     P indicator = at<P>(self, 0x1b9);
-    if (at<int>(at<P>(manager, 0x1c), 12) == 600) {
-        P canvas = invoke<P>(gameEntry::beginWindowPaint, manager, P{});
-        invoke(gameEntry::paintPuzzleReadout, indicator, canvas, frame);
-        invoke(gameEntry::finishWindowPaint, manager);
-    } else {
-        invoke(0x412579, self);
-        views::dispatch(self, 0xf0, at<raster::Region>(indicator, 0x14));
-        invoke(gameEntry::paintPuzzleReadout, indicator, at<P>(self, 0x101), frame);
-        invoke(0x412445, self);
-        if (flush) views::dispatch(self, 0xf4);
-    }
+    invoke(0x412579, self);
+    views::dispatch(self, 0xf0, at<raster::Region>(indicator, 0x14));
+    invoke(gameEntry::paintPuzzleReadout, indicator, at<P>(self, 0x101), frame);
+    invoke(0x412445, self);
+    if (flush) views::dispatch(self, 0xf4);
 }
 
 extern "C" void __fastcall PaintBrainMeter(P self, void *)
@@ -21,7 +14,7 @@ extern "C" void __fastcall PaintBrainMeter(P self, void *)
     views::invoke(0x412579, self);
     views::dispatch(self, 0xf0, raster::Region{32, 314, 76, 458});
     P canvas = at<P>(self, 0x101);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     int amount = at<int>(self, 0x4ec);
     if (amount < 145) {
         actionIcons::rgb(canvas, 0, 0, 0);

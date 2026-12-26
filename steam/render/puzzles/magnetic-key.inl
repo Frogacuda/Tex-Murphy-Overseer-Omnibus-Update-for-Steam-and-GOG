@@ -30,7 +30,7 @@ extern "C" void __fastcall DrawMagneticPattern(P self, void *, int pattern, int 
 extern "C" void __fastcall ShowMagneticSequence(P self, void *)
 {
     using views::invoke;
-    P pointer = at<P>(puzzle::manager(), 0xd4);
+    P pointer = gameView::windows().cursor;
     invoke(gameEntry::hidePointerView, pointer, 1);
     for (int pattern = 0; pattern < 3; ++pattern) {
         DrawMagneticPattern(self, nullptr, pattern, 1);

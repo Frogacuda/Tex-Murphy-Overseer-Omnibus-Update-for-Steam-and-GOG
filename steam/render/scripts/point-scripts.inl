@@ -12,7 +12,7 @@ extern "C" void __fastcall BuyScriptPoints(P s, void *)
         int amount = ((required - balance + 499) / 500) * 500;
         int price = *game<P>(0x567691) == 1 ? amount * 2 : amount;
         char message[112]{};
-        invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 8, message, 100);
+        gameUI::getString(gameAbi::slot(gameSlot::resources), 8, message, 100);
         // The two fields belong to this invocation, never cache stack pointers.
         char *first = strchr(message, '*');
         char *second = first ? strchr(first + 1, '*') : nullptr;
@@ -24,7 +24,7 @@ extern "C" void __fastcall BuyScriptPoints(P s, void *)
         };
         put(first ? first : message, price);
         put(second ? second : message + 10, amount);
-        if (invoke<int>(gameEntry::windowMessageDialog, at<P>(gameAbi::slot(gameSlot::windows), 4), message, game<P>(0x53d88c), 4) == 6)
+        if (invoke<int>(gameEntry::windowMessageDialog, gameView::windows().root, message, game<P>(0x53d88c), 4) == 6)
         {
             *game<short *>(0x56773d) -= short(price);
             balance += short(amount);
@@ -38,10 +38,10 @@ extern "C" void __fastcall BuyScriptPoints(P s, void *)
 extern "C" void __fastcall ShowScoreSummary(P, void *)
 {
     char message[768]{}, title[50]{}, part[100]{};
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 88, message, 300);
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 87, title, 50);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 88, message, 300);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 87, title, 50);
     auto append = [&](int id) {
-        invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, part, 100);
+        gameUI::getString(gameAbi::slot(gameSlot::resources), id, part, 100);
         strcat_s(message, part);
     };
     bool hard = *game<P>(0x567691) != 0;
@@ -53,7 +53,7 @@ extern "C" void __fastcall ShowScoreSummary(P, void *)
     sprintf_s(part, game<const char *>(0x53d894), hard ? 4000 : 1500);
     strcat_s(message, part);
     append(91);
-    invoke(gameEntry::windowMessageDialog, at<P>(gameAbi::slot(gameSlot::windows), 4), message, title, 2);
+    invoke(gameEntry::windowMessageDialog, gameView::windows().root, message, title, 2);
 }
 
 extern "C" void __fastcall ReadLegacyDistanceCue(P s, void *)
@@ -73,20 +73,20 @@ extern "C" void __fastcall InitializePageControls(P s, void *)
     invoke(gameEntry::startPatternDialog, s);
     for (int side : {1, 0})
     {
-        P button = invoke<P>(gameEntry::dialogItem, s, 2095 + side);
-        invoke(0x4c11eb, button);
+        P button = gameUI::dialogItem(s, 2095 + side);
+        gameUI::setOwnerDraw(button);
         if (at<int>(s, 0xc97) >= 0)
         {
             int width = invoke<int>(gameEntry::bitmapTextWidth, at<P>(s, 0x196), s + (side ? 0xc47 : 0xc65)) + 8;
             dispatch(button, 0xc0, side ? at<int>(button, 0x14) + width - 1 : at<int>(button, 0x1c) - width + 1,
                      at<int>(button, 0x20), side);
         }
-        invoke(gameEntry::disableWindow, button);
+        gameUI::disableWindow(button);
     }
     if (s[0xc9f] & 1)
     {
-        invoke(0x4c801f, gameAbi::slot(gameSlot::windows), s, 0, 500);
-        invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
+        gameUI::startTimer(gameAbi::slot(gameSlot::windows), s, 0, {500});
+        gameUI::setFocusCapture(gameAbi::slot(gameSlot::windows), s, 1);
         dispatch(s, 0xac);
     }
     else
@@ -102,8 +102,8 @@ extern "C" void __fastcall InitializePageControls(P s, void *)
 
 extern "C" void __fastcall WrapDocumentPages(P s, void *)
 {
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 28, s + 0xc65, 30);
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 66, s + 0xc47, 30);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 28, s + 0xc65, 30);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 66, s + 0xc47, 30);
     unsigned char text[1504]{};
     int copied = 0;
     game<void(__cdecl *)(int, int, P, int, int *)>(0x48fd30)(at<int>(s, 0xc97), -1, text, 1500, &copied);
@@ -149,7 +149,7 @@ extern "C" void __fastcall ChangeWordEntry(P s, void *, P box, int event)
     if (id == 1 || id == 2)
     {
         if (event == 100)
-            invoke(gameEntry::endDialog, s, 0);
+            gameUI::endDialog(s, 0);
         return;
     }
     if (id < 2350 || id > 2354 || event != 600)
@@ -171,7 +171,7 @@ extern "C" void __fastcall ChangeWordEntry(P s, void *, P box, int event)
     if (invoke<int>(0x45813e, s))
     {
         *game<P>(0x5677f7) = 1;
-        invoke(gameEntry::endDialog, s, 0);
+        gameUI::endDialog(s, 0);
     }
     if (*game<P>(0x5677f7) == 3)
     {

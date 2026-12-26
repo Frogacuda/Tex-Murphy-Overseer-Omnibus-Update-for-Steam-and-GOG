@@ -52,10 +52,10 @@ extern "C" void __fastcall InitializeSaveStamp(P s, void *)
     dispatch(s, 0xbc, (at<int>(screen, 0x8) - abs(at<int>(s, 0x1c) - at<int>(s, 0x14)) - 1) / 2,
              (at<int>(screen, 0xc) - abs(at<int>(s, 0x20) - at<int>(s, 0x18)) - 1) / 2);
     game<void(__cdecl *)(P, P)>(0x41f33f)(s, game<P>(0x53d408));
-    auto control = [&](int id) { return invoke<P>(gameEntry::dialogItem, s, id); };
+    auto control = [&](int id) { return gameUI::dialogItem(s, id); };
     auto label = [&](int id, const char *value) { dispatch(control(id), 0xc8, value, 0); };
     char text[201]{}, name[101]{};
-    auto read = [](int id, char *out) { invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, out, 100); };
+    auto read = [](int id, char *out) { gameUI::getString(gameAbi::slot(gameSlot::resources), id, out, 100); };
     label(2008, game<char *>(0x567631));
     sprintf_s(text, game<const char *>(0x53d47c), *game<short *>(0x56773d));
     label(2015, text);
@@ -95,9 +95,9 @@ extern "C" void __fastcall InitializeSaveStamp(P s, void *)
     invoke(0x46ca2f, at<P>(s, 0x108));
     dispatch(s, 0xac);
     dispatch(s, 0xa4);
-    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
+    gameUI::setFocusCapture(gameAbi::slot(gameSlot::windows), s, 1);
     invoke(0x46c666, at<P>(s, 0x108));
-    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), 0, 0);
+    gameUI::setFocusCapture(gameAbi::slot(gameSlot::windows), 0, 0);
     dispatch(control(2002), 0xb4);
     P number = control(2023);
     invoke(0x4cfbcf, number);
@@ -111,14 +111,17 @@ extern "C" void __fastcall InitializeSaveStamp(P s, void *)
 extern "C" void __fastcall StartExaminationVoice(P s, void *)
 {
     at<int>(s, 0x24e) = 1;
-    if (at<int>(s, 0x266) < 0)
-        return;
+    int &track = at<int>(s, 0x266);
+    if (track < 0) return;
+    // A failed open must not restore an uninitialized caption snapshot.
+    const int requested = track;
+    track = -1;
     char drive[_MAX_DRIVE], directory[_MAX_DIR], ext[_MAX_EXT]{}, stem[32], path[_MAX_PATH];
     if (_splitpath_s(reinterpret_cast<char *>(s + 0x109), drive, sizeof drive, directory, sizeof directory,
                      nullptr, 0, ext, sizeof ext))
         return;
-    if (at<int>(s, 0x266))
-        sprintf_s(stem, "ExamW%d", at<int>(s, 0x266));
+    if (requested)
+        sprintf_s(stem, "ExamW%d", requested);
     else
     {
         int id = atoi(ext + 1);
@@ -128,24 +131,22 @@ extern "C" void __fastcall StartExaminationVoice(P s, void *)
     }
     if (_makepath_s(path, drive, directory, stem, ext))
         return;
+    at<P>(s, 0x256) = invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), path, 0);
+    if (!at<P>(s, 0x256)) return;
+    track = requested;
     P captions = at<P>(gameAbi::slot(gameSlot::rootView), 0xc4);
     at<Region>(s, 0x297) = at<Region>(captions, 0x14);
-    at<unsigned char>(s, 0x2a7) = at<unsigned char>(captions, 0x127);
-    invoke(0x49b891, captions, s + 0x2a8);
-    invoke(0x49b891, captions, s + 0x2ab);
+    at<CaptionMode>(s, 0x2a7) = captionMode(captions);
+    // PairedTriples stores the two RGB values consecutively.
+    std::memcpy(s + 0x2a8, captions + 0x50, 6);
     invoke(0x44b3d4, s, path);
-    at<unsigned char>(captions, 0x127) = 1;
+    captionMode(captions) = CaptionMode::inspection;
     invoke(0x49b864, captions, *game<unsigned *>(0x594058) & 0xffffff);
     invoke(0x49b7a4, captions, 0, 96, 0);
-    invoke(0x49b8be, captions, at<int>(s, 0x27f), at<int>(s, 0x283),
-           abs(at<int>(s, 0x287) - at<int>(s, 0x27f)) + 1, abs(at<int>(s, 0x28b) - at<int>(s, 0x283)) + 1);
+    const auto &box = at<Region>(s, 0x27f);
+    if (box.width()>1 && box.height()>1)
+        CaptionMove(captions, nullptr, box.left, box.top, box.width(), box.height());
     invoke(gameEntry::startVoiceCaption, captions, path, 0);
-    at<P>(s, 0x256) = invoke<P>(gameEntry::openGameArchive, gameAbi::slot(gameSlot::packReader), path, 0);
-    if (!at<P>(s, 0x256))
-    {
-        at<int>(s, 0x266) = -1;
-        return;
-    }
     at<int>(s, 0x252) = AttachNarration(gameAbi::slot(gameSlot::mixer), nullptr, at<P>(s, 0x256));
     if (at<int>(s, 0x252) >= 0)
     {

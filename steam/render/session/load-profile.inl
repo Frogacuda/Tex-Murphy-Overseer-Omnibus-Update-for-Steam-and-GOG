@@ -18,15 +18,15 @@ extern "C" void __fastcall SetupSavedProfiles(P self, void *)
 {
     using views::invoke;
     using savedProfiles::profileItem;
-    P canvas = at<P>(puzzle::manager(), 0x1c);
+    P canvas = gameView::windows().screen;
     auto bounds = at<raster::Region>(self, 0x14);
-    int x = (at<int>(canvas, 8) - std::abs(bounds.right - bounds.left) - 1) / 2;
-    int y = (at<int>(canvas, 12) - std::abs(bounds.bottom - bounds.top) - 1) / 2;
+    int x = (raster::state(canvas).width - std::abs(bounds.right - bounds.left) - 1) / 2;
+    int y = (raster::state(canvas).height - std::abs(bounds.bottom - bounds.top) - 1) / 2;
     at<gameAbi::Method<void, int, int>>(at<P>(self, 0), 0xbc)(self, x, y);
     P extra = profileItem(self, 2041);
     at<gameAbi::Method<void>>(at<P>(extra, 0), 0xd4)(extra);
     at<gameAbi::Method<void, int>>(at<P>(extra, 0), 0xa8)(extra, 1);
-    invoke(gameEntry::disableWindow, extra);
+    gameUI::disableWindow(extra);
     P combo = profileItem(self, 2001);
     ListProfiles(game<P>(gameSlot::profile), nullptr, nullptr, combo);
     int index = invoke<int>(0x4e07f9, combo, game<P>(0x567631));
@@ -35,9 +35,9 @@ extern "C" void __fastcall SetupSavedProfiles(P self, void *)
     invoke(0x46ca2f, at<P>(self, 0x101));
     at<gameAbi::Method<void>>(at<P>(self, 0), 0xac)(self);
     at<gameAbi::Method<void>>(at<P>(self, 0), 0xa4)(self);
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), self, 1);
+    gameUI::setFocusCapture(puzzle::manager(), self, 1);
     invoke(0x46c666, at<P>(self, 0x101));
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), P{}, 0);
+    gameUI::setFocusCapture(puzzle::manager(), P{}, 0);
     P list = profileItem(self, 2002);
     at<gameAbi::Method<void>>(at<P>(list, 0), 0xb4)(list);
     at<gameAbi::Method<void>>(at<P>(self, 0), 0xac)(self);
@@ -57,7 +57,7 @@ extern "C" void __fastcall LoadSavedProfile(P self, void *)
     char *file = savedProfiles::selection(self);
     if (!file) {
         std::memcpy(state, self + 0x105, 256);
-        invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         return;
     }
     unsigned char profile[256]{}, header[256]{};
@@ -84,5 +84,12 @@ extern "C" void __fastcall LoadSavedProfile(P self, void *)
     else
         invoke(0x483563, *game<P *>(0x53e858), int(at<unsigned short>(state, 0x100)), 0, 0);
     at<gameAbi::Method<void, int>>(at<P>(self, 0), 0xa8)(self, 0);
-    invoke(gameEntry::endDialog, self, 1);
+    if (!state[0x105]) {
+        P view=gameAbi::slot(gameSlot::scene);
+        diagnostics::log("Loaded room %d: eye %.3f, standing %.3f, floor %.3f, pitch %.2f, modern %d",
+            int(at<unsigned short>(state,0x100)),at<float>(view,0x92c),at<float>(view,0x944),
+            at<float>(view,0x940),at<float>(view,0x938),int(controls::current().modern));
+        controls::pause.traceUntil=timeGetTime()+3000;
+    }
+    gameUI::endDialog(self, 1);
 }

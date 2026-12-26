@@ -1,7 +1,7 @@
 extern "C" int __fastcall EntryPositionAt(P self, void *, int x)
 {
     P text = views::dispatch<P>(self, 0xcc);
-    P font = at<P>(at<P>(puzzle::manager(), 0x1c), 0x68);
+    P font = raster::state(gameView::windows().screen).smoothFont;
     int limit = at<int>(self, 0x98);
     int pos = 0, left = 0;
     while (text && pos < limit && text[pos]) {
@@ -43,7 +43,7 @@ extern "C" void __fastcall PlaceChoiceList(P self, void *)
             views::dispatch(self, 0xbc, x, at<int>(self, 0x2aa));
         } else {
             int height = at<int>(self, 0x28e)*at<int>(self, 0x296) + 2* *game<int *>(0x53b888)-1;
-            int limit = at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 480 ? 420 : 500;
+            int limit = raster::state(gameView::windows().screen).height == 480 ? 420 : 500;
             if (at<int>(self, 0x18)+height >= limit)
                 views::dispatch(self, 0xbc, x, limit-height-4);
         }
@@ -57,7 +57,7 @@ extern "C" void __fastcall ClearPanelMark(P self, void *, int row)
     P canvas = paint.canvas;
     int x = at<int>(self, 0x14)+34;
     int y = at<int>(self, 0x18)+144+row*24;
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     Pixel result{};
     views::dispatch<Pixel *>(canvas, 0x28, &result, 0, 0, 0);
     views::invoke(gameEntry::drawCanvasRectangle, canvas, x, y, x+18, y+18);
@@ -76,8 +76,8 @@ extern "C" void __fastcall RecolorControlImage(P self, void *, P bgr)
     };
     // Each bitmap carries its own background sample. Ignore the storage byte.
     unsigned key = read(2, 2);
-    for (int y = 0; y < at<int>(canvas, 12); ++y)
-        for (int x = 0; x < at<int>(canvas, 8); ++x)
+    for (int y = 0; y < raster::state(canvas).height; ++y)
+        for (int x = 0; x < raster::state(canvas).width; ++x)
             if (read(x, y) == key) views::invoke(gameEntry::drawCanvasPixel, canvas, &pixel, x, y);
 }
 
@@ -87,7 +87,7 @@ extern "C" void __fastcall FocusChildAtPoint(P self, void *, int x, int y)
         const auto &r = at<raster::Region>(item, 0x14);
         return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     };
-    P focused = at<P>(puzzle::manager(), 8);
+    P focused = gameView::windows().focus;
     if (focused && focused != self && contains(focused)) return;
     P child = at<P>(self, 0x34);
     while (child && !contains(child)) child = at<P>(child, 0x3c);
@@ -100,14 +100,14 @@ extern "C" void __fastcall TracePuzzleOutline(P self, void *, P canvas, int x, i
     if (index < 0 || index >= at<short>(data, 0)) return;
     P point = data + at<short>(data, 2+2*index);
     int startX = x+point[0], startY = y+point[1];
-    at<int>(canvas, 0x4c) = startX;
-    at<int>(canvas, 0x50) = startY;
+    raster::state(canvas).penX = startX;
+    raster::state(canvas).penY = startY;
     Pixel pen{};
     views::dispatch<Pixel *>(canvas, 0x28, &pen, 190, 120, 11);
     for (point += 2; *point != 255; point += 2) {
         views::invoke(gameEntry::canvasLineTo, canvas, x+point[0], y+point[1]);
-        at<int>(canvas, 0x4c) = x+point[0];
-        at<int>(canvas, 0x50) = y+point[1];
+        raster::state(canvas).penX = x+point[0];
+        raster::state(canvas).penY = y+point[1];
     }
     views::invoke(gameEntry::canvasLineTo, canvas, startX, startY);
 }
@@ -117,11 +117,11 @@ extern "C" void __fastcall DrawPuzzleLetters(P self, void *)
     controlPaint::Paint paint(nullptr);
     P canvas = paint.canvas, panel = at<P>(self, 0x514);
     if (!canvas || !panel) return;
-    Pixel oldKey = at<Pixel>(canvas, 0xd4);
-    at<Pixel>(canvas, 0xd4) = actionIcons::rgb(canvas, 0, 0, 0);
+    Pixel oldKey = raster::state(canvas).key;
+    raster::state(canvas).key = actionIcons::rgb(canvas, 0, 0, 0);
     canvas[0x5e] |= 8;
     SelectCanvasRaster(canvas, nullptr, canvas[0x5e] >> 4, -1);
-    at<P>(canvas, 0x64) = at<P>(self, 0x196);
+    raster::state(canvas).font = at<P>(self, 0x196);
     int x = at<int>(panel,0x14)+at<int>(self,0x508);
     int y = at<int>(panel,0x18)+at<int>(self,0x50c);
     for (int i=0; i<at<int>(self,0x4fc); ++i) {
@@ -130,7 +130,7 @@ extern "C" void __fastcall DrawPuzzleLetters(P self, void *)
         views::dispatch<Pixel *>(canvas,0x2c,&pen,0x00c000);
         views::invoke(gameEntry::copyBitmapText,canvas,x+i*at<int>(self,0x510),y,letter);
     }
-    at<Pixel>(canvas, 0xd4) = oldKey;
+    raster::state(canvas).key = oldKey;
 }
 
 extern "C" void __fastcall RestoreSliderTrack(P self, void *, P canvas)
@@ -153,7 +153,7 @@ extern "C" void __fastcall PaintPanelAnswer(P self, void *, int *index, int *row
 {
     using views::invoke;
     if (unsigned(*row) >= 12 || *index < 0 || *index >= at<int>(self,0x21d)) return;
-    if (P item = invoke<P>(gameEntry::dialogItem,self,*row+2201))
+    if (P item = gameUI::dialogItem(self,*row+2201))
         views::dispatch(item,0xd4);
     int id = at<int *>(self,0x221)[*index]+13000;
     P text = invoke<P>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),id);
@@ -164,8 +164,8 @@ extern "C" void __fastcall PaintPanelAnswer(P self, void *, int *index, int *row
         char line[1024]{};
         int width;
         P next = game<Wrap>(gameEntry::wrapMovieCaption)(text,515,0,line,&width,at<P>(self,0x109),1);
-        at<int>(canvas,0x4c) = at<int>(self,0x14)+78;
-        at<int>(canvas,0x50) = at<int>(self,0x18)+144+24*(*row)++;
+        raster::state(canvas).penX = at<int>(self,0x14)+78;
+        raster::state(canvas).penY = at<int>(self,0x18)+144+24*(*row)++;
         actionIcons::rgb(canvas,255,0,0);
         invoke(gameEntry::drawText,canvas,line,0);
         if (next == text) break;
@@ -193,11 +193,11 @@ extern "C" void __fastcall ConfigureScrollRange(P self, void *, int first, int l
 extern "C" void __fastcall ClearPageArea(P self, void *, P canvas)
 {
     actionIcons::rgb(canvas,0,0,0);
-    at<int>(canvas,0x58) = 1;
+    raster::state(canvas).filled = 1;
     canvas[0x5e] &= ~8;
     SelectCanvasRaster(canvas,nullptr,canvas[0x5e] >> 4,-1);
     auto r = *game<raster::Region *>(0x564b38);
-    if (canvas == at<P>(puzzle::manager(),0x1c)) {
+    if (canvas == gameView::windows().screen) {
         int x = at<int>(self,0x14), y = at<int>(self,0x18);
         r.left += x; r.right += x;
         r.top += y; r.bottom += y;

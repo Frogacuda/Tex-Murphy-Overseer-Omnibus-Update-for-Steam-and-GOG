@@ -4,11 +4,11 @@ static void drawArrowHead(P canvas, int x, int y, int direction = -1)
     Pixel point{};
     invoke(gameEntry::drawCanvasPixel, canvas, &point, x, y);
     for (int i = 1; i <= 3; ++i) {
-        at<int>(canvas, 0x4c) = x - i;
-        at<int>(canvas, 0x50) = y + direction*i;
+        raster::state(canvas).penX = x - i;
+        raster::state(canvas).penY = y + direction*i;
         invoke(gameEntry::canvasLineTo, canvas, x + i, y + direction*i);
     }
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle, canvas, x - 1, y + (direction>0 ? 4 : -7), x + 1, y + (direction>0 ? 7 : -4));
 }
 
@@ -68,12 +68,12 @@ static void paintVerticalArrow(P self, P canvas, int released, bool up)
     controlPaint::border(self,canvas,button,released != 0);
     invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
     controlPaint::pen(self, canvas, 0x50);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle, canvas, button.left + 1, button.top + 1, button.right - 1, button.bottom - 1);
     int offset = (bounds.width() - 2) / 2 + !released;
     int x = button.left + offset, y = button.top + offset + (up ? -4 : 3);
     if (self[0x2c] & 8) controlPaint::pen(self, canvas, 0x56);
-    else at<unsigned>(canvas, 0x90) = *game<unsigned *>(0x594058);
+    else raster::state(canvas).ink = *game<unsigned *>(0x594058);
     drawArrowHead(canvas, x, y, up ? 1 : -1);
 }
 
@@ -90,7 +90,7 @@ extern "C" void __fastcall PaintDownArrow(P self, void *, P canvas, int released
 extern "C" void __fastcall PaintVerticalScroll(P self, void *)
 {
     using namespace vscroll;
-    if (!invoke<int>(gameEntry::isVisible,self)) return;
+    if (!gameUI::isVisible(self)) return;
     if (self[0xe4]) {
         PaintVerticalTrack(self,nullptr);
         return;
@@ -111,13 +111,13 @@ extern "C" void __fastcall PaintVerticalScroll(P self, void *)
     paintVerticalArrow(self,canvas,1,false);
     Region track{bounds.left+1,bounds.top+width-1,bounds.right-1,bounds.bottom-width+1};
     controlPaint::pen(self,canvas,0x50);
-    at<int>(canvas,0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle,canvas,track);
     if (s.top==-1) return;
     track.top = s.top;
     track.bottom = s.bottom;
     invoke(gameEntry::raiseBorder,self,canvas,track);
-    auto &flags = at<unsigned short>(canvas,0x5e);
+    auto &flags = raster::state(canvas).flags;
     flags |= 8;
     invoke(gameEntry::selectCanvasRaster,canvas,(flags>>4)&15,-1);
     if (P thumb = at<P>(self,0x90))

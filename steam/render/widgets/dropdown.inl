@@ -4,7 +4,7 @@ using views::invoke;
 
 int lineHeight()
 {
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     return at<P>(at<P>(screen, 0x68), 0)[9] + 4;
 }
 
@@ -31,7 +31,7 @@ extern "C" P __fastcall InitDropdown(P self, void *, int x, int y, int width, in
     invoke(gameEntry::windowSize, self, x + width - 1, y + line - 1, 1);
     int rows = height - line;
     if (rows < line * 3) rows = line * 3;
-    auto screen = at<Region>(at<P>(puzzle::manager(), 4), 0x14);
+    auto screen = at<Region>(gameView::windows().root, 0x14);
     auto box = at<Region>(self, 0x14);
     int top = box.bottom + rows > screen.height() ? box.top - rows - 1 : box.bottom + 1;
     unsigned flags = (at<unsigned>(self, 0x2c) & 0x200) | (style & 4) | 0x80000003u;
@@ -39,10 +39,10 @@ extern "C" P __fastcall InitDropdown(P self, void *, int x, int y, int width, in
     P list = storage ? invoke<P>(gameEntry::initListControl, storage, x, top, width, rows, self, 0x198f, flags) : nullptr;
     at<P>(self, 0xac) = list;
     if (list) {
-        invoke(gameEntry::disableWindow, list);
+        gameUI::disableWindow(list);
         if (top < box.top)
             views::dispatch(list, 0xbc, x, box.top - at<Region>(list, 0x14).height());
-        invoke(gameEntry::setRestore, list);
+        gameUI::setRestore(list);
     }
     at<Region>(self, 0x84) = button(box, line);
     std::memcpy(self + 0x71, self + 0x56, 3);
@@ -57,14 +57,14 @@ extern "C" void __fastcall PaintDropdownButton(P self, void *, P canvas, int rel
     invoke(released ? gameEntry::raiseBorder : gameEntry::lowerBorder, self, canvas, box);
     invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
     controlPaint::pen(self, canvas, 0x50);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle, canvas, box.left + 1, box.top + 1, box.right - 1, box.bottom - 1);
     int x = box.left + box.width() / 2 + 1 + !released;
     int y = box.top + box.height() / 2 + 4 + !released;
     if (self[0x2c] & 8) controlPaint::pen(self, canvas, 0x6b);
-    else at<unsigned>(canvas, 0x90) = *game<unsigned *>(0x594058);
-    at<int>(canvas, 0x4c) = x - 4;
-    at<int>(canvas, 0x50) = y;
+    else raster::state(canvas).ink = *game<unsigned *>(0x594058);
+    raster::state(canvas).penX = x - 4;
+    raster::state(canvas).penY = y;
     invoke(gameEntry::canvasLineTo, canvas, x + 2, y);
     drawArrowHead(canvas, x - 1, y - 1);
 }
@@ -72,7 +72,7 @@ extern "C" void __fastcall PaintDropdownButton(P self, void *, P canvas, int rel
 extern "C" void __fastcall PaintDropdown(P self, void *)
 {
     using namespace dropdown;
-    if (!invoke<int>(gameEntry::isVisible, self)) return;
+    if (!gameUI::isVisible(self)) return;
     auto box = at<Region>(self, 0x14);
     int line = lineHeight();
     at<Region>(self, 0x94) = {box.left, box.top, box.right - line - 2, box.top + line - 2};
@@ -86,7 +86,7 @@ extern "C" void __fastcall PaintDropdown(P self, void *)
 static void loadPointerStrip(P self, P file, int count, int left, int top, int delay, int stride)
 {
     using views::invoke;
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     if (P src = invoke<P>(gameEntry::tgaCanvas, file, 1, at<int>(screen, 16))) {
         P strip = raster::artwork(screen, src, (pictureFiles::picture(file).flip & 1) != 0);
         at<P>(self, 12) = strip;
@@ -146,7 +146,7 @@ extern "C" P __cdecl LoadPanelArt(char *archive, char *name)
     alignas(4) unsigned char file[48]{};
     if (archive) InitArchivePicture(file,nullptr,archive,name,0);
     else InitFilePicture(file,nullptr,name,0);
-    P screen = at<P>(puzzle::manager(),0x1c);
+    P screen = gameView::windows().screen;
     P src = views::invoke<P>(gameEntry::tgaCanvas,file,1,at<int>(screen,16));
     // Panel art uses the filename suffix to select bottom-up TGA storage.
     char suffix = name[strlen(name)-1];
@@ -163,7 +163,7 @@ static void drawDropdownLabel(P self, P canvas)
     auto state = stateOf(self);
     Region box = at<Region>(self,0x94);
     border(self,canvas,box,state.focused);
-    at<int>(canvas,0x58) = 1;
+    raster::state(canvas).filled = 1;
     pen(self,canvas,state.focused ? 0x71 : state.disabled ? 0x6e : 0x50);
     Region inside{box.left+1,box.top+1,box.right-1,box.bottom-1};
     invoke(gameEntry::drawCanvasRectangle,canvas,inside);
@@ -174,7 +174,7 @@ static void drawDropdownLabel(P self, P canvas)
         clip = intersectInclusive(inside,at<Region>(canvas,0x30));
         int flags = 32 | state.flags();
         DrawItem item{self,canvas,inside,0x85,at<int>(self,0x24),index,flags,
-                      invoke<unsigned>(0x4e5370,list,index)};
+                      static_cast<unsigned>(gameUI::rowData(list,index))};
         dispatch(at<P>(self,0x30),0x80,&item);
         return;
     }
@@ -186,14 +186,14 @@ static void drawDropdownLabel(P self, P canvas)
     pen(self,canvas,state.disabled ? 0x6b : state.focused ? 0x65 : 0x5c);
     Region text{box.left+2,box.top+2,box.right-2,box.bottom-2};
     clip = intersectInclusive(text,at<Region>(canvas,0x30));
-    at<int>(canvas,0x4c) = text.left;
-    at<int>(canvas,0x50) = text.top;
+    raster::state(canvas).penX = text.left;
+    raster::state(canvas).penY = text.top;
     invoke(gameEntry::drawText,canvas,label,0);
 }
 
 extern "C" void __fastcall PaintDropdownSelection(P self, void *, P canvas)
 {
-    if (!views::invoke<int>(gameEntry::isVisible,self)) return;
+    if (!gameUI::isVisible(self)) return;
     if (canvas) drawDropdownLabel(self,canvas);
     else {
         controlPaint::Paint paint(self);

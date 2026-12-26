@@ -66,7 +66,7 @@ static P cursor() { return at<P>(manager(), 0xd4); }
 static void beginClose(P self, unsigned table)
 {
     at<P>(self, 0) = game<P>(table);
-    views::invoke(0x4c7f95, manager(), self, -1);
+    gameUI::stopTimer(manager(), self, -1);
 }
 static void dispose(P object, unsigned method = 0x20)
 {
@@ -80,7 +80,7 @@ static void freeFont(P font)
 }
 static void closeCaptured(P self)
 {
-    views::invoke<P>(gameEntry::setFocusCapture, manager(), P{}, 0);
+    gameUI::setFocusCapture(manager(), P{}, 0);
     views::invoke(0x4c21e5, self);
 }
 }

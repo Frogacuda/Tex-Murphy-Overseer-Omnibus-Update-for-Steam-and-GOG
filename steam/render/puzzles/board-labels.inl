@@ -8,7 +8,7 @@ static P boardImage(P self, unsigned archive, unsigned member)
 }
 static void label(P target, int id, int capacity)
 {
-    views::invoke<char *>(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, target, capacity);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), id, target, capacity);
 }
 }
 

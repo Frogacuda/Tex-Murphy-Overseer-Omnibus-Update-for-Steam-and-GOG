@@ -24,11 +24,11 @@ extern "C" void __fastcall BeginRoomPan(P self, void *, int x, int y)
     at<int>(self, 0x98) = 1;
     at<int>(self, 0x88) = x;
     at<int>(self, 0x8c) = y;
-    bool large = at<int>(at<P>(puzzle::manager(), 0x1c), 0xc) == 600;
+    bool large = raster::state(gameView::windows().screen).height == 600;
     at<int>(self, 0x90) = large ? 400 : 320;
     at<int>(self, 0x94) = large ? 300 : 240;
     for (auto off : roomPanels::controls) invoke(gameEntry::foldPane, at<P>(self, off), 0);
-    for (auto off : roomPanels::controls) invoke(gameEntry::disableWindow, at<P>(self, off));
+    for (auto off : roomPanels::controls) gameUI::disableWindow(at<P>(self, off));
     invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     LookCenter(puzzle::cursor(), nullptr, at<int>(self, 0x90), at<int>(self, 0x94));
 }
@@ -41,7 +41,7 @@ extern "C" void __fastcall EndRoomPan(P self, void *, int, int)
     at<int>(self, 0x98) = 0;
     invoke(0x41edbe, self, at<int>(self, 0x88), at<int>(self, 0x8c), 1);
     invoke(gameEntry::positionGamePointer, puzzle::cursor(), at<int>(self, 0x88), at<int>(self, 0x8c));
-    for (auto off : roomPanels::controls) invoke(gameEntry::enableWindow, at<P>(self, off));
+    for (auto off : roomPanels::controls) gameUI::enableWindow(at<P>(self, off));
     invoke(gameEntry::showGamePointer, puzzle::cursor());
 }
 
@@ -59,7 +59,7 @@ extern "C" void __fastcall MoveRoomPointer(P self, void *, int x, int y)
         P root = gameAbi::slot(gameSlot::rootView);
         P pane = at<P>(root, 0xb8);
         if (!(pane[0x2c] & 8)) {
-            invoke(gameEntry::disableWindow, pane);
+            gameUI::disableWindow(pane);
             if ((gameAbi::slot(gameSlot::script))[0x22]) {
                 P control = at<P>(root, 0xb0);
                 at<gameAbi::Method<void>>(at<P>(control, 0), 0xd0)(control);
@@ -82,7 +82,7 @@ extern "C" void __fastcall FocusMainPanel(P self, void *)
     setFocus(at<P>(self, 0xb4), true);
     for (unsigned off : {0xb8, 0xc0, 0xac, 0xbc}) {
         invoke(off == 0xac ? 0x477677 : gameEntry::foldPane, at<P>(self, off), 0);
-        invoke(gameEntry::disableWindow, at<P>(self, off));
+        gameUI::disableWindow(at<P>(self, off));
     }
 }
 
@@ -92,9 +92,9 @@ extern "C" void __fastcall ResetRoomPanels(P self, void *)
     setFocus(at<P>(self, 0xb4), false);
     invoke(gameEntry::foldPane, at<P>(self, 0xb4), 1);
     at<int>(at<P>(self, 0xb4), 0xc) = 0;
-    invoke(gameEntry::enableWindow, at<P>(self, 0xb4));
+    gameUI::enableWindow(at<P>(self, 0xb4));
     for (unsigned off : {0xb8, 0xc0, 0xbc, 0xac}) setFocus(at<P>(self, off), false);
-    invoke(gameEntry::disableWindow, at<P>(self, 0xac));
+    gameUI::disableWindow(at<P>(self, 0xac));
     bool hide = *game<P>(0x567735) != 0;
     if (!hide) {
         invoke(0x41e969, self, 0);
@@ -137,7 +137,7 @@ extern "C" void __fastcall NextAvailableChapter(P self, void *)
         int chapter = static_cast<signed char>(chapters[2 * index]);
         if (chapter < 0) continue;
         views::invoke(gameEntry::loadGameChapter, gameAbi::slot(gameSlot::chapter), chapter, int(chapters[2 * index + 1]), 1);
-        views::invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         break;
     }
 }

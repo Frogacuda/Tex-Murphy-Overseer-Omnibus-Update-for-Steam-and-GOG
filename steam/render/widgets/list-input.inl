@@ -21,7 +21,7 @@ extern "C" void __fastcall DragListSelection(P self, void *, int x, int y)
     int row = (y - bounds.top - 1) / s.rowHeight;
     if (y < bounds.top || row >= s.visible) {
         if (!s.repeatTimer) {
-            invoke(0x4c80db, puzzle::manager(), 100, 0, self);
+            gameUI::startTimer(puzzle::manager(), self, 0, {100});
             s.repeatTimer = 1;
         }
     } else if (s.repeatTimer) {
@@ -49,10 +49,10 @@ extern "C" void __fastcall PressListControl(P self, void *, int x, int y)
     using views::dispatch;
     auto bounds = at<raster::Region>(self, 0x14);
     if ((self[0x2f] & 0x80) && !buttonInput::inside(bounds, x, y)) {
-        invoke(gameEntry::dropCapture, self);
+        gameUI::dropCapture(self);
         dispatch(self, 0xd4);
         P manager = puzzle::manager();
-        P target = invoke<P>(gameEntry::findWindowAtPoint, manager, at<P>(manager, 4), x, y);
+        P target = invoke<P>(gameEntry::findWindowAtPoint, manager, gameView::windows(manager).root, x, y);
         if (!target) return;
         bool forward = target != at<P>(self, 0x30);
         dispatch(target, 0xac);
@@ -97,7 +97,7 @@ extern "C" void __fastcall ListNavigationKey(P self, void *, int key)
     int oldSelection = selected, oldTop = top;
     int count = at<int>(self, 0x84), rows = at<int>(self, 0x90);
     if ((key == VK_ESCAPE || key == VK_RETURN) && (self[0x2f] & 0x80)) {
-        invoke(gameEntry::dropCapture, self);
+        gameUI::dropCapture(self);
         at<int>(self, 0xc4) = 0;
         dispatch(self, 0xd4);
         dispatch(at<P>(self, 0x30), 0x18, self, 501);
@@ -117,8 +117,8 @@ extern "C" void __fastcall ListNavigationKey(P self, void *, int key)
     case VK_END: selected = count-1; break;
     default:
         dispatch(at<P>(self, 0x30), 0x28, key);
-        if (key == VK_ESCAPE && at<P>(puzzle::manager(), 0x10) == self)
-            invoke(gameEntry::dropCapture, self);
+        if (key == VK_ESCAPE && gameView::windows().capture == self)
+            gameUI::dropCapture(self);
         return;
     }
     if (selected < 0) selected = 0;

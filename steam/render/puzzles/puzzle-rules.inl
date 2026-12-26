@@ -8,7 +8,7 @@ extern "C" void __fastcall LoadTurnLabels(P self, void *)
     P next = self + 0x1403;
     auto add = [&](int offset, int id, int size) {
         at<P>(self, offset) = next;
-        invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, next, size);
+        gameUI::getString(gameAbi::slot(gameSlot::resources), id, next, size);
         next += strlen(reinterpret_cast<char *>(next)) + 1;
     };
     add(0x1537, 400, 7);
@@ -38,7 +38,7 @@ extern "C" void __fastcall ReplayBoardMove(P self, void *)
 
 extern "C" void __fastcall DropDomino(P self, void *, int x, int y)
 {
-    P tile = at<P>(self, 0x544);
+    P tile = pieces::held(self);
     invoke(0x433b55, self, x, y);
     if (tile) {
         invoke(0x41714e, self, 0);
@@ -51,9 +51,9 @@ extern "C" void __fastcall DropDomino(P self, void *, int x, int y)
         }
     }
     P marker = self + 0x800;
-    if (at<P>(self, 0x109c) != marker) {
-        invoke(0x435dae, self, marker);
-        invoke(0x432d6b, self, marker);
+    if (pieces::last(self) != marker) {
+        gameUI::unlinkPiece(self, marker);
+        gameUI::appendPiece(self, marker);
         RefreshBoardPiece(self, nullptr, marker);
     }
 }
@@ -71,7 +71,7 @@ extern "C" int __fastcall CheckDominoRow(P self, void *)
         if (id == 99 || id < 0) continue;
         unsigned bit = 1u << (id & 31);
         if (seen & bit) continue;
-        P tile = self + 0x548 + 58*id;
+        P tile = pieces::item(self,id);
         if (abs(at<int>(tile, 16)-at<int>(tile, 8))+1 > 60 &&
             !invoke<int>(0x416cec, self, tile, 0, col)) return 0;
         seen |= bit;
@@ -103,15 +103,15 @@ extern "C" void __fastcall EditWordPanel(P self, void *, int key)
 
 extern "C" void __fastcall SnapMagneticPiece(P self, void *)
 {
-    P piece = at<P>(self, 0x544);
-    if (!piece || piece[0x21] == 2 || piece[0x21] == 6) return;
+    P piece = pieces::held(self);
+    if (!piece || pieces::info(piece).orientation == 2 || pieces::info(piece).orientation == 6) return;
     auto &box = at<Region>(piece, 8);
     int x = box.left + (abs(box.right-box.left)-abs(box.bottom-box.top))/2;
     int dy = at<short>(self, 0x13e)-box.top;
     int radius = at<int>(self, 0x115);
     if (abs(at<short>(self, 0x13c)-x) > radius || abs(dy) > radius) return;
     invoke(0x433693, self, VK_RIGHT);
-    int dx = at<short>(self, 0x13c)-at<int>(at<P>(self, 0x544), 8);
+    int dx = at<short>(self, 0x13c)-at<int>(pieces::held(self), 8);
     dispatch(self, 0x5c, at<int>(self, 0x10d)+dx, at<int>(self, 0x111)+dy);
 }
 
@@ -143,10 +143,10 @@ extern "C" void __fastcall PressPieceBoard(P self, void *, int x, int y)
     if (self[0x10cc]) invoke(gameEntry::showBoardStatus, self, 0);
     P tile = invoke<P>(0x431a7b, self, x-at<int>(self, 0x14), y-at<int>(self, 0x18));
     if (tile && !(tile[0x25] & 64)) return dispatch(self, 0xf4, tile, x, y);
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), 0, 0);
+    gameUI::setFocusCapture(puzzle::manager(), 0, 0);
     P child = invoke<P>(gameEntry::findWindowAtPoint, puzzle::manager(), self, x, y);
     if (child && child != self) dispatch(child, 0x38, x, y);
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), self, 1);
+    gameUI::setFocusCapture(puzzle::manager(), self, 1);
     dispatch(self, 0xac);
 }
 
@@ -234,9 +234,9 @@ extern "C" void __fastcall PressDomino(P self, void *, int x, int y)
         views::dispatch(self, 0xf4, tile, x, y);
         return;
     }
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), nullptr, 0);
+    gameUI::setFocusCapture(puzzle::manager(), nullptr, 0);
     P target = invoke<P>(gameEntry::findWindowAtPoint, puzzle::manager(), self, x, y);
     if (target && target != self) views::dispatch(target, 0x38, x, y);
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), self, 1);
+    gameUI::setFocusCapture(puzzle::manager(), self, 1);
     views::dispatch(self, 0xac);
 }

@@ -54,10 +54,6 @@ struct Screen
         auto logical = unsigned((uint64_t(width) * artHeight + height / 2) / height);
         return {std::max(base, logical), artHeight};
     }
-    int inset() const
-    {
-        return (int(w) - int(h * 4 / 3)) / 2;
-    }
     int center(int width) const
     {
         return (int(w) - width) / 2;
@@ -77,15 +73,6 @@ struct MovieFit
     // Center the 360-line 16:9 aperture on it, retaining guard lines on both sides.
     static constexpr unsigned top = 55, lines = 360;
     bool active = false, full = false;
-    // The Steam bridge writes an unscaled, horizontally centered DVD frame at y=0.
-    bool applicable(unsigned w, unsigned h) const
-    {
-        return active && w >= 720 && h >= 480;
-    }
-    Rect bounds(unsigned w, unsigned h) const
-    {
-        return full ? fit(w, h, 4, 3) : fit(w, h, 16, 9);
-    }
 };
 inline void check(HRESULT hr)
 {
@@ -128,14 +115,17 @@ struct Gpu
     ComPtr<ID3D11InputLayout> layout;
     ComPtr<ID3D11Buffer> verts, view;
     ComPtr<ID3D11ShaderResourceView> uiView, dvdView, titleView, subtitleView;
-    std::array<ComPtr<ID3D11ShaderResourceView>, 256> textures;
-    std::array<bool, 256> keyed{};
+    // Keep derived surfaces outside the game's 8-bit material IDs.
+    static constexpr unsigned panorama = 256;
+    std::array<ComPtr<ID3D11ShaderResourceView>, panorama+1> textures;
+    std::array<bool, panorama+1> keyed{};
     Submission submission;
     std::vector<Pixel> texturePixels;
     void disconnect();
     void connect(HWND window, bool exclusive);
     void init(HWND window, unsigned w, unsigned h, bool warp = false);
     void upload(unsigned slot, const Image &im);
+    void uploadPixels(unsigned slot, unsigned w, unsigned h, const Pixel *pixels, bool keyed);
     void refresh(unsigned slot, const Image &im);
     void triangles(const Vertex *src, unsigned n, unsigned slot, unsigned repeatMask);
     void draw(Rect rect);

@@ -5,7 +5,7 @@ namespace panes {
 static void paintSlice(P self, P image, int extent, const controlPaint::MovingArt *motion = nullptr, P background = nullptr)
 {
     using raster::Region;
-    Region screen = at<Region>(at<P>(puzzle::manager(), 4), 0x14);
+    Region screen = at<Region>(gameView::windows().root, 0x14);
     Region open = at<Region>(self, 0xd0);
     int w = at<int>(image, 8), h = at<int>(image, 12);
     unsigned edge = self[0x8c];

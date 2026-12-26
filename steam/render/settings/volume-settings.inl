@@ -2,9 +2,9 @@
 // and only checked master mute when starting individual sound cues.
 int midiLevel(P settings)
 {
-    if (at<int>(settings, 0x105) || at<int>(settings, 0x85))
+    if (gameView::preferences(settings).masterMuted || gameView::preferences(settings).musicMuted)
         return 0;
-    return (std::clamp(at<int>(settings, 0x101), 0, 100) * std::clamp(at<int>(settings, 0x81), 0, 100) * 127 + 5000) /
+    return (std::clamp(gameView::preferences(settings).masterLevel, 0, 100) * std::clamp(gameView::preferences(settings).musicLevel, 0, 100) * 127 + 5000) /
            10000;
 }
 extern "C" void __cdecl MusicLevel(int)
@@ -19,7 +19,7 @@ OV_FAILURE_VOID
 // with their authored cue level. The mixer applies master gain separately.
 float voiceLevel(P settings)
 {
-    return std::clamp(at<int>(settings, 0x2d), 0, 100) / 100.f;
+    return std::clamp(gameView::preferences(settings).voiceLevel, 0, 100) / 100.f;
 }
 void applyVoiceLevel(P mixer, P settings)
 {
@@ -38,7 +38,7 @@ METHOD SoundLevel(P mixer, void *, float gain)
 try
 {
     P settings = config();
-    game<gameAbi::Method<void, float>>(0x4f2b1f)(mixer, at<int>(settings, 0x105) ? 0.f : gain);
+    game<gameAbi::Method<void, float>>(0x4f2b1f)(mixer, gameView::preferences(settings).masterMuted ? 0.f : gain);
     applyVoiceLevel(mixer, settings);
     return 0;
 }

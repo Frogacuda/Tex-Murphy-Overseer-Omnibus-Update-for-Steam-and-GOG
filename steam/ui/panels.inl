@@ -306,7 +306,7 @@ void LargeStatusPanel::save()
     memcpy(layout, &savedCount, sizeof savedCount);
     for (unsigned i = 0; i < count; ++i) {
         const auto& piece = pieces[i];
-        const Record dst{short(piece.left), short(piece.top), piece.state, piece.order};
+        const Record dst{short(piece.bounds.left), short(piece.bounds.top), piece.orientation, piece.order};
         memcpy(layout + sizeof savedCount + i * sizeof dst, &dst, sizeof dst);
     }
     *state = current;

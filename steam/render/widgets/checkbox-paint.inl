@@ -6,13 +6,13 @@ void frame(P self, P canvas, int x, int y, int size, bool focused, bool checked,
 {
     invoke(gameEntry::selectCanvasRaster, canvas, 0, -1);
     pen(self, canvas, 0x50);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     invoke(gameEntry::drawCanvasRectangle, canvas, x, y, x + size - 1, y + size - 1);
     auto edge = [&](int color, int dx, int dy) {
-        if (focused) at<unsigned>(canvas, 0x90) = *game<unsigned *>(0x594058);
+        if (focused) raster::state(canvas).ink = *game<unsigned *>(0x594058);
         else pen(self, canvas, color);
-        at<int>(canvas, 0x4c) = x;
-        at<int>(canvas, 0x50) = y + size;
+        raster::state(canvas).penX = x;
+        raster::state(canvas).penY = y + size;
         invoke(gameEntry::canvasLineTo, canvas, x + dx, y + dy);
         invoke(gameEntry::canvasLineTo, canvas, x + size, y);
     };
@@ -25,7 +25,7 @@ void frame(P self, P canvas, int x, int y, int size, bool focused, bool checked,
            checked ? dark : light, checked ? light : dark, 4);
     if (checked) {
         actionIcons::rgb(canvas, 1, 1, 1);
-        at<int>(canvas, 0x58) = 1;
+        raster::state(canvas).filled = 1;
         int margin = size / 3;
         invoke(gameEntry::drawCanvasRectangle, canvas, x + margin, y + margin, x + size - margin, y + size - margin);
     } else {
@@ -41,11 +41,11 @@ void frame(P self, P canvas, int x, int y, int size, bool focused, bool checked,
 extern "C" void __fastcall PaintCheckbox(P self, void *)
 {
     using views::invoke;
-    if (!invoke<int>(gameEntry::isVisible, self)) return;
+    if (!gameUI::isVisible(self)) return;
     P manager = puzzle::manager();
     auto box = at<raster::Region>(self, 0x14);
     bool disabled = (self[0x2c] & 8) != 0;
-    bool focus = at<P>(manager, 8) == self;
+    bool focus = gameView::windows(manager).focus == self;
     if (self[0x2d] & 2) {
         controlPaint::DrawItem draw{self, nullptr, box, 0x86, at<int>(self, 0x24), 0,
                                    (disabled ? 4 : 0) | (focus ? 16 : 0), 0};
@@ -58,7 +58,7 @@ extern "C" void __fastcall PaintCheckbox(P self, void *)
     if (pressed && at<int>(self, 0x88)) checked = !checked;
     controlPaint::Paint paint(self);
     P canvas = paint.canvas;
-    int size = at<P>(at<P>(canvas, 0x68), 0)[9] - 1;
+    int size = at<P>(raster::state(canvas).smoothFont, 0)[9] - 1;
     if (at<P>(self, 0x10) && at<int>(self, 12) && at<int>(self, 8))
         BlitCanvas(canvas, nullptr, box.left, box.top, at<P>(self, 0x10));
     if (P strip = at<P>(self, 0x90)) {
@@ -67,7 +67,7 @@ extern "C" void __fastcall PaintCheckbox(P self, void *)
         int pad = box.bottom - box.top > side ? (box.bottom - box.top - side) / 2 : 0;
         actionIcons::rgb(canvas, 255, 0, 255);
         controlPaint::enableTransparency(canvas);
-        at<unsigned>(canvas, 0xd4) = at<unsigned>(canvas, 0x90);
+        raster::state(canvas).key = raster::state(canvas).ink;
         CopyCanvasRegion(canvas, nullptr, box.left + pad, box.top + pad, strip,
                          {index * side, 0, (index + 1) * side - 1, side});
     } else {
@@ -79,8 +79,8 @@ extern "C" void __fastcall PaintCheckbox(P self, void *)
         invoke(gameEntry::selectCanvasRaster, canvas, canvas[0x5e] >> 4, -1);
         auto text = [&](int offset, int color) {
             controlPaint::pen(self, canvas, color);
-            at<int>(canvas, 0x4c) = box.left + *game<int *>(0x55ea9c) / 4 + size + offset;
-            at<int>(canvas, 0x50) = box.top + 2 + offset;
+            raster::state(canvas).penX = box.left + *game<int *>(0x55ea9c) / 4 + size + offset;
+            raster::state(canvas).penY = box.top + 2 + offset;
             invoke(gameEntry::drawText, canvas, label, 1);
         };
         if (invoke<int>(0x4c82c6, manager, 1)) text(1, 0x62);

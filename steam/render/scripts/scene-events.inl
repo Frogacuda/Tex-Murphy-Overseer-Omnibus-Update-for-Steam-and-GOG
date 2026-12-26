@@ -29,7 +29,7 @@ extern "C" void __fastcall DropSceneItem(P, void *, int x, int y)
     int id = *game<int *>(0x53c7a4);
     game<void(__cdecl *)()>(gameEntry::finishInventoryDrag)();
     if (*game<P>(0x567735)) {
-        invoke(gameEntry::disableWindow, at<P>(root(), 0xb8));
+        gameUI::disableWindow(at<P>(root(), 0xb8));
         if (script()[0x22]) {
             at<int>(script(), 11) = id;
             script()[0x20] = 1;
@@ -70,17 +70,17 @@ extern "C" void __fastcall SceneHotKey(P self, void *, int key)
 
 static void center(P self)
 {
-    P canvas = at<P>(puzzle::manager(), 0x1c);
+    P canvas = gameView::windows().screen;
     const auto &box = at<raster::Region>(self, 0x14);
-    dispatch(self, 0xbc, (at<int>(canvas, 8)-abs(box.right-box.left)-1)/2,
-        (at<int>(canvas, 12)-abs(box.bottom-box.top)-1)/2);
+    dispatch(self, 0xbc, (raster::state(canvas).width-abs(box.right-box.left)-1)/2,
+        (raster::state(canvas).height-abs(box.bottom-box.top)-1)/2);
 }
 
 extern "C" void __fastcall FormatProfileDialog(P self, void *)
 {
     center(self);
     for (int id : {0x832, 0x833}) {
-        P child = invoke<P>(gameEntry::dialogItem, self, id);
+        P child = gameUI::dialogItem(self, id);
         char value[80]{};
         _snprintf_s(value, _TRUNCATE, dispatch<const char *>(child, 0xcc),
             gameAbi::slot(gameSlot::defaults) + (id == 0x832 ? 13 : 21));
@@ -91,11 +91,11 @@ extern "C" void __fastcall FormatProfileDialog(P self, void *)
 extern "C" void __fastcall RunJournalPanel(P self, void *, int mode)
 {
     at<int>(self, 0x108) = 1;
-    invoke(gameEntry::disableWindow, at<P>(root(), 0xbc));
-    invoke(gameEntry::disableWindow, at<P>(root(), 0xb8));
+    gameUI::disableWindow(at<P>(root(), 0xbc));
+    gameUI::disableWindow(at<P>(root(), 0xb8));
     auto &menu = at<int>(at<P>(root(), 0xb4), 0x90);
     if (menu == 6) menu = 5;
-    invoke(gameEntry::enableWindow, at<P>(root(), 0xb4));
+    gameUI::enableWindow(at<P>(root(), 0xb4));
     invoke(gameEntry::foldPane, at<P>(root(), 0xb4), 0);
     if (!*game<P>(0x567735)) {
         invoke(0x4f6fef, gameAbi::slot(gameSlot::scene), 0, 0);
@@ -104,7 +104,7 @@ extern "C" void __fastcall RunJournalPanel(P self, void *, int mode)
     auto &side = at<int>(at<P>(root(), 0xac), 0x90);
     if (side == 6) side = 5;
     invoke(0x477677, at<P>(root(), 0xac), 0);
-    invoke(gameEntry::disableWindow, at<P>(root(), 0xac));
+    gameUI::disableWindow(at<P>(root(), 0xac));
     at<int>(self, 0x10c) = at<int>(self, 12) = 1;
     invoke(gameEntry::refreshTravelView, *game<P *>(0x53b118), 0, -1);
     invoke(0x407491, self, 1);
@@ -170,9 +170,9 @@ extern "C" void __cdecl RunSceneEvents()
     while (!*game<int *>(0x53ea18)) {
         GameplayPump(-1);
         P manager = puzzle::manager();
-        if (at<int>(manager, 0x98)) {
+        if (gameView::windows(manager).userExitKey) {
             at<int>(at<P>(root(), 0xc0), 0x108) = 0;
-            at<int>(manager, 0x98) = at<int>(manager, 0) = 1;
+            gameView::windows(manager).userExitKey = at<int>(manager, 0) = 1;
             *game<int *>(0x53e9f8) = *game<int *>(0x53ea18) = 1;
             continue;
         }

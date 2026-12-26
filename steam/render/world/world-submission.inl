@@ -78,7 +78,12 @@ try
     {
         if (!faces[i] || starts[i] < 0 || counts[i] < 3)
             continue;
-        g.triangles(v + starts[i], counts[i], unsigned(faces[i][3]), v[starts[i]].repeatMask);
+        unsigned slot = unsigned(faces[i][3]);
+        if (faces[i][5] == regions::SceneFace::panorama) {
+            if (!g.textures[Gpu::panorama]) corridor::upload(g, d.images);
+            slot = Gpu::panorama;
+        }
+        g.triangles(v + starts[i], counts[i], slot, v[starts[i]].repeatMask);
     }
     if (d.flips < 3)
         report("polygons %d triangles %u draws %u", polys, g.submission.vertices / 3, unsigned(g.submission.batches.size()));
@@ -114,7 +119,7 @@ try
 {
     auto cursor = []() {
         auto manager = gameAbi::slot(gameSlot::windows);
-        return manager ? at<P>(manager, 0xd4) : nullptr;
+        return manager ? gameView::windows(manager).cursor : nullptr;
     };
     if (auto c = cursor()) game<void(__fastcall *)(P)>(gameEntry::showGamePointer)(c);
     if (display)

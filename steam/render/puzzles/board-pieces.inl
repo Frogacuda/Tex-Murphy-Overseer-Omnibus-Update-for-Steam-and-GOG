@@ -23,9 +23,9 @@ static void present(P self, P screen, Region box)
 template<class Change>
 static void updateDrag(P self, Change change, bool rotating)
 {
-    P piece = at<P>(self, 0x544);
+    P piece = pieces::held(self);
     if (!piece) return;
-    auto &box = at<Region>(piece, 8);
+    auto &box = pieces::info(piece).bounds;
     Region old = box;
     invoke(0x434dc4, self, old);
     int &x = at<int>(self, 0x10d), &y = at<int>(self, 0x111);
@@ -48,13 +48,14 @@ extern "C" void __fastcall OrientBoardPiece(P self, void *, P piece, int directi
 {
     using namespace boardPieces;
     // The image pointers occupy two slots before the frame count.
-    int frames = piece[0x2e];
+    auto &part = pieces::info(piece);
+    int frames = part.frameCount;
     if (frames < 1 || frames > 2) return;
     direction &= 7;
-    int frame = piece[0x2f] = direction % frames;
-    P image = at<P>(piece, 4) = at<P>(piece, 0x26 + frame * 4);
-    auto &orientation = piece[0x30 + frame];
-    piece[0x21] = orientation;
+    int frame = part.activeFrame = direction % frames;
+    P image = part.image = part.frames[frame];
+    auto &orientation = part.frameOrientation[frame];
+    part.orientation = orientation;
 
     // Each cached image rotates in quarter turns. Take the shorter arc,
     // preferring clockwise for a half turn.
@@ -63,16 +64,13 @@ extern "C" void __fastcall OrientBoardPiece(P self, void *, P piece, int directi
     int turns = std::min(forward, 8 - forward) / 2;
     if (turns) {
         P scratch = at<P>(self, 0x109);
-        int w = at<int>(image, 8), h = at<int>(image, 12);
-        if (at<int>(scratch, 8) * at<int>(scratch, 12) < w * h)
-            invoke(0x4ab37a, scratch, w, h);
-        for (int i = 0; i < turns; ++i) invoke(0x4ab144, image, scratch, sign);
+        gameUI::rotatePiece(image, scratch, turns, sign);
     }
     orientation = (orientation + 2 * turns * sign) & 7;
-    piece[0x21] = static_cast<unsigned char>(direction);
-    Region &box = at<Region>(piece, 8);
-    box.right = box.left + at<int>(image, 8) - 1;
-    box.bottom = box.top + at<int>(image, 12) - 1;
+    part.orientation = static_cast<unsigned char>(direction);
+    Region &box = part.bounds;
+    box.right = box.left + raster::state(image).width - 1;
+    box.bottom = box.top + raster::state(image).height - 1;
     if (!constrain) return;
     translate(box, std::min(0, at<int>(self, 0x10c0) - box.right),
                    std::min(0, at<int>(self, 0x10c4) - box.bottom));
@@ -92,7 +90,7 @@ extern "C" void __fastcall TurnBoardPiece(P self, void *, int step)
 {
     if (!step) return;
     boardPieces::updateDrag(self, [=](P piece, raster::Region &, int &, int &) {
-        OrientBoardPiece(self, nullptr, piece, (piece[0x21] + step) & 7, 1);
+        OrientBoardPiece(self, nullptr, piece, (pieces::info(piece).orientation + step) & 7, 1);
     }, true);
 }
 
@@ -101,21 +99,19 @@ extern "C" void __fastcall RefreshBoardPiece(P self, void *, P piece)
     boardPieces::drawAll(self);
     controlPaint::Paint paint(nullptr);
     puzzle::keyArtwork(paint.canvas);
-    boardPieces::present(self, paint.canvas, at<raster::Region>(piece, 8));
+    boardPieces::present(self, paint.canvas, pieces::info(piece).bounds);
 }
 
 extern "C" void __fastcall PaintPieceBoard(P self, void *)
 {
     using namespace boardPieces;
-    int height = at<int>(at<P>(puzzle::manager(), 0x1c), 12);
     BlitCanvas(at<P>(self, 0x105), nullptr, 0, 0, at<P>(self, 0x101));
-    if (self[0x10cc] && height == 480) invoke(gameEntry::showBoardStatus, self, 1);
+    if (self[0x10cc]) invoke(gameEntry::showBoardStatus, self, 1);
     drawAll(self);
     controlPaint::Paint paint(nullptr);
     puzzle::keyArtwork(paint.canvas);
     BlitCanvas(paint.canvas, nullptr, at<int>(self, 0x14), at<int>(self, 0x18), at<P>(self, 0x105));
     dispatch(self, 0xf0);
-    if (self[0x10cc] && height >= 600) invoke(gameEntry::showBoardStatus, self, 1);
     if (P overlay = at<P>(self, 0x10c8)) {
         if (!(overlay[0xcc] & 128)) invoke(0x41c1e9, overlay);
         invoke(gameEntry::paintPuzzleReadout, overlay, paint.canvas, 3);
@@ -127,9 +123,9 @@ extern "C" void __fastcall PickUpLayeredTile(P self, void *, P piece, int x, int
     using namespace boardPieces;
     if (!at<int>(self, 0x1a13)) return PickUpBoardTile(self, nullptr, piece, x, y);
 
-    invoke(0x435dae, self, piece);
-    invoke(0x432d6b, self, piece);
-    Region &box = at<Region>(piece, 8);
+    gameUI::unlinkPiece(self, piece);
+    gameUI::appendPiece(self, piece);
+    Region &box = pieces::info(piece).bounds;
     constexpr Region field{159, 86, 474, 401};
     P canvas = at<P>(self, 0x105);
     for (auto area : {box, field})
@@ -144,9 +140,9 @@ extern "C" void __fastcall PickUpLayeredTile(P self, void *, P piece, int x, int
     invoke(0x47501e, self, canvas);
     at<int>(self, 0x1a13) = at<int>(self, 0x1a17);
     auto draw = [canvas](P tile) {
-        BlitCanvas(canvas, nullptr, at<int>(tile, 8), at<int>(tile, 12), at<P>(tile, 4));
+        BlitCanvas(canvas, nullptr, pieces::info(tile).bounds.left, pieces::info(tile).bounds.top, pieces::info(tile).image);
     };
-    for (P p = at<P>(self, 0x10a0); p; p = at<P>(p, 0x32))
+    for (P p = pieces::first(self); p; p = pieces::info(p).next)
         if (p != piece) draw(p);
     invoke(0x431c7b, self, box);
     draw(piece);
@@ -156,7 +152,7 @@ extern "C" void __fastcall PickUpLayeredTile(P self, void *, P piece, int x, int
         present(self, paint.canvas, field);
         present(self, paint.canvas, box);
     }
-    at<P>(self, 0x544) = piece;
+    pieces::held(self) = piece;
     at<int>(self, 0x10d) = x;
     at<int>(self, 0x111) = y;
     invoke(0x432cb3, self, piece);

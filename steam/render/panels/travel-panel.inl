@@ -5,7 +5,7 @@ extern "C" P __fastcall InitCachePanel(P self, void *)
     P pixels = at<P>(self, 0x18) = allocate(15 * 0x1040);
     P canvas = at<P>(self, 4) = invoke<P>(0x4b785c, allocate(0xf8), 56, 56, rows, pixels);
     invoke(0x4ab37a, canvas, 56, 56);
-    at<P>(self, 0) = at<P>(canvas, 0x94);
+    at<P>(self, 0) = raster::state(canvas).palette;
     P slots = at<P>(self, 0xce) = self + 0x29;
     std::memset(slots, 0, 15 * 11);
     for (int i = 0; i < 15; ++i, slots += 11, pixels += 0x1040) {
@@ -18,7 +18,7 @@ extern "C" P __fastcall InitCachePanel(P self, void *)
     at<int>(self, 8) = at<int>(self, 12) = 0;
     at<P>(self, 0xe6) = FindBitmapFont(gameAbi::slot(gameSlot::resources), nullptr, 30008);
     self[0x10a] = 0;
-    bool large = at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 600;
+    bool large = raster::state(gameView::windows().screen).height == 600;
     at<int>(self, 0xd6) = large ? 6 : 5;
     at<P>(self, 0xe2) = game<P>(large ? 0x53b358 : 0x53b2f0);
     static constexpr int bounds[][8] = {{15,129,273,452,45,88,88,107},{22,157,343,565,65,110,108,129}};
@@ -32,7 +32,7 @@ extern "C" P __fastcall InitTravelDialog(P self, void *, P parent)
     InitDockPane(self, nullptr, parent, 2, game<P>(0x53c6c4), -1, -1, 0);
     at<P>(self, 0) = game<P>(0x52b788);
     std::memset(self + 0xe8, 0, 0x148 - 0xe8);
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     bool large = at<int>(screen, 12) == 600;
     int points[][16] = {
         {70,0,320,0,320,107,178,107, 0,0,108,0,108,107,0,107},
@@ -46,7 +46,7 @@ extern "C" P __fastcall InitTravelDialog(P self, void *, P parent)
     for (int i = 0; i < 5; ++i, entry += 18) {
         P button = createStripButton(self, entry);
         if (!button) continue;
-        invoke(0x4c11eb, button);
+        gameUI::setOwnerDraw(button);
         if (*entry == 2) button[0xa0] |= 1;
         if (*entry == 4) at<P>(self, 0xf8) = button;
     }
@@ -68,8 +68,8 @@ static raster::Region bounds(P self, int index) {
     return {at<short>(box,0),at<short>(box,2),at<short>(box,4),at<short>(box,6)};
 }
 static void move(P canvas, int x, int y) {
-    at<int>(canvas,0x4c) = x;
-    at<int>(canvas,0x50) = y;
+    raster::state(canvas).penX = x;
+    raster::state(canvas).penY = y;
 }
 extern "C" void __fastcall PaintTravelIcon(P self, void *, int index, int id)
 {
@@ -91,7 +91,7 @@ extern "C" void __fastcall PaintTravelIcon(P self, void *, int index, int id)
             CopyCanvasRegion(canvas,nullptr,x-3,y-1,at<P>(self,8),{x-3,y-1,r+1,btm+1});
             return;
         }
-        at<int>(canvas,0x58) = 0;
+        raster::state(canvas).filled = 0;
         rgb(canvas,0,0,0);
         DrawCanvasRectangle(canvas,nullptr,x,y,r,btm);
         DrawCanvasRectangle(canvas,nullptr,x+1,y+1,r-1,btm-1);
@@ -122,16 +122,16 @@ extern "C" void __fastcall ShowTravelPicture(P self, void *, int id)
     previous = static_cast<signed char>(id);
     if (old == next) return;
     auto box = bounds(self,12);
-    P canvas = at<P>(self,12), screen = at<P>(puzzle::manager(),0x1c);
+    P canvas = at<P>(self,12), screen = gameView::windows().screen;
     if (next < 0) {
         CopyCanvasRegion(canvas,nullptr,box.left,box.top,at<P>(self,8),box);
         P resources = gameAbi::slot(gameSlot::resources);
         char text[81]{}, line[256]{};
-        invoke(gameEntry::getString,resources,83,text,80);
+        gameUI::getString(resources,83,text,80);
         P font = FindBitmapFont(resources,nullptr,30008);
         if (!font) return;
         pieceBoard::key(canvas);
-        at<P>(canvas,0x64) = font;
+        raster::state(canvas).font = font;
         rgb(canvas,224,224,224);
         int y = box.top + (box.height() - at<short>(font,0x13))/2;
         int width = at<int>(screen,12) == 600 ? 212 : 169;

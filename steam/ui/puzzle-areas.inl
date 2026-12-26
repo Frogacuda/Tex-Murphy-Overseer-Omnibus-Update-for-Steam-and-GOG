@@ -120,7 +120,7 @@ void SnapPanel::Place()
 {
     if (!tile) return;
     if (tile->flags & 2) ops->prepare(this, tile);
-    if (tile->snapBlocked && !(tile->flags & 4)) return;
+    if (tile->orientation && !(tile->flags & 4)) return;
     int ax, ay;
     reinterpret_cast<AreaLayout*>(this)->anchor(tile, &ax, &ay);
     const unsigned dx = unsigned(tile->x) - ax, dy = unsigned(tile->y) - ay;

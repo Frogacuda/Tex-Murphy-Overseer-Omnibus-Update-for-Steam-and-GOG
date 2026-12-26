@@ -43,11 +43,11 @@ extern "C" void __fastcall RefreshTurnPanel(P s, void *, int present)
     Pixel color{};
     for (int offset : {0x101, 0x105}) {
         P canvas = at<P>(s, offset);
-        at<int>(canvas, 0x58) = 1;
+        raster::state(canvas).filled = 1;
         dispatch(canvas, 0x28, &color, 0, 0, 0);
         for (int i = 0; i < 8; ++i)
             invoke(gameEntry::drawCanvasRectangle, canvas, 433, rows[i], 565, rows[i]+17);
-        at<P>(canvas, 0x64) = at<P>(s, 0x540);
+        raster::state(canvas).font = at<P>(s, 0x540);
     }
     const chess::Turn turn(at<P>(s, 0x1337));
     at<int>(s, 0x137b) = turn.mask;

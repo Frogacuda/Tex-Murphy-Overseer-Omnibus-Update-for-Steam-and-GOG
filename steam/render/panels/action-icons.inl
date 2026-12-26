@@ -1,7 +1,7 @@
 namespace actionIcons
 {
 static P &sprite(P self, int index) { return at<P>(self, 0x139 + 4 * index); }
-static P mouse() { return at<P>(puzzle::manager(), 0xd4); }
+static P mouse() { return gameView::windows().cursor; }
 static void clearLabel(P self)
 {
     P &label = at<P>(self, 0x1e1);
@@ -15,7 +15,7 @@ extern "C" void __fastcall CloseActionIcons(P self, void *)
     using namespace actionIcons;
     using views::invoke;
     if (display && display->plateOwner == self) display->plateOwner = nullptr;
-    invoke(gameEntry::killTimer, puzzle::manager(), 31, self);
+    gameUI::stopTimer(puzzle::manager(), self, 31);
     invoke(gameEntry::hidePointerView, mouse(), 1);
     clearLabel(self);
     for (int i = 0; i < at<int>(self, 0x1e5) && i < 4; ++i) {
@@ -75,7 +75,7 @@ extern "C" void __fastcall PaintActionIcons(P self, void *)
     using namespace actionIcons;
     using views::invoke;
     P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), P{});
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     keyed(canvas);
     // Retain only geometry. The sprite decoder still owns keyed canvas pixels.
     if (display) {
@@ -110,18 +110,18 @@ extern "C" P __fastcall InitActionLabel(P self, void *, P parent, raster::Region
     at<int>(self, 12) = 0;
     invoke(0x4bedc8, self, text, 1, 1, 1, 1, parent, -1, 0x80);
     at<P>(self, 0) = game<P>(0x52bb80);
-    P canvas = at<P>(puzzle::manager(), 0x1c);
-    P font = at<P>(canvas, 0x68);
+    P canvas = gameView::windows().screen;
+    P font = raster::state(canvas).smoothFont;
     int w = invoke<int>(gameEntry::smoothTextWidth, font, at<P>(self,0x28))+8;
     int h = at<P>(font, 0)[9]+8;
     int x = anchor.right, y = anchor.bottom;
-    if (x+w > at<int>(canvas,8)) x = std::max(0, anchor.left-w);
-    if (y+h > at<int>(canvas,12)) y = anchor.top-h;
+    if (x+w > raster::state(canvas).width) x = std::max(0, anchor.left-w);
+    if (y+h > raster::state(canvas).height) y = anchor.top-h;
     at<int>(self,0x88) = x;
     at<int>(self,0x8c) = y;
     invoke(0x4bf8c0, self, x, y);
     invoke(gameEntry::windowSize, self, x+w, y+h, 1);
-    invoke(gameEntry::setRestore, self);
+    gameUI::setRestore(self);
     invoke(0x4befb9, self);
     return self;
 }
@@ -142,9 +142,9 @@ extern "C" void __fastcall PaintActionLabel(P self, void *)
     invoke(gameEntry::raiseBorder,self,canvas,bounds);
     P label = views::dispatch<P>(self,0xcc);
     auto draw = [&](int inset, Pixel color) {
-        at<int>(canvas,0x4c) = bounds.left+inset;
-        at<int>(canvas,0x50) = bounds.top+inset;
-        at<Pixel>(canvas,0x90) = color;
+        raster::state(canvas).penX = bounds.left+inset;
+        raster::state(canvas).penY = bounds.top+inset;
+        raster::state(canvas).ink = color;
         invoke(gameEntry::drawText,canvas,label,0);
     };
     draw(5,*game<Pixel *>(0x594058));

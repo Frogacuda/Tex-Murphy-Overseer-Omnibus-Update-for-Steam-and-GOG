@@ -7,7 +7,7 @@ static bool finished(int cue) {
 }
 
 extern "C" void __fastcall SpeechPanelTick(P self, void *, int timer) {
-    if (timer == 231) invoke(0x4c7f95,puzzle::manager(),self,timer);
+    if (timer == 231) gameUI::stopTimer(puzzle::manager(), self, timer);
     if (timer == 101 && at<P>(self,0x241) && finished(at<int>(self,0x245))) {
         at<P>(self,0x241) = nullptr;
         self[0x249] |= self[0x24a];
@@ -18,7 +18,7 @@ extern "C" void __fastcall SpeechPanelTick(P self, void *, int timer) {
     int count = at<int>(track,4);
     int &frame = at<int>(self,0x18d);
     if (++frame >= count) frame = 0;
-    P target = invoke<P>(gameEntry::dialogItem,self,2045), sheet = at<P>(track,0);
+    P target = gameUI::dialogItem(self,2045), sheet = at<P>(track,0);
     if (!target || !sheet || count <= 0) return;
     int w = at<int>(sheet,8), h = at<int>(sheet,12)/count;
     controlPaint::Paint paint(nullptr);
@@ -43,7 +43,7 @@ extern "C" void __fastcall PollInspection(P self, void *, int timer) {
             controlPaint::Paint paint(nullptr);
             if (invoke<int>(0x4735e5,animation,0)) {
                 P frame = at<P>(self,0x18d);
-                invoke(0x49b076,at<P>(gameAbi::slot(gameSlot::rootView),0xc4),0,frame);
+                // TickCaptionButton updates the independent speech plane on cue changes.
                 invoke(gameEntry::blitCanvas,paint.canvas,at<int>(self,0x272),at<int>(self,0x276),frame);
             }
         } else if (cue == -1) active = 0;
@@ -92,10 +92,10 @@ extern "C" void __fastcall AnimateCodePage(P self, void *) {
             int x = at<int>(self,0x14)+area.left+(abs(area.right-area.left)-389)/2;
             if (invoke<int>(gameEntry::loadPuzzleAnimation,movie,name,0,paint.canvas,x,at<int>(self,0x18)+area.top,256,0)) {
                 invoke(gameEntry::saveAnimationBackground,movie,1);
-                invoke(0x4c801f,puzzle::manager(),self,1,52);
+                gameUI::startTimer(puzzle::manager(), self, 1, {52});
                 self[0xced]=0;
                 while (!closed && !self[0xced]) DialogDispatch(puzzle::manager());
-                invoke(0x4c7f95,puzzle::manager(),self,1);
+                gameUI::stopTimer(puzzle::manager(), self, 1);
             }
             if (!closed) game<void(__cdecl *)(int,int)>(gameEntry::waitPuzzleInput)(2000,0);
         }

@@ -32,7 +32,7 @@ extern "C" P __fastcall InitializeActorPanel(P s, void *)
     for (P canvas : {at<P>(s, 0x101), at<P>(s, 0x105)})
     {
         controlPaint::enableTransparency(canvas);
-        at<Pixel>(canvas, 0xd4) = actionIcons::rgb(canvas, 252, 0, 252);
+        raster::state(canvas).key = actionIcons::rgb(canvas, 252, 0, 252);
     }
     at<P>(s, 0x129) = *game<P *>(0x53e860);
     at<P>(s, 0x12d) = *game<P *>(0x53e864);
@@ -150,7 +150,7 @@ extern "C" void __fastcall StartActorGrid(P s, void *)
         at<P>(j < 4 ? game<P>(0x540840) : game<P>(0x540790), 21 * (j % 4)) = image;
     }
     invoke(gameEntry::closeStream, gameAbi::slot(gameSlot::packReader), archive);
-    invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
+    gameUI::setFocusCapture(gameAbi::slot(gameSlot::windows), s, 1);
     dispatch(s, 0xac);
     at<P>(s, 0x333) = invoke<P>(0x494d16, s, 0, 0);
     invoke(0x4948df, s, at<P>(s, 0x333));
@@ -163,7 +163,7 @@ extern "C" void __fastcall StartActorGrid(P s, void *)
         at<int>(s, 0x7c1) |= 1 << cue;
     StartCue(gameAbi::slot(gameSlot::mixer), nullptr, cue);
     invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
-    invoke(0x4c801f, gameAbi::slot(gameSlot::windows), s, 0, 1000);
+    gameUI::startTimer(gameAbi::slot(gameSlot::windows), s, 0, {1000});
 }
 
 extern "C" P __fastcall AcquireGridActor(P s, void *, int kind, int pose)
@@ -218,7 +218,7 @@ extern "C" void __fastcall ActorGridKey(P s, void *, int key)
     if (s[0x1fa])
     {
         if (key == VK_ESCAPE)
-            invoke(gameEntry::endDialog, s, 0);
+            gameUI::endDialog(s, 0);
         else
             invoke(0x49650d, s);
         return;
@@ -245,16 +245,16 @@ extern "C" void __fastcall ActorGridKey(P s, void *, int key)
         invoke(gameEntry::fireRailShot, s, actor);
         return;
     case VK_ESCAPE:
-        invoke(gameEntry::endDialog, s, 0);
+        gameUI::endDialog(s, 0);
         return;
     case VK_F1:
     case VK_F4:
-        invoke(0x4c7ff1, gameAbi::slot(gameSlot::windows), 0, -1);
+        gameUI::pauseAll(gameAbi::slot(gameSlot::windows));
         if (key == VK_F1)
             invoke(gameEntry::showHelpRecord, gameAbi::slot(gameSlot::helpHistory), s, 924);
         else
             game<void(__cdecl *)()>(gameEntry::showHintPrompt)();
-        invoke(0x4c807f, gameAbi::slot(gameSlot::windows), 0, -1);
+        gameUI::resumeAll(gameAbi::slot(gameSlot::windows));
         if (key == VK_F1)
             return;
         break;

@@ -25,7 +25,7 @@ int PieceBoard::Check()
     int i=0;
     for (;i<count;++i) {
         auto& piece=pieces[i];
-        if (piece.snapBlocked || !placed(piece,piece.x,piece.y,tolerance)) break;
+        if (piece.orientation || !placed(piece,piece.x,piece.y,tolerance)) break;
     }
     // Two boards also accept a second layout, with two pixels of extra slack.
     if (i!=count) {
@@ -33,7 +33,7 @@ int PieceBoard::Check()
         for (i=0;i<count;++i) {
             auto& piece=pieces[i];
             auto& target=targets[alternate+i];
-            if (piece.snapBlocked!=4 || !placed(piece,target.x,target.y,tolerance+2)) return 0;
+            if (piece.orientation!=4 || !placed(piece,target.x,target.y,tolerance+2)) return 0;
         }
     }
     scriptBytes[0]=1;

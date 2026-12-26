@@ -14,7 +14,7 @@ extern "C" P __fastcall InitTopPanel(P self, void *, P parent)
     InitDockPane(self, nullptr, parent, 4, game<P>(0x53930c), -1, -1, 0);
     at<P>(self, 0) = game<P>(0x52a2c8);
     // The responsive canvas varies in width. Height selects the authored layout.
-    bool large = at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 600;
+    bool large = raster::state(gameView::windows().screen).height == 600;
     static const int smallShape[] = {0, 0, 500, 0, 392, 109, 110, 108};
     static const int largeShape[] = {0, 0, 625, 0, 490, 135, 135, 135};
     P shape = views::allocate(0x50);
@@ -33,7 +33,7 @@ extern "C" P __fastcall InitTopPanel(P self, void *, P parent)
     at<int>(self, 0xe8) = 0;
     if (last) {
         views::dispatch(last, 0xd4);
-        views::invoke(gameEntry::disableWindow, last);
+        gameUI::disableWindow(last);
     }
     return self;
 }

@@ -3,7 +3,7 @@ void place(Display &d, Gpu &gpu, const Presentation &p)
     auto &monitor = p.panel();
     RECT r = monitor.bounds;
     DWORD style = WS_POPUP;
-    if (!p.mode)
+    if (p.mode == Presentation::windowed)
     {
         style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         RECT frame{};
@@ -21,7 +21,7 @@ void place(Display &d, Gpu &gpu, const Presentation &p)
     require(!!SetWindowPos(d.window, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
                            SWP_FRAMECHANGED | SWP_SHOWWINDOW),
             "window");
-    gpu.connect(d.window, p.mode == 1);
+    gpu.connect(d.window, p.mode == Presentation::exclusive);
     GetClientRect(d.window, &r);
     gpu.clientW = std::max(1L, r.right);
     gpu.clientH = std::max(1L, r.bottom);
@@ -33,7 +33,7 @@ void place(Display &d, Gpu &gpu, const Presentation &p)
 void prepare(Gpu &gpu, Presentation &p)
 {
     auto [w, h] = p.size();
-    gpu.allowMSAA = !p.warp && p.msaa;
+    gpu.allowMSAA = p.useMSAA();
     gpu.init(nullptr, w, h, p.warp);
     if (gpu.software)
     {
@@ -58,6 +58,7 @@ void restoreTextures(const Display &d, Gpu &next)
 {
     for (unsigned slot = 0; slot < d.images.size(); ++slot)
         if (d.gpu.textures[slot]) next.upload(slot, d.images[slot]);
+    if (d.gpu.textures[Gpu::panorama]) corridor::upload(next, d.images);
 }
 // Run outside the activation callback. DXGI can send more window messages
 // while switching modes. Preserve the CPU-side scene until a replacement works.
@@ -67,7 +68,7 @@ bool Display::recoverDisplay()
     {
         restoreExclusive = false;
         BOOL exclusive = FALSE;
-        if (::menu.saved.mode != 1 || !gpu.swap ||
+        if (::menu.saved.mode != Presentation::exclusive || !gpu.swap ||
             (SUCCEEDED(gpu.swap->GetFullscreenState(&exclusive,nullptr)) && exclusive))
             return true;
         try
@@ -85,8 +86,8 @@ bool Display::recoverDisplay()
     for (int attempt=0; attempt<3; ++attempt)
     {
         auto choice = ::menu.saved;
-        if (attempt == 1 && choice.mode != 1) continue;
-        if (attempt) choice.mode = 2;
+        if (attempt == 1 && choice.mode != Presentation::exclusive) continue;
+        if (attempt) choice.mode = Presentation::borderless;
         if (attempt == 2) choice.warp = true;
         Gpu next;
         try
@@ -153,7 +154,7 @@ bool tryDisplay(Display &d)
     catch (...)
     {
         d.gpu.disconnect();
-        menu.saved.mode = 2;
+        menu.saved.mode = Presentation::borderless;
         menu.saved.monitor.clear();
         try { place(d,d.gpu,menu.saved); }
         catch (...)

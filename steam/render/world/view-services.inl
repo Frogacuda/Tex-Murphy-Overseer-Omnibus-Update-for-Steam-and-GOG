@@ -36,7 +36,7 @@ extern "C" int __fastcall VisibleListRow(P self, void *, int row)
 {
     int first = at<int>(self, 0x8c);
     if (row < first || row - first >= at<int>(self, 0x90)) return 0;
-    return views::invoke<int>(gameEntry::isVisible, self);
+    return gameUI::isVisible(self);
 }
 
 extern "C" unsigned char __fastcall TravelVolumeMask(P, void *, int destination)
@@ -70,7 +70,7 @@ extern "C" HRESULT __fastcall RestoreViewCanvas(P view, void *)
     P video = gameAbi::slot(gameSlot::video);
     HRESULT status = BindCanvas(video);
     if (FAILED(status)) return status;
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     game<void(__cdecl *)(P, P)>(0x4ad6fd)(at<P>(video, 12), at<P>(screen, 0x7c));
     game<void(__cdecl *)(P, P)>(0x4ad590)(at<P>(video, 0x1a9e), at<P>(screen, 0x44));
     return views::dispatch<HRESULT>(at<P>(view, 0x114), 0x6c);
@@ -119,8 +119,8 @@ extern "C" void __fastcall SuspendGameWindows(P manager, void *)
 {
     *game<int *>(0x5420d4) = 0;
     auto allow = at<int(__cdecl *)()>(manager, 0x9c);
-    if (!allow || allow()) views::dispatch(at<P>(manager, 4), 0x78);
-    P cursor = at<P>(manager, 0xd4);
+    if (!allow || allow()) views::dispatch(gameView::windows(manager).root, 0x78);
+    P cursor = gameView::windows(manager).cursor;
     views::invoke(gameEntry::readCursorPosition, cursor, manager + 0xb8, manager + 0xbc);
     at<raster::Region>(manager, 0xc0) = at<raster::Region>(cursor, 0x24);
     Confine(nullptr);
@@ -128,12 +128,12 @@ extern "C" void __fastcall SuspendGameWindows(P manager, void *)
 
 extern "C" void __fastcall ResumeGameWindows(P manager, void *)
 {
-    BindCanvas(at<P>(manager, 0x20));
-    views::dispatch(at<P>(manager, 4), 0x7c);
-    P cursor = at<P>(manager, 0xd4);
+    BindCanvas(gameView::windows(manager).video);
+    views::dispatch(gameView::windows(manager).root, 0x7c);
+    P cursor = gameView::windows(manager).cursor;
     views::invoke(0x4d4fc9, cursor, manager + 0xc0);
-    views::invoke(gameEntry::positionGamePointer, cursor, at<int>(manager, 0xb8), at<int>(manager, 0xbc));
-    views::dispatch(at<P>(manager, 4), 0x74, 1);
+    views::invoke(gameEntry::positionGamePointer, cursor, gameView::windows(manager).centerX, gameView::windows(manager).centerY);
+    views::dispatch(gameView::windows(manager).root, 0x74, 1);
 }
 
 extern "C" void __fastcall ShowMoviePanel(P panel, void *)
@@ -279,6 +279,7 @@ extern "C" int __fastcall PickScenePoint(P view, void *, int x, int y)
 
 extern "C" void __fastcall ResetScenePlayback(P view, void *)
 {
+    controls::stopCamera(view);
     P scene = at<P>(view, 0x11c);
     if (!scene) return;
     for (int i = 0; i < at<int>(scene, 0x40); ++i)
@@ -359,6 +360,8 @@ extern "C" int __fastcall FindSceneObject(P view, void *, int x, int y)
         int count = at<int *>(projection, 0x3c0)[i];
         if (!ScenePolygonContains(view, nullptr, x, y, first, count)) continue;
         P face = at<P *>(projection, 0x3c8)[i];
+        // The extra reverse faces must not intercept the original click targets.
+        if (at<regions::SceneFace>(face, 0).mode == regions::SceneFace::drawOnly) continue;
         if (!transparentScenePoint(view, x, y, first, at<short>(face, 6)))
             return at<int>(face, 8) & 0x7fff;
     }

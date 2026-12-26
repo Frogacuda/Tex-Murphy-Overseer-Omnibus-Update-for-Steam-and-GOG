@@ -57,18 +57,8 @@ int ScrollHit::Part(int x, int y)
     return rightArrow;
 }
 
-#pragma pack(push, 1)
-struct AnchoredArea {
-    int id;
-    char reserved[4];
-    Rect bounds;
-    int x, y;
-    unsigned char index, snapBlocked;
-    unsigned char reserved22, reserved23, scale;
-    unsigned char flags;
-    char tail[20];
-};
-#pragma pack(pop)
+#include "board-piece.h"
+struct AnchoredArea : BoardPieceData<Rect,AnchoredArea> {};
 static_assert(sizeof(AnchoredArea) == 58);
 
 struct AreaLayout {

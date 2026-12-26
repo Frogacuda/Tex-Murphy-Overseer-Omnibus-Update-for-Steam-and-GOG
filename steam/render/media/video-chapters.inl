@@ -36,29 +36,29 @@ extern "C" void __fastcall CloseVideoPuzzle(P self, void *)
 extern "C" void __fastcall ChooseVideoChapter(P self, void *)
 {
     using views::invoke;
-    P list = invoke<P>(gameEntry::dialogItem, self, 2501);
+    P list = gameUI::dialogItem(self, 2501);
     if (!list) return;
     int row = invoke<int>(gameEntry::currentSelection, list);
-    if (row < 0 || row >= invoke<int>(0x4e54fe, list)) return;
-    unsigned index = invoke<unsigned>(0x4e5370, list, row);
+    if (row < 0 || row >= gameUI::rowCount(list)) return;
+    unsigned index = gameUI::rowData(list, row);
     if (index >= 25) return;
     P entry = game<P>(0x53fac0) + index * 2;
     if (*entry == 255) return;
     invoke(gameEntry::loadGameChapter, gameAbi::slot(gameSlot::chapter), int(static_cast<signed char>(*entry)), int(entry[1]), 1);
-    bool large = at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 600;
+    bool large = raster::state(gameView::windows().screen).height == 600;
     P caption = at<P>(gameAbi::slot(gameSlot::rootView), 0xc4);
-    CaptionMove(caption, nullptr, large ? 110 : 30, large ? 440 : 380, 580, 80);
+    CaptionMove(caption, nullptr, captionCenter(580), large ? 440 : 380, 580, 80);
     invoke(0x49b831, caption, 0, 0, 0);
-    caption[0x127] = 5;
+    captionMode(caption) = CaptionMode::videoMenu;
     *game<P>(0x5679ff) = 1;
-    invoke(gameEntry::endDialog, self, 0);
+    gameUI::endDialog(self, 0);
 }
 
 namespace views
 {
 static void centerDialog(P self)
 {
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     int width = abs(at<int>(self, 0x1c) - at<int>(self, 0x14)) + 1;
     int height = abs(at<int>(self, 0x20) - at<int>(self, 0x18)) + 1;
     using Position = gameAbi::Method<void,int,int>;
@@ -71,15 +71,15 @@ extern "C" void __fastcall ListVideoChapters(P self, void *)
 {
     using views::invoke;
     views::centerDialog(self);
-    P list = invoke<P>(gameEntry::dialogItem, self, 2501);
+    P list = gameUI::dialogItem(self, 2501);
     for (int i = 0; i < 25; ++i) {
         if (!game<P>(0x5689dc)[i]) continue;
         char label[52]{};
-        invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 6000 + i, label, 50);
+        gameUI::getString(gameAbi::slot(gameSlot::resources), 6000 + i, label, 50);
         invoke(gameEntry::addListRow, list, label, i);
     }
     invoke(0x471aa7, self);
     invoke(0x4e5ead, list);
     at<int>(list, 0x94) = 23;
-    invoke(0x4c801f, puzzle::manager(), self, 0, 400);
+    gameUI::startTimer(puzzle::manager(), self, 0, {400});
 }

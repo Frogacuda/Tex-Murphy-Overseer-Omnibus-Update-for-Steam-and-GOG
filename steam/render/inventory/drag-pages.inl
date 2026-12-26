@@ -26,11 +26,11 @@ extern "C" void __fastcall PlayPairedClips(P s, void *)
                        at<int>(s, 0x18) + 173, 256, 0);
                 invoke(gameEntry::saveAnimationBackground, first, 1);
                 invoke(gameEntry::saveAnimationBackground, second, 1);
-                invoke(0x4c801f, gameAbi::slot(gameSlot::windows), s, 0, 108);
+                gameUI::startTimer(gameAbi::slot(gameSlot::windows), s, 0, {108});
                 at<int>(s, 0x84) = 0;
                 while (!at<int>(s, 0x84))
                     DialogDispatch(gameAbi::slot(gameSlot::windows));
-                invoke(0x4c7f95, gameAbi::slot(gameSlot::windows), s, 0);
+                gameUI::stopTimer(gameAbi::slot(gameSlot::windows), s, 0);
             }
         }
     }
@@ -120,7 +120,7 @@ extern "C" void __fastcall PressInventoryBag(P s, void *, int x, int y)
         y < at<int>(s, 0x128))
     {
         at<int>(s, 0x12c) = 1;
-        invoke(gameEntry::setFocusCapture, gameAbi::slot(gameSlot::windows), s, 1);
+        gameUI::setFocusCapture(gameAbi::slot(gameSlot::windows), s, 1);
         at<int>(s, 0x108) = y;
         at<int>(s, 0x10c) = at<int>(s, 0x104);
         return;
@@ -243,7 +243,7 @@ extern "C" void __fastcall MoveBagPointer(P s,void *,int x,int y) {
     if (!drag && !at<int>(s,0x130)) {
         int &hover=at<int>(s,0x110);
         auto timer=[&](int ms) {
-            invoke(0x4c80db,puzzle::manager(),ms,20,s);
+            gameUI::startTimer(puzzle::manager(), s, 20, {ms});
             at<int>(s,0x114)=1;
         };
         if (invoke<int>(0x43f525,s,x,y)) {

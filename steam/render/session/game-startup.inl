@@ -97,8 +97,8 @@ static void selectStart(Launch &launch,P root,P resources,P player,P hud)
     invoke(gameEntry::showChapterArtwork,hud,0);
     if (!launch.skipResume && invoke<int>(0x491138,player)) {
         char title[50]{},message[150]{};
-        invoke(gameEntry::getString,resources,46,title,50);
-        invoke(gameEntry::getString,resources,47,message,150);
+        gameUI::getString(resources,46,title,50);
+        gameUI::getString(resources,47,message,150);
         if (invoke<int>(gameEntry::windowMessageDialog,root,message,title,4)==IDYES && !invoke<int>(0x49154c,player)) {
             launch.scene=*game<unsigned short *>(0x567733);
             launch.room=*game<unsigned short *>(0x567730);
@@ -134,7 +134,7 @@ try {
     P resources=create(gameSlot::resources,0xd0,0x4d9629,module);
     P manager=create(gameSlot::windows,0xdc,0x4c6170,canvas,service(gameSlot::video));
     game<Action>(0x46238b)();
-    P root=at<P>(manager,4);
+    P root=gameView::windows(manager).root;
     create(gameSlot::helpHistory,0x3fb,0x421062,"TexHelp.CMD");
     int width=at<raster::Region>(root,0x14).width();
     *game<int *>(0x53e834)=width==800?0:width==1024?1:width==1152?2:width==1280?3:4;
@@ -147,7 +147,7 @@ try {
     int soundMode=*game<int *>(0x53e9fc)=at<int>(settings,0x191);
     P mixer=create(gameSlot::mixer,0x104,0x4f15c0,soundMode);
     invoke(0x4f2cee,mixer,10,at<int>(settings,0x29)/100.f);
-    SoundLevel(mixer,nullptr,at<int>(settings,0x21)?0.f:at<int>(settings,0x101)/100.f);
+    SoundLevel(mixer,nullptr,gameView::preferences(settings).effectsMuted?0.f:gameView::preferences(settings).masterLevel/100.f);
     P renderer=create(gameSlot::renderer,0x3084,0x500dc0,service(gameSlot::video),2);
     views::dispatch(renderer,0);
     invoke(0x4f4179,view,renderer,*game<int *>(0x53ea04));
@@ -169,7 +169,7 @@ try {
     int filter=*game<int *>(0x53e9e4)=at<int>(settings,0x189);
     int anisotropy=*game<int *>(0x53e9e8)=at<int>(settings,0x18d);
     views::dispatch(renderer,0x20,filter,aa,anisotropy);
-    if (!at<int>(settings,0x85)) InitializeScore();
+    if (!gameView::preferences(settings).musicMuted) InitializeScore();
     MusicLevel(0);
     if (launch.mode==0 || launch.mode==1) {
         invoke(0x41e57f,hud);

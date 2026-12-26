@@ -7,7 +7,7 @@ extern "C" int __fastcall LoadButtonArtwork(P self, void *, char *archive, char 
     if (!file) return -1;
     alignas(4) unsigned char image[48]{};
     invoke(gameEntry::initArchivePicture, image, archive, name, 0);
-    int depth = at<int>(at<P>(puzzle::manager(), 0x1c), 16);
+    int depth = raster::state(gameView::windows().screen).bits;
     P canvas = at<P>(self, 0x8c) = invoke<P>(gameEntry::tgaCanvas, image, 2, depth);
     if (canvas) puzzle::keyArtwork(canvas);
     invoke(gameEntry::closeStream, manager, file);
@@ -21,17 +21,17 @@ extern "C" void __fastcall PrintButtonCaption(P self, void *, char *text, P colo
     P canvas = at<P>(self, 0x8c);
     int frames = at<int>(self, 0xc7);
     if (!canvas || frames <= 0) return;
-    int height = at<int>(canvas, 12) / frames;
+    int height = raster::state(canvas).height / frames;
     Pixel pen{};
     unsigned rgb = color[0] | color[1] << 8 | color[2] << 16;
     views::dispatch<Pixel *>(canvas, 0x2c, &pen, rgb);
-    bool smooth = at<P>(canvas, 0x68) && at<int>(canvas, 16) >= 15;
+    bool smooth = raster::state(canvas).smoothFont && raster::state(canvas).bits >= 15;
     P font = at<P>(canvas, smooth ? 0x68 : 0x64);
     if (!font) return;
     int width = invoke<int>(smooth ? gameEntry::smoothTextWidth : gameEntry::bitmapTextWidth, font, text);
     int line = smooth ? at<P>(font, 0)[9] : at<short>(font, 0x13);
     auto half = [smooth](int gap) { return smooth ? int(unsigned(gap) >> 1) : gap / 2; };
-    int x = half(at<int>(canvas, 8) - width);
+    int x = half(raster::state(canvas).width - width);
     int y = (frames - 1) * height + half(height - line);
     // Button states are stacked vertically, with the resting state last.
     for (int i = 0; i < frames; ++i) {
@@ -112,14 +112,14 @@ extern "C" void __fastcall BuildNormalArtwork(P self, void *, char *name, int fl
     bool bevel=(flags&2)!=0;
     {
         Paint paint(nullptr);
-        if (flags&16) invoke(gameEntry::disableWindow,self);
+        if (flags&16) gameUI::disableWindow(self);
         if ((flags&3) && paint.canvas) {
             pictureFiles::Picture data{};
             P file=reinterpret_cast<P>(&data);
             if (resource!=-1) invoke(0x4dafc2,file,resource);
             else if (name && *name) InitFilePicture(file,nullptr,name,0);
             else return;
-            P screen=at<P>(puzzle::manager(),0x1c);
+            P screen=gameView::windows().screen;
             if (P source=invoke<P>(gameEntry::tgaCanvas,file,1,at<int>(screen,16))) {
                 Region bounds=at<Region>(self,0x14);
                 int pad=self[0x94] ? *game<int *>(0x55ea9c) : 0;
@@ -153,7 +153,7 @@ extern "C" void __fastcall BuildNormalArtwork(P self, void *, char *name, int fl
         self[0x92]=static_cast<unsigned char>(flags);
     }
     if (!bevel) {
-        if (invoke<int>(gameEntry::isVisible,self)) views::dispatch(self,0xb4);
+        if (gameUI::isVisible(self)) views::dispatch(self,0xb4);
     } else if (image) {
         char empty[]="";
         BuildPressedArtwork(self,nullptr,self[0x94]?empty:name,flags);

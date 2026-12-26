@@ -68,7 +68,7 @@ extern "C" void __fastcall StartPanePreview(P self, void *)
     if (state == panes::Closed) panes::move(self, 0xb0);
     state = panes::Preview;
     at<int>(self, 0xe4) = 4;
-    invoke(0x4c80db, manager, 100, 0xa00, self);
+    gameUI::startTimer(manager, self, 0xa00, {100});
     views::dispatch(self, 0x74, 1);
 }
 
@@ -83,7 +83,7 @@ extern "C" void __fastcall StopPanePreview(P self, void *, int restore)
         if (restore) panes::releaseBackground(self, true);
     }
     at<int>(self, 0xe4) = 0;
-    views::invoke(gameEntry::killTimer, puzzle::manager(), 0xa00, self);
+    gameUI::stopTimer(puzzle::manager(), self, 0xa00);
 }
 
 namespace panes

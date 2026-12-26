@@ -30,7 +30,7 @@ extern "C" void __fastcall MarkTravelTab(P self, void *, int index)
     P canvas = at<P>(self, 0x101);
     int x = game<short *>(0x53b410)[index];
     raster::Region bounds{x, 141, x + 34, 150};
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     actionIcons::rgb(canvas, 255, 0, 0);
     views::invoke(gameEntry::drawCanvasRectangle, canvas, bounds);
     views::dispatch(self, 0xf0, bounds);

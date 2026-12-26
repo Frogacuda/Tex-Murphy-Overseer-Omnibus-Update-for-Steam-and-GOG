@@ -7,7 +7,7 @@ static void forward(P panel, int x, int y, unsigned event, int remember = 0,
 {
     if (busy && *busy) return;
     P manager = puzzle::manager();
-    views::invoke(gameEntry::setFocusCapture, manager, nullptr, 0);
+    gameUI::setFocusCapture(manager, nullptr, 0);
     P child = views::invoke<P>(gameEntry::findWindowAtPoint, manager, panel, x, y);
     if (child && child != panel) {
         if (busy) *busy = 1;
@@ -17,7 +17,7 @@ static void forward(P panel, int x, int y, unsigned event, int remember = 0,
     } else if (backgroundPress) {
         views::invoke(0x49814a, panel, x, y);
     }
-    views::invoke(gameEntry::setFocusCapture, manager, panel, 1);
+    gameUI::setFocusCapture(manager, panel, 1);
     views::dispatch(panel, 0xac);
 }
 

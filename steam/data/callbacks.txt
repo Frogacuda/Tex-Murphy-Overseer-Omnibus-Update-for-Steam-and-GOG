@@ -1689,7 +1689,6 @@
 49ac17 @ClearVoiceCaption@8
 49ad71 ?set@MenuValue@@QAEXH@Z
 49ad95 @DrawVoiceCaption@12
-49b076 @DrawVoiceToCanvas@16
 49b667 @TickCaptionButton@12
 49b7a4 ?setSecondRGB@PairedTriples@@QAEXIII@Z
 49b7d7 ?setSecond@PairedTriples@@QAEXUThreeBytes@@@Z

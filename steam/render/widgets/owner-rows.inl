@@ -1,7 +1,7 @@
 namespace controlPaint {
 static void solidRow(P canvas, const Region &box, bool filled = true)
 {
-    at<int>(canvas, 0x58) = filled;
+    raster::state(canvas).filled = filled;
     DrawCanvasRectangle(canvas, nullptr, box.left, box.top, box.right, box.bottom);
 }
 
@@ -16,7 +16,7 @@ static void itemText(P list, int index, TextScope &text, int x, int y)
 
 static void drawListButton(const DrawItem &item)
 {
-    if (!invoke<int>(gameEntry::isVisible, item.control)) return;
+    if (!gameUI::isVisible(item.control)) return;
     P strip = game<P(__cdecl *)(P, P)>(gameEntry::loadPanelArt)(nullptr, *game<P *>(0x540ebc));
     if (!strip) return;
     {
@@ -60,7 +60,7 @@ extern "C" void __fastcall PaintListEvent(P self, void *, controlPaint::DrawItem
     if (item->id == 0x7f7) return drawListButton(*item);
     if (item->id != 0x7f4) return;
     P canvas = item->canvas, list = at<P>(self, 0x101);
-    Pixel previous = at<Pixel>(canvas, 0x90);
+    Pixel previous = raster::state(canvas).ink;
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     pen(list, canvas, (item->flags & 1) ? 0x71 : 0x50);
     solidRow(canvas, item->bounds);
@@ -69,7 +69,7 @@ extern "C" void __fastcall PaintListEvent(P self, void *, controlPaint::DrawItem
     TextScope text(canvas);
     text.font = *game<P *>(0x53e860);
     itemText(list, item->index, text, item->bounds.left, item->bounds.top);
-    at<Pixel>(canvas, 0x90) = previous;
+    raster::state(canvas).ink = previous;
 }
 
 extern "C" void __fastcall PaintAlphabetRow(P self, void *, controlPaint::DrawItem *item)
@@ -81,7 +81,7 @@ extern "C" void __fastcall PaintAlphabetRow(P self, void *, controlPaint::DrawIt
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     solidRow(canvas, item->bounds);
     Pixel color{};
-    at<Pixel>(canvas, 0x90) = *invoke<Pixel *>(0x46b253, gameAbi::slot(gameSlot::chapter), &color, item->data);
+    raster::state(canvas).ink = *invoke<Pixel *>(0x46b253, gameAbi::slot(gameSlot::chapter), &color, item->data);
     TextScope text(canvas);
     text.font = *game<P *>(0x53e860);
     itemText(at<P>(self, 0xa0), item->index, text, item->bounds.left+2, item->bounds.top);
@@ -90,7 +90,7 @@ extern "C" void __fastcall PaintAlphabetRow(P self, void *, controlPaint::DrawIt
 extern "C" void __fastcall PaintOwnerCaption(P self, void *, controlPaint::DrawItem *item)
 {
     using namespace controlPaint;
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     Pixel previous = at<Pixel>(screen, 0xd4);
     at<Pixel>(screen, 0xd4) = actionIcons::rgb(screen, 0, 0, 0);
     enableTransparency(screen);
@@ -102,7 +102,7 @@ extern "C" void __fastcall PaintOwnerCaption(P self, void *, controlPaint::DrawI
         if (int id = at<int>(self, 0x51c)) {
             Paint paint(nullptr);
             char buffer[26]{};
-            auto label = invoke<char *>(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, buffer, 25);
+            auto label = gameUI::getString(gameAbi::slot(gameSlot::resources), id, buffer, 25);
             at<P>(paint.canvas, 0x64) = at<P>(self, 0x196);
             pen(self, paint.canvas, 0x520);
             invoke(gameEntry::copyBitmapText, paint.canvas, at<int>(item->control, 0x14), at<int>(item->control, 0x18), label);
@@ -120,7 +120,7 @@ extern "C" void __fastcall PaintNameLabel(P self, void *)
 {
     using namespace controlPaint;
     char label[41]{};
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), 70, label, 40);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), 70, label, 40);
     P font = at<P>(self, 0x196);
     auto &box = at<Region>(self, 0xca0);
     box = {110, 97, 110 + invoke<int>(gameEntry::bitmapTextWidth, font, label), 97 + at<short>(font, 0x13)};

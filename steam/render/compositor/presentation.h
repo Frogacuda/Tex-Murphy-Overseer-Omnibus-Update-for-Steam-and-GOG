@@ -25,7 +25,32 @@ struct ViewSpace {
         art.y = int((h-art.h)/2);
         return art;
     }
+    int centerX(int width) const { return x+(int(w)-width)/2; }
     Rect source() const { return {float(x),float(y),float(w),float(h)}; }
+};
+
+struct CaptionStrip {
+    static constexpr int width=ViewSpace::original().w, height=80;
+
+    // Scale with picture height. On a 4:3 display the lower matte of a
+    // 16:9 picture holds exactly one strip. Wider displays use whatever
+    // matte remains, then keep the strip inside the picture's lower edge.
+    static Rect movie(Rect picture, float targetHeight, bool fullFrame) {
+        const float w=picture.w*(fullFrame ? 1.f : .75f);
+        const float h=picture.h*height/ViewSpace::original().h;
+        return {picture.x+(picture.w-w)*.5f,std::min(targetHeight-h,picture.y+picture.h),w,h};
+    }
+};
+
+// Inventory captions share the artwork's origin, including on a puzzle board.
+// Pixel extents here are counts. Window::placePanel takes coordinate deltas.
+struct CaptionBox {
+    int x, y, width, height;
+    static CaptionBox inspection(ViewSpace art, int pixels, int rows, int lineHeight) {
+        const int width=std::clamp(pixels+20,20,int(art.w));
+        const int height=std::min(int(art.h)-10,rows*std::max(20,lineHeight)+20);
+        return {art.centerX(width),art.y+int(art.h)-10-height,width,height};
+    }
 };
 
 enum class Page { Interface, Board, Inspection };

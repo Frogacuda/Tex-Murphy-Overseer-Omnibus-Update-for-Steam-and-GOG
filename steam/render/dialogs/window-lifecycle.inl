@@ -5,7 +5,7 @@ static void limitPaint(P canvas, const Region &area)
 {
     auto &clip = at<Region>(canvas, 0x20);
     auto &limits = at<Region>(canvas, 0x30);
-    Region screen{0, 0, at<int>(canvas, 8) - 1, at<int>(canvas, 12) - 1};
+    Region screen{0, 0, raster::state(canvas).width - 1, raster::state(canvas).height - 1};
     limits = intersectInclusive(area, screen);
     clip = intersectInclusive(clip, limits);
 }
@@ -14,7 +14,7 @@ static void limitPaint(P canvas, const Region &area)
 extern "C" void __fastcall PaintDialogInterior(P self, void *)
 {
     using namespace controlPaint;
-    if (!invoke<int>(gameEntry::isVisible, self)) return;
+    if (!gameUI::isVisible(self)) return;
     Paint paint(self);
     limitPaint(paint.canvas, at<Region>(self, 0x9c));
     dispatch(self, 0xb4);
@@ -23,7 +23,7 @@ extern "C" void __fastcall PaintDialogInterior(P self, void *)
 extern "C" void __fastcall RepaintWindowArea(P self, void *, const raster::Region *area)
 {
     using namespace controlPaint;
-    if (!area || !invoke<int>(gameEntry::isVisible, self)) return;
+    if (!area || !gameUI::isVisible(self)) return;
     Paint paint(nullptr);
     limitPaint(paint.canvas, *area);
     dispatch(self, 0xb4);
@@ -71,8 +71,8 @@ extern "C" void __fastcall CloseGameWindow(P self, void *)
         child = next;
     }
     P manager = puzzle::manager();
-    if (at<P>(manager, 16) == self) invoke(gameEntry::dropCapture, self);
-    P &focus = at<P>(manager, 8);
+    if (gameView::windows(manager).capture == self) gameUI::dropCapture(self);
+    P &focus = gameView::windows(manager).focus;
     if (focus == self) {
         P parent = at<P>(self, 0x30);
         if (!parent) focus = nullptr;
@@ -94,7 +94,7 @@ extern "C" void __fastcall GameWindowCharacter(P self, void *, int key)
         for (P child = at<P>(self, 0x34); child; child = at<P>(child, 0x3c)) {
             if ((child[0x2c] & 8) || invoke<unsigned char>(0x4c120b, child) != key) continue;
             for (P target = child; target; target = at<P>(target, 0x3c)) {
-                if (!(target[0x2d] & 4) || !invoke<int>(gameEntry::isVisible, self) || (target[0x2c] & 10)) continue;
+                if (!(target[0x2d] & 4) || !gameUI::isVisible(self) || (target[0x2c] & 10)) continue;
                 dispatch(target, 0xac);
                 if (target == child) dispatch(target, 0x34);
                 return;
@@ -113,7 +113,7 @@ extern "C" void __fastcall GameWindowCharacter(P self, void *, int key)
 extern "C" void __fastcall DrawButtonFocus(P self, void *, P canvas)
 {
     const auto &r = at<raster::Region>(self, 0x14);
-    at<Pixel>(canvas, 0x90) = *game<Pixel *>(0x594058);
+    raster::state(canvas).ink = *game<Pixel *>(0x594058);
     unsigned pixel{};
     for (int x = r.left + 3; x < r.right - 2; x += 2) {
         DrawCanvasPixel(canvas, nullptr, &pixel, x, r.top + 2);
@@ -135,7 +135,7 @@ extern "C" void __fastcall LoadPictureFrame(P self, void *, P resource, int)
     frame = nullptr;
     int width = abs(box.right - box.left) - 3, height = abs(box.bottom - box.top) - 3;
     if (width <= 0 || height <= 0) return;
-    frame = dispatch<P>(at<P>(puzzle::manager(), 0x1c), 0x1c, width, height);
+    frame = dispatch<P>(gameView::windows().screen, 0x1c, width, height);
     if (!frame) return;
     alignas(4) unsigned char image[48]{};
     invoke(0x4dafc2, image, resource);
@@ -147,17 +147,17 @@ extern "C" void __fastcall LoadPictureFrame(P self, void *, P resource, int)
 extern "C" void __fastcall PaintPuzzlePiece(P self, void *, P piece, P panel, int flags)
 {
     using namespace controlPaint;
-    Region box = at<Region>(piece, 8);
-    P image = at<P>(piece, 4);
+    Region box = pieces::info(piece).bounds;
+    P image = pieces::info(piece).image;
     if (!image) return;
-    int percent = piece[0x24];
+    int percent = pieces::info(piece).scale;
     if (percent == 100) {
         PieceBlit(panel, nullptr, box.left, box.top, image);
     } else {
         int width = abs(box.right - box.left) + 1, height = abs(box.bottom - box.top) + 1;
         int w = std::max(1, width * percent / 100), h = std::max(1, height * percent / 100);
         box.left += (width - w) / 2;
-        box.top += (piece[0x25] & 8) ? height - h : (height - h) / 2;
+        box.top += (pieces::info(piece).flags & 8) ? height - h : (height - h) / 2;
         box.right = box.left + w - 1;
         box.bottom = box.top + h - 1;
         StretchCanvasRegion(panel, nullptr, box, image, {0, 0, width - 1, height - 1});

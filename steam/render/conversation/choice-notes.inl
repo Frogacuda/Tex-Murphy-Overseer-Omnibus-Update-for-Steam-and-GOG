@@ -47,7 +47,7 @@ extern "C" void __fastcall LoadChoiceNotes(P self, void *)
     for (int i = 0; i < capacity && i < *game<short *>(0x568121) && used < capacity; ++i) {
         int id = game<short *>(0x56812b)[i];
         char text[257]{};
-        views::invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id + 10000, text, 256);
+        gameUI::getString(gameAbi::slot(gameSlot::resources), id + 10000, text, 256);
         // Stage the topic before assigning rows so page padding never duplicates ownership.
         P lines[capacity]{};
         int count = 0;
@@ -87,7 +87,7 @@ enum class FocusPoint { Center, Option, Sound };
 static void tabToControl(P self, FocusPoint point)
 {
     views::invoke(0x4c48f5, self, VK_TAB);
-    P focus = at<P>(puzzle::manager(), 8);
+    P focus = gameView::windows().focus;
     if (!focus || at<P>(focus, 0x30) != self) return;
     auto rect = at<raster::Region>(focus, 0x14);
     int type = point == FocusPoint::Center ? 0 : views::dispatch<int>(focus, 0x98);
@@ -108,7 +108,7 @@ static void menuKey(P self, int key, unsigned owner, FocusPoint point)
     if (key == VK_TAB) tabToControl(self, point);
     if (key == VK_ESCAPE) {
         MenuFinish(at<P>(self, owner), nullptr, 1);
-        invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
     }
 }
 }

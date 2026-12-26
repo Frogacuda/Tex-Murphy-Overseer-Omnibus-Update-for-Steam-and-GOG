@@ -4,7 +4,7 @@ extern "C" void __fastcall WrapNoteRows(P self,void *,char *text) {
     P list=at<P>(self,0);
     if (!list || !text) return;
     int limit=invoke<int>(0x4e5b1b,list)-4;
-    P font=at<P>(at<P>(puzzle::manager(),0x1c),0x68);
+    P font=raster::state(gameView::windows().screen).smoothFont;
     auto add=[&](const char *line,int tag) {
         int row=invoke<int>(gameEntry::addListRow,list,line,0);
         invoke(0x4e5322,list,row,tag);
@@ -65,7 +65,7 @@ extern "C" void __fastcall MeasureInspectionCaption(P self,void *,int file) {
         while (text && *text) {
             char line[1024]{};
             int pixels{};
-            char *next=game<Wrap>(gameEntry::wrapMovieCaption)(text,580,1,line,&pixels,font,1);
+            char *next=game<Wrap>(gameEntry::wrapMovieCaption)(text,580,3,line,&pixels,font,1);
             if (pixels>width) width=pixels;
             ++lines;
             if (next==text) break;
@@ -74,16 +74,11 @@ extern "C" void __fastcall MeasureInspectionCaption(P self,void *,int file) {
         if (lines>rows) rows=lines;
     }
     if (records) game<void(__cdecl *)(P)>(gameEntry::freeGameObject)(records);
-    int h=rows*at<P>(font,0)[9]+20;
-    width+=20;
-    auto &r=at<raster::Region>(self,0x27f);
-    if (at<int>(at<P>(puzzle::manager(),0x1c),12)==600) {
-        int left=(int(gameAbi::canvasWidth)-width)/2;
-        r={left,480,left+width,480-h};
-    } else {
-        int offset=at<int>(self,0x272),left=offset+(640-width)/2;
-        r={left,470-h,left+offset+width,470};
-    }
+    auto art=native::ViewSpace::original();
+    art.x=at<int>(self,0x272);
+    art.y=at<int>(self,0x276);
+    auto box=native::CaptionBox::inspection(art,width,rows,at<P>(font,0)[9]);
+    at<raster::Region>(self,0x27f)={box.x,box.y,box.x+box.width-1,box.y+box.height-1};
 }
 
 extern "C" void __fastcall PositionTravelThumb(P self,void *) {
@@ -120,7 +115,7 @@ extern "C" void __fastcall TrackTravelThumb(P self,void *,int x,int y) {
             at<int>(self,0x128)=hit;
             invoke(0x43ae4a,self);
             if (hit!=-1) {
-                invoke(0x4c80db,puzzle::manager(),100,21,self);
+                gameUI::startTimer(puzzle::manager(), self, 21, {100});
                 at<int>(self,0x12c)=1;
             }
         }

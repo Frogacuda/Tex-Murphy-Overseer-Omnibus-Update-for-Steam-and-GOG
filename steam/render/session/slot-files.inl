@@ -94,10 +94,10 @@ extern "C" int __fastcall ConfirmSaveSlot(P self, void *)
         if (GetFileAttributesA(filename) != INVALID_FILE_ATTRIBUTES) {
             char format[101]{}, caption[101]{}, message[256]{};
             P resources = gameAbi::slot(gameSlot::resources);
-            invoke(gameEntry::getString, resources, 20, format, 100);
+            gameUI::getString(resources, 20, format, 100);
             _snprintf_s(message, _TRUNCATE, format, filename);
-            invoke(gameEntry::getString, resources, 15, caption, 100);
-            if (invoke<int>(gameEntry::windowMessageDialog, at<P>(puzzle::manager(), 4), message, caption, 4) != IDYES)
+            gameUI::getString(resources, 15, caption, 100);
+            if (invoke<int>(gameEntry::windowMessageDialog, gameView::windows().root, message, caption, 4) != IDYES)
                 return -1;
         }
     }

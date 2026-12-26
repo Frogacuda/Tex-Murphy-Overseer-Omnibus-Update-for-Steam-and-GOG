@@ -55,21 +55,21 @@ extern "C" void __fastcall DrawAntialiasedText(P font, void *, P canvas, P text,
 {
     if (!font || !at<int>(font, 4) || !text || !canvas) return;
     SelectCanvasRaster(canvas, nullptr, 0, -1);
-    int depth = at<int>(canvas, 16);
+    int depth = raster::state(canvas).bits;
     if (depth != 15 && depth != 16 && depth != 24 && depth != 32) return;
     auto clip = at<raster::Region>(canvas, 0x20);
     clip.left = std::max(0, clip.left);
     clip.top = std::max(0, clip.top);
-    clip.right = std::min(clip.right, at<int>(canvas, 8) - 1);
-    clip.bottom = std::min(clip.bottom, at<int>(canvas, 12) - 1);
+    clip.right = std::min(clip.right, raster::state(canvas).width - 1);
+    clip.bottom = std::min(clip.bottom, raster::state(canvas).height - 1);
     P data = at<P>(font, 0);
-    int &x = at<int>(canvas, 0x4c), &y = at<int>(canvas, 0x50);
+    int &x = raster::state(canvas).penX, &y = raster::state(canvas).penY;
     if (!data || y > clip.bottom || y + data[9] <= clip.top) return;
     using Blend = void (__cdecl *)(Pixel, unsigned char, P);
     auto blend = game<Blend>(depth == 15 ? 0x4b45d3 : depth == 16 ? 0x4b46bd :
                              depth == 32 && at<int>(canvas, 0xc8) ? 0x4b4849 : 0x4b47a3);
     Pixel ink[7]{};
-    for (int i = 1; i < 7; ++i) ink[i] = aaText::weighted(at<Pixel>(canvas, 0x90), depth, i);
+    for (int i = 1; i < 7; ++i) ink[i] = aaText::weighted(raster::state(canvas).ink, depth, i);
     int underline = -1, length = 0;
     x = aaText::layout(data, text, x, y, clip, shortcuts != 0, underline, length,
         [&](int column, int row, P samples, int count) {

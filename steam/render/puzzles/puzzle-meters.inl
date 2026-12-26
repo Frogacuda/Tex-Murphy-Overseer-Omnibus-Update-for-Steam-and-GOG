@@ -18,7 +18,7 @@ static void opaque(P canvas)
 
 static void rectangle(P canvas, Region box, bool filled = true)
 {
-    at<int>(canvas, 0x58) = filled;
+    raster::state(canvas).filled = filled;
     DrawCanvasRectangle(canvas, nullptr, box.left, box.top, box.right, box.bottom);
 }
 
@@ -35,7 +35,7 @@ static int measure(P font, const char *text)
 
 static void loadLabel(int id, char (&text)[81])
 {
-    invoke(gameEntry::getString, gameAbi::slot(gameSlot::resources), id, text, 80);
+    gameUI::getString(gameAbi::slot(gameSlot::resources), id, text, 80);
 }
 
 static void presentArea(P self, Region box, bool solid = false)
@@ -67,7 +67,7 @@ extern "C" void __fastcall PaintPuzzleScore(P self, void *, int refresh)
     char text[16]{};
     _itoa_s(score, text, 10);
     P font = at<P>(self, 0x12d);
-    at<P>(canvas, 0x68) = font;
+    raster::state(canvas).smoothFont = font;
     ink(canvas, 160, 0, 0);
     drawLabel(canvas, box.right + 1 - measure(font, text), box.top, text);
     if (refresh) presentArea(self, box);
@@ -107,13 +107,13 @@ extern "C" void __fastcall PaintPuzzleMeter(P self, void *, int refresh)
 extern "C" void __fastcall PaintPuzzleCaption(P self, void *, P canvas)
 {
     using namespace puzzleMeter;
-    P child = invoke<P>(gameEntry::dialogItem, self, 1);
+    P child = gameUI::dialogItem(self, 1);
     auto text = dispatch<const char *>(child, 0xcc);
     P font = at<P>(self, 0x129);
     Region box = at<Region>(child, 0x14);
     int x = box.left - at<int>(self, 0x14) + (abs(box.right - box.left) + 1 - measure(font, text)) / 2;
     int y = box.top - at<int>(self, 0x18) + (abs(box.bottom - box.top) + 1 - at<P>(font, 0)[9]) / 2;
-    at<P>(canvas, 0x68) = font;
+    raster::state(canvas).smoothFont = font;
     ink(canvas, 200, 200, 200);
     drawLabel(canvas, x, y, text);
 }
@@ -135,7 +135,7 @@ extern "C" void __fastcall ShowPuzzleNotice(P self, void *)
     ink(canvas, 0, 0, 0);
     rectangle(canvas, {box.left + 10, 155, box.right - 10, 185}, false);
     at<int>(at<P>(self, 0x101), 0x58) = 1;
-    at<P>(canvas, 0x68) = font;
+    raster::state(canvas).smoothFont = font;
     opaque(canvas);
     drawLabel(canvas, 320 - half, 160, text);
     enableTransparency(canvas);
@@ -146,7 +146,7 @@ extern "C" void __fastcall PaintPuzzleLabels(P self, void *, P canvas)
 {
     using namespace puzzleMeter;
     P font = at<P>(self, 0x12d);
-    at<P>(canvas, 0x68) = font;
+    raster::state(canvas).smoothFont = font;
     char text[81]{};
     loadLabel(67, text);
     at<int>(self, 0x1e5) = measure(font, text) + 10;

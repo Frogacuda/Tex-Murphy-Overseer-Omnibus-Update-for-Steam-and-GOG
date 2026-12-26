@@ -3,46 +3,50 @@
 // The restaurant reel's DVD captions use a different timebase from the
 // movie. Map each spoken onset (including deliberate clears) to its original
 // cue so the game keeps its own translations, colours and line wrapping.
-struct DialogueCue { int movieMs, trackMs; };
+// Store cue boundaries in the same 180 kHz source ticks as picture PTS.
+struct DialogueCue { int sourceTicks, trackMs; };
 constexpr DialogueCue restaurant[] = {
-    {0,1}, {5700,5341}, {6660,6142}, {7600,7077}, {17300,16158}, {20700,19096},
-    {28600,26708}, {31300,28978}, {33700,30714}, {37000,34186}, {49650,45136},
-    {51400,46471}, {52100,47673}, {53400,48742},
+    {0,1}, {1027026,5341}, {1199999,6142}, {1369368,7077}, {3117114,16158}, {3729726,19096},
+    {5153148,26708}, {5639634,28978}, {6072066,30714}, {6666660,34186}, {8945937,45136},
+    {9261252,46471}, {9387378,47673}, {9621612,48742},
     // French cue 14 starts at 54347, English and German at 52347.
     // Both fall before the shared next cue at 54484.
-    {57000,54347}, {59800,54484},
-    {66000,60360}, {67500,62897}, {73100,66235}, {77500,70909}, {80300,73714},
-    {89400,81325}, {95800,87068}, {99800,90940}, {102900,93745}, {113600,103359},
-    {116200,105763}, {118000,107232}, {120350,109502}, {123600,112440},
-    {134500,122322}, {137200,124993}, {142000,128732}, {144700,131670},
-    {147200,133940}, {153550,139549}, {156250,141685}, {163550,148229},
-    {165650,150232}, {171400,155307}, {174950,158511}, {179400,162651},
-    {203100,184018}, {209950,190428}, {215600,195369}, {219550,199108},
-    {221900,200977}, {243050,220341}, {244800,221275}, {246350,222744},
-    {250550,227285}, {263400,238903}, {266800,242241}, {270700,245580},
-    {274600,248918}, {286050,259201}, {294750,267080}, {295650,267747}
+    {10270260,54347}, {10774764,54484},
+    {11891880,60360}, {12162150,62897}, {13171158,66235}, {13963950,70909}, {14468454,73714},
+    {16108092,81325}, {17261244,87068}, {17981964,90940}, {18540522,93745}, {20468448,103359},
+    {20936916,105763}, {21261240,107232}, {21684663,109502}, {22270248,112440},
+    {24234210,122322}, {24720696,124993}, {25585560,128732}, {26072046,131670},
+    {26522496,133940}, {27666639,139549}, {28153125,141685}, {29468439,148229},
+    {29846817,150232}, {30882852,155307}, {31522491,158511}, {32324292,162651},
+    {36594558,184018}, {37828791,190428}, {38846808,195369}, {39558519,199108},
+    {39981942,200977}, {43792749,220341}, {44108064,221275}, {44387343,222744},
+    {45144099,227285}, {47459412,238903}, {48072024,242241}, {48774726,245580},
+    {49477428,248918}, {51540489,259201}, {53108055,267080}, {53270217,267747}
 };
-constexpr int restaurantTime(int ms)
+constexpr int restaurantTime(int64_t position)
 {
     int result = 0;
     for (const auto &cue : restaurant)
     {
-        if (ms < cue.movieMs)
+        if (position < cue.sourceTicks)
             break;
         result = cue.trackMs;
     }
     return result;
 }
-// Cue times were authored against elapsed milliseconds at the game's
-// playback speed. Convert the absolute player position once, including
-// the configured DVD offset. Never accumulate rounded field durations.
-int captionTime(int64_t position, float scale, int delay, bool restaurantReel)
+// The player already advances in DVD source ticks at the playback speed.
+// Convert only the optional real-time device delay into that clock.
+constexpr int captionTime(int64_t position, float scale, int delay, bool restaurantReel)
 {
-    int ms = int(position * 1000 / dvd::wallRate);
     if (restaurantReel)
-        return restaurantTime(ms);
-    return int(std::max<int64_t>(0, int64_t(ms) - delay) * double(scale));
+        return restaurantTime(position);
+    const int64_t ticks = position * 1000 - int64_t(delay) * dvd::wallRate;
+    const double sourceMs = double(std::max<int64_t>(0, ticks)) / dvd::rate;
+    return int(sourceMs * scale);
 }
+static_assert(captionTime(100 * dvd::rate, 1.f, 0, false) == 100000);
+static_assert(captionTime(100 * dvd::rate + dvd::wallRate, 0.91f, 1000, false) == 91000);
+static_assert(captionTime(0, 1.287f, 100, false) == 0);
 
 template<class Draw>
 bool advanceCaptions(P sequence, int time, Draw draw)
@@ -71,18 +75,91 @@ bool advanceCaptions(P sequence, int time, Draw draw)
     return previous != current;
 }
 
-// Match only a complete DVD filename. All languages share the movie clock.
-float captionRate(const char *file, float fallback)
+// All caption multipliers are track seconds per DVD source second.
+float captionSourceRate(const char *file, float fallback)
 {
-    if (!file) return fallback;
-    if (!_stricmp(file,"C14.020") || !_stricmp(file,"C24.000")) return 0.91f;
-    if (!_stricmp(file,"C11.026") || !_stricmp(file,"C06.008")) return 0.99f;
-    // Gideon's arrival and interview are separate edits. At the shared
-    // table rate of 1.30 the interview captions lead by over four seconds.
-    if (!_stricmp(file,"C26.000")) return 1.293564f;
-    if (!_stricmp(file,"C26.002")) return 1.287f;
-    // The edit ends after cue 57. The remaining dialogue is absent.
-    if (!_stricmp(file,"C47.032")) return 1.287f;
+    static constexpr struct { const char *name; float rate; } corrections[] = {
+        {"C01.012", 0.91f},
+        {"C01.013", 0.91f},
+        {"C01.020", 0.91f},
+        {"C01.021", 0.91f},
+        {"C01.022", 1.287f},
+        {"C03.000", 0.91f},
+        {"C03.002", 0.91f},
+        {"C03.038", 0.91f},
+        {"C03.039", 0.91f},
+        {"C04.022", 0.99f},
+        {"C04.027", 0.99f},
+        {"C04.030", 0.99f},
+        {"C04.032", 0.91f},
+        {"C05.013", 0.91f},
+        {"C06.008", 0.99f},
+        {"C06.009", 0.99f},
+        {"C06.020", 0.99f},
+        {"C07.041", 0.91f},
+        {"C08.028", 0.91f},
+        {"C09.008", 0.91f},
+        {"C09.009", 0.91f},
+        {"C09.010", 0.91f},
+        {"C09.011", 0.91f},
+        {"C09.012", 0.91f},
+        {"C09.013", 0.91f},
+        {"C11.026", 0.99f},
+        {"C13.003", 0.99f},
+        {"C13.007", 0.99f},
+        {"C13.008", 0.99f},
+        {"C13.009", 0.91f},
+        {"C13.010", 0.99f},
+        {"C13.011", 0.91f},
+        {"C14.016", 0.99f},
+        {"C14.020", 0.91f},
+        {"C18.000", 0.91f},
+        {"C22.000", 0.91f},
+        {"C24.000", 0.91f},
+        {"C26.000", 1.287f},
+        {"C26.002", 1.287f},
+        {"C28.000", 0.91f},
+        {"C34.000", 0.906f},
+        {"C36.000", 1.287f},
+        {"C39.000", 0.91f},
+        {"C40.000", 0.91f},
+        {"C43.000", 0.91f},
+        {"C44.000", 0.986667f},
+        {"C47.000", 1.287f},
+        {"C47.001", 0.91f},
+        {"C47.007", 0.91f},
+        {"C47.008", 0.91f},
+        {"C47.009", 0.99f},
+        {"C47.010", 0.91f},
+        {"C47.013", 0.99f},
+        {"C47.016", 0.91f},
+        {"C47.027", 0.91f},
+        {"C47.032", 1.287f}, // The edit ends after cue 57.
+        {"C47.033", 1.287f},
+        {"C47.035", 0.91f},
+        {"C50.000", 0.91f},
+        {"C51.001", 1.287f},
+        {"C51.002", 1.287f},
+        {"C51.006", 1.287f},
+        {"C52.000", 0.91f},
+        {"C53.000", 0.91f},
+        {"C54.000", 1.287f},
+        {"C60.000", 0.91f},
+        {"EXAM.093", 0.91f},
+        {"R06.030", 0.99f},
+        {"R06.031", 0.99f},
+        {"R06.032", 0.99f},
+        {"R09.003", 0.91f},
+        {"R12.023", 0.99f},
+        {"R15.026", 0.91f},
+        {"R17.029", 1.287f},
+        {"R34.024", 0.91f},
+        {"R35.016", 0.91f},
+        {"TUTORIAL.VOB", 0.91f},
+    };
+    if (file)
+        for (const auto &entry : corrections)
+            if (!_stricmp(file, entry.name)) return entry.rate;
     return fallback;
 }
 
@@ -93,16 +170,15 @@ bool Display::syncCaptions()
         return false;
     P sequence = movieDialog + 0x105;
     P settings = gameAbi::slot(gameSlot::settings);
-    if (!settings || !at<int>(settings, 0x169) || !at<int>(sequence, 0) ||
+    if (!settings || !gameView::preferences(settings).subtitles || !at<int>(sequence, 0) ||
         !at<P>(sequence, 0x90) || at<int>(sequence, 0x98) <= 0)
         return false;
     const auto path = reinterpret_cast<const char *>(sequence + 8);
-    const auto len = strnlen(path, 128);
-    const char *file = len >= 7 && len < 128 &&
-        (len == 7 || path[len - 8] == '\\' || path[len - 8] == '/') ? path + len - 7 : nullptr;
-    bool special = file && !_stricmp(file, "C41.000") && at<int>(sequence, 0x98) == int(std::size(restaurant));
+    const char *file = dvd::fileName(path);
+    bool special = !_stricmp(file, "C41.000") && at<int>(sequence, 0x98) == int(std::size(restaurant));
     int delay = (at<unsigned char>(settings, 0x1d4) & 2) ? at<int>(settings, 0x20c) : 0;
-    int time = captionTime(player->now(), captionRate(file, at<float>(movieDialog, 0x29a)), delay, special);
+    const float sourceRate = captionSourceRate(file, at<float>(movieDialog, 0x29a));
+    int time = captionTime(player->now(), sourceRate, delay, special);
     drawingCaptions = true;
     bool changed = advanceCaptions(sequence, time, [&](P seq, int t) {
         subtitles.clear();

@@ -47,11 +47,11 @@ extern "C" void __fastcall LayoutGameMessage(P self, void *)
     using views::invoke;
     using views::dispatch;
     P manager = puzzle::manager();
-    if (P label = invoke<P>(gameEntry::dialogItem, self, 0xffff)) {
+    if (P label = gameUI::dialogItem(self, 0xffff)) {
         if (P title = at<P>(self, 0x105)) dispatch(self, 0xc8, title, 0);
         if (P text = at<P>(self, 0x101)) dispatch(label, 0xc8, text, 0);
         int required = invoke<int>(0x4ea2b5, label, -1);
-        P canvas = at<P>(manager, 0x1c);
+        P canvas = gameView::windows(manager).screen;
         if ((*at<P *>(canvas, 0x68))[9] < required - 1)
             at<int>(label, 0x2c) |= 0x10;
         auto &box = at<raster::Region>(label, 0x14);
@@ -62,10 +62,10 @@ extern "C" void __fastcall LayoutGameMessage(P self, void *)
             dispatch(self, 0xc0, dialog.right, dialog.bottom + extra, 1);
             dispatch(self, 0xbc, dialog.left, dialog.top - extra / 2);
             for (int id : {IDOK, IDYES, IDNO, IDCANCEL}) {
-                if (P button = invoke<P>(gameEntry::dialogItem, self, id))
+                if (P button = gameUI::dialogItem(self, id))
                     dispatch(button, 0xbc, at<int>(button, 0x14), at<int>(button, 0x18) + extra);
             }
         }
     }
-    if (at<int>(self, 0x111) > 0) invoke(0x4c80db, manager, 1000, 0, self);
+    if (at<int>(self, 0x111) > 0) gameUI::startTimer(manager, self, 0, {1000});
 }

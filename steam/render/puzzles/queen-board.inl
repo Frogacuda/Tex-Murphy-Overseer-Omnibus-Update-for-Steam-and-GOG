@@ -4,13 +4,13 @@ using views::invoke;
 extern "C" int __fastcall CheckQueenBoard(P s, void *)
 {
     BYTE rows[8]{}, cols[8]{}, ascending[15]{}, descending[15]{};
-    for (int n = 0; n < at<int>(s, 0x119); ++n)
+    for (int n = 0; n < pieces::count(s); ++n)
     {
-        P piece = s + 0x548 + 58 * n;
-        if (abs(at<int>(piece, 0x8) - at<int>(piece, 0x18)) > at<int>(s, 0x115) ||
-            abs(at<int>(piece, 0xc) - at<int>(piece, 0x1c)) > at<int>(s, 0x115))
+        const auto &piece = pieces::info(pieces::item(s,n));
+        if (abs(piece.bounds.left - piece.x) > pieces::tolerance(s) ||
+            abs(piece.bounds.top - piece.y) > pieces::tolerance(s))
             return 0;
-        int row = piece[32] / 8, col = piece[32] % 8;
+        int row = piece.index / 8, col = piece.index % 8;
         if (row >= 8)
             return 0;
         ++rows[row];

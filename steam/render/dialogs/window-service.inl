@@ -37,26 +37,26 @@ extern "C" P __fastcall InitWindowService(P self, void *, P screen, P secondary)
 {
     using namespace windowService;
     at<int>(self, 0x9c) = 0;
-    at<P>(self, 4) = at<P>(self, 0x1c) = at<P>(self, 0x20) = nullptr;
-    at<int>(self, 0xd0) = 1;
+    gameView::windows(self).root = gameView::windows(self).screen = gameView::windows(self).video = nullptr;
+    gameView::windows(self).displayBits = 1;
     int width = at<int>(screen, 8), height = at<int>(screen, 12);
     at<Region>(self, 0xc0) = {0, 0, width - 1, height - 1};
-    at<int>(self, 0xb8) = width / 2;
-    at<int>(self, 0xbc) = height / 2;
+    gameView::windows(self).centerX = width / 2;
+    gameView::windows(self).centerY = height / 2;
     // Offset 0x90 is reserved to preserve the WinMan layout.
     at<P>(self, 0x90) = nullptr;
     window_clock::slots() = {};
     P timers = views::allocate(8);
     if (timers) std::memset(timers, 0, 8);
-    at<P>(self, 0x94) = timers;
+    gameView::windows(self).timers = timers;
     P pointer = views::allocate(0x294);
-    at<P>(self, 0xd4) = pointer ? InitPointerView(pointer, nullptr, screen) : nullptr;
+    gameView::windows(self).cursor = pointer ? InitPointerView(pointer, nullptr, screen) : nullptr;
     at<int>(self, 0x24) = 0x6c;
     *game<int *>(0x594000) = 0;
     gameAbi::slot(gameSlot::windows) = self;
     *game<P>(0x55eaa4) = 1;
-    at<P>(self, 0x1c) = screen;
-    at<P>(self, 0x20) = secondary;
+    gameView::windows(self).screen = screen;
+    gameView::windows(self).video = secondary;
     for (int offset : {0xa4, 0xac, 0xa8, 0x98, 0xb0, 4, 8, 12, 16, 24})
         at<int>(self, offset) = 0;
     P root = views::allocate(0x84);
@@ -65,7 +65,7 @@ extern "C" P __fastcall InitWindowService(P self, void *, P screen, P secondary)
         at<P>(root, 0) = game<P>(0x52a000);
         at<P>(root, 12) = nullptr;
         invoke(0x4bec1f, root, 0, 0, -1, -1, P{}, -1, 0);
-        at<P>(self, 4) = root;
+        gameView::windows(self).root = root;
         views::dispatch(root, 0xa4);
     }
     at<int>(self, 0) = 0;
@@ -78,28 +78,28 @@ extern "C" P __fastcall InitWindowService(P self, void *, P screen, P secondary)
 extern "C" void __fastcall CloseWindowService(P self, void *)
 {
     *game<P>(0x55eaa4) = 0;
-    if (P timers = at<P>(self, 0x94)) {
+    if (P timers = gameView::windows(self).timers) {
         CancelWindowClock(timers, nullptr, nullptr, -1);
         pictureFiles::release(timers);
-        at<P>(self, 0x94) = nullptr;
+        gameView::windows(self).timers = nullptr;
     }
-    if (P pointer = at<P>(self, 0xd4)) {
+    if (P pointer = gameView::windows(self).cursor) {
         ClosePointerView(pointer, nullptr);
         pictureFiles::release(pointer);
     }
-    puzzle::dispose(at<P>(self, 4), 0x9c);
-    boardCanvas.detach(at<P>(self, 0x1c));
-    puzzle::dispose(at<P>(self, 0x1c));
+    puzzle::dispose(gameView::windows(self).root, 0x9c);
+    boardCanvas.detach(gameView::windows(self).screen);
+    puzzle::dispose(gameView::windows(self).screen);
     gameAbi::slot(gameSlot::windows) = nullptr;
 }
 
 extern "C" P __fastcall StartWindowPaint(P self, void *, P window)
 {
     using namespace windowService;
-    P screen = at<P>(self, 0x1c);
+    P screen = gameView::windows(self).screen;
     BeginCanvas(screen, nullptr, self + 0x24);
     invoke(0x4a3b7a, screen);
-    Region root = at<Region>(at<P>(self, 4), 0x14), area, clip;
+    Region root = at<Region>(gameView::windows(self).root, 0x14), area, clip;
     if (window) {
         Region box = at<Region>(window, 0x14);
         area = intersectInclusive(box, root);
@@ -114,6 +114,6 @@ extern "C" P __fastcall StartWindowPaint(P self, void *, P window)
 
 extern "C" P __fastcall BeginWindowPaint(P self, void *, P window)
 {
-    HidePointerView(at<P>(self, 0xd4), nullptr, 1);
+    HidePointerView(gameView::windows(self).cursor, nullptr, 1);
     return StartWindowPaint(self, nullptr, window);
 }

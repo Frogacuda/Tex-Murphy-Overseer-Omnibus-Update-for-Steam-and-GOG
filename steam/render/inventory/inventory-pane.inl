@@ -7,7 +7,7 @@ extern "C" P __fastcall InitInventoryPane(P self, void *, P parent)
     at<int>(self, 0x110) = -1;
 
     // Same height-based choice as the top panel, independent of wide layouts.
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     bool large = at<int>(screen, 12) == 600;
     int height = large ? 134 : 107;
     auto shape = [&](int top, int bottom) -> P {

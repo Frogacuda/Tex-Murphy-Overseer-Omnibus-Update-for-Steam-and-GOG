@@ -2,9 +2,7 @@ namespace chapterSetup {
 static P roomCaption() { return at<P>(gameAbi::slot(gameSlot::rootView),0xc4); }
 static void visitClips(short *data) {
     P caption=roomCaption();
-    bool large=at<int>(itemResources::screen(),12)==600;
-    CaptionMove(caption,nullptr,large?75:15,large?500:420,580,large?100:80);
-    caption[0x127]=1;
+    placeChapterCaption(caption);
     while (*data!=-1) {
         int bank=*data++, id=*data++, voice=*data++;
         char path[256]{};
@@ -15,20 +13,20 @@ static void visitClips(short *data) {
         }
         if (!resource) {
             P message=invoke<P>(gameEntry::lookupGameString,gameAbi::slot(gameSlot::resources),16004);
-            invoke(gameEntry::windowMessageDialog,at<P>(puzzle::manager(),4),message,path,2);
+            invoke(gameEntry::windowMessageDialog,gameView::windows().root,message,path,2);
             continue;
         }
         P settings=gameAbi::slot(gameSlot::settings);
         if (!voice) {
             invoke(gameEntry::closeStream,gameAbi::slot(gameSlot::packReader),resource);
             auto &start=*game<P>(0x5678d1);
-            PlayFilmSequence(gameAbi::slot(gameSlot::movies),nullptr,path,at<int>(settings,0x169),start,0);
+            PlayFilmSequence(gameAbi::slot(gameSlot::movies),nullptr,path,gameView::preferences(settings).subtitles,start,0);
             start=0;
         } else {
             invoke(gameEntry::startVoiceCaption,caption,path,int(!*game<P>(0x567735)));
             P mixer=gameAbi::slot(gameSlot::mixer);
             int cue=AttachNarration(mixer,nullptr,resource);
-            int volume=at<int>(settings,0x105)||at<int>(settings,0x21)?0:at<int>(settings,0x2d);
+            int volume=gameView::preferences(settings).masterMuted||gameView::preferences(settings).effectsMuted?0:gameView::preferences(settings).voiceLevel;
             invoke(0x4f2cee,mixer,cue,float(volume/100.0));
             StartCue(mixer,nullptr,cue);
             invoke(0x49ad71,caption,cue);
@@ -80,7 +78,7 @@ extern "C" int __fastcall SelectRoomScript(P self,void *,int room,int entry,shor
                 P strings=gameAbi::slot(gameSlot::resources);
                 P message=invoke<P>(gameEntry::lookupGameString,strings,16015);
                 P title=invoke<P>(gameEntry::lookupGameString,strings,16016);
-                invoke(gameEntry::windowMessageDialog,at<P>(puzzle::manager(),4),title,message,2);
+                invoke(gameEntry::windowMessageDialog,gameView::windows().root,title,message,2);
                 game<void(__cdecl *)()>(0x461ca7)();
                 ExitProcess(UINT(-1));
             }
@@ -105,8 +103,8 @@ extern "C" int __fastcall EnterRoomScript(P self,void *,int room,int entry,int) 
     if (at<int>(self,4)!=room && room>0) invoke(gameEntry::closeSceneView,gameAbi::slot(gameSlot::scene));
     int loaded=SelectRoomScript(self,nullptr,room,entry,data);
     P caption=roomCaption();
-    CaptionMove(caption,nullptr,at<int>(itemResources::screen(),12)==600?140:60,5,520,105);
-    caption[0x127]=0;
+    CaptionMove(caption,nullptr,captionCenter(520),5,520,105);
+    captionMode(caption)=CaptionMode::room;
     if (!loaded) return 0;
     if (room>0) invoke(0x483869,self,entry);
     P script=gameAbi::slot(gameSlot::script);

@@ -29,7 +29,7 @@ extern "C" void __fastcall PaintGearFrame(P self,void *,P canvas,P gear)
 {
     using views::invoke;
     int tick = at<int>(gear,28), x = at<int>(gear,4), y = at<int>(gear,8);
-    bool screen = canvas==at<P>(puzzle::manager(),0x1c);
+    bool screen = canvas==gameView::windows().screen;
     auto layer = [&](int image,int bounds,int period,int cols,int left,int top) {
         int count = at<int>(gear,period), columns = at<int>(gear,cols);
         if (count<=0 || columns<=0) return;

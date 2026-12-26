@@ -29,21 +29,21 @@ extern "C" void __fastcall PaintDialogPanel(P self, void *)
 {
     using namespace controlPaint;
     using views::invoke;
-    if (!invoke<int>(gameEntry::isVisible, self)) return;
+    if (!gameUI::isVisible(self)) return;
     Paint paint(self);
     P canvas = paint.canvas;
     Region box = at<Region>(self, 0x14);
     Region &title = at<Region>(self, 0x9c);
     int border = at<int>(self, 0xf9);
     P manager = puzzle::manager();
-    P font = at<P>(manager, 0xa0);
+    P font = gameView::windows(manager).captionFont;
     if (at<int>(self, 0xc8) && font) {
         title = {box.left + border, box.top + border, box.right - border,
                  box.top + 2 * border + at<P>(font, 0)[9]};
     }
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     pen(self, canvas, 0x50);
-    bool translucent = at<int>(self, 0x90) && at<int>(canvas, 16) > 15;
+    bool translucent = at<int>(self, 0x90) && raster::state(canvas).bits > 15;
     SelectCanvasRaster(canvas, nullptr, translucent ? 5 : 0, translucent ? 128 : -1);
     if (P image = at<P>(self, 0xd1)) {
         int w = at<int>(image, 8), h = at<int>(image, 12);
@@ -64,7 +64,7 @@ extern "C" void __fastcall PaintDialogPanel(P self, void *)
         invoke(gameEntry::shadeViewBorder, self, canvas, box, border, 1);
         invoke(gameEntry::lowerBorder, self, canvas, Region{title.left, title.bottom, title.right, title.bottom + 1});
     }
-    at<Pixel>(canvas, 0x90) = *game<Pixel *>(0x594058);
+    raster::state(canvas).ink = *game<Pixel *>(0x594058);
     outlineBox(canvas, box);
     P text = at<P>(self, 0x28);
     if (!text || !font) return;

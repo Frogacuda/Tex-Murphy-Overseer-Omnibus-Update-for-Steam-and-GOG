@@ -29,7 +29,7 @@ void initStorage(P self)
 
 void stopTimer(P self)
 {
-    views::invoke(gameEntry::killTimer, puzzle::manager(), 0, self);
+    gameUI::stopTimer(puzzle::manager(), self, 0);
     state(self).repeatTimer = 0;
 }
 }
@@ -47,7 +47,7 @@ extern "C" P __fastcall InitListControl(P self, void *, int x, int y, int w, int
     s = {};
     listControl::empty(s);
     s.selectOnMove = 1;
-    P screen = at<P>(puzzle::manager(), 0x1c);
+    P screen = gameView::windows().screen;
     s.rowHeight = (*at<P *>(screen, 0x68))[9] + 2;
     s.visible = (h - 2) / s.rowHeight;
     h = s.visible * s.rowHeight + 2;
@@ -70,11 +70,11 @@ extern "C" int __fastcall ResetListControl(P self, void *, int release)
 {
     using views::invoke;
     auto &s = listControl::state(self);
-    if (invoke<int>(gameEntry::isVisible, self)) {
+    if (gameUI::isVisible(self)) {
         P canvas = invoke<P>(gameEntry::beginWindowPaint, puzzle::manager(), self);
         auto bounds = at<raster::Region>(self, 0x14);
         if (!s.hideScrollBar) bounds.right -= 2 * *game<int *>(0x55ea98);
-        at<int>(canvas, 0x58) = 1;
+        raster::state(canvas).filled = 1;
         Pixel color{};
         views::dispatch<Pixel *>(canvas, 0x2c, &color, at<unsigned>(self, 0x50) & 0xffffff);
         invoke(gameEntry::drawCanvasRectangle, canvas, bounds.left + 1, bounds.top + 1, bounds.right - 1, bounds.bottom - 1);
@@ -99,11 +99,11 @@ extern "C" void __fastcall ReleaseListControl(P self, void *, int x, int y)
     bool combo = (self[0x2f] & 0x80) != 0;
     if (combo && !s.comboCaptured && !buttonInput::inside(at<raster::Region>(self, 0x14), x, y)) {
         s.comboCaptured = 1;
-        invoke(gameEntry::dropCapture, self);
+        gameUI::dropCapture(self);
         invoke(gameEntry::takeCapture, self, 0);
         return;
     }
-    if (s.captured) invoke(gameEntry::dropCapture, self);
+    if (s.captured) gameUI::dropCapture(self);
     s.captured = 0;
     if (combo) {
         views::dispatch(self, 0xd4);

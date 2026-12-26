@@ -27,7 +27,7 @@ extern "C" P __fastcall InitHintBook(P self,void *)
 
 static void enable(P self,int control,bool active)
 {
-    if (P child = invoke<P>(gameEntry::dialogItem,self,control)) dispatch(child,active ? 0xd0 : 0xd4);
+    if (P child = gameUI::dialogItem(self,control)) dispatch(child,active ? 0xd0 : 0xd4);
 }
 
 static void wrap(P self,int clue,int &row,P canvas)
@@ -44,8 +44,8 @@ static void wrap(P self,int clue,int &row,P canvas)
         int pixels = 0;
         char *next = text ? game<Wrap>(gameEntry::wrapMovieCaption)(text,515,0,line,&pixels,at<P>(self,0x109),1) : nullptr;
         if (canvas) {
-            at<int>(canvas,0x4c) = left+78;
-            at<int>(canvas,0x50) = top+24*row;
+            raster::state(canvas).penX = left+78;
+            raster::state(canvas).penY = top+24*row;
             actionIcons::rgb(canvas,0,255,0);
             invoke(gameEntry::drawText,canvas,line,0);
         }
@@ -102,7 +102,7 @@ extern "C" void __fastcall SelectClueControl(P self,void *,P child,int)
     int id = at<int>(child,0x24);
     int &groups = at<int>(self,0x1d9);
     if (id==1 || id==2) {
-        invoke(gameEntry::endDialog,self,0);
+        gameUI::endDialog(self,0);
         return;
     }
     if (id==9) dispatch(self,0x14);

@@ -1,7 +1,7 @@
 P sliderArt[4]{};
 void sliderImages()
 {
-    auto depth = at<int>(at<P>(gameAbi::slot(gameSlot::windows), 0x1c), 0x10);
+    auto depth = raster::state(gameView::windows().screen).bits;
     for (int i = 0; i < 4; i++)
     {
         if (sliderArt[i])
@@ -23,7 +23,7 @@ void videoValues(P dialog)
         names.push_back(std::to_string(names.size() + 1) + "  " + (m.name.empty() ? translation::ui("OV-1026-9", "Monitor", 32) : m.name));
     fillCombo(item(dialog, 2115), names, p.screen());
     if (auto slider = item(dialog, 2600))
-        game<gameAbi::Method<void, int>>(0x4dc6e8)(slider, 100 - p.gamma);
+        game<gameAbi::Method<void, int>>(0x4dc6e8)(slider, Presentation::maxGamma - p.gamma);
     if (display)
         p.apply(display->gpu);
 }

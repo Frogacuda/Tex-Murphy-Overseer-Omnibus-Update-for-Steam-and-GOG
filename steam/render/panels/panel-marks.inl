@@ -1,7 +1,7 @@
 extern "C" void __fastcall PaintCountPanel(P self, void *)
 {
     using namespace views;
-    auto item = [&](int id) { return invoke<P>(gameEntry::dialogItem,self,id); };
+    auto item = [&](int id) { return gameUI::dialogItem(self,id); };
     P list = item(2501);
     bool selected = list && invoke<int>(gameEntry::currentSelection,list) >= 0;
     controlPaint::Paint paint(nullptr);
@@ -11,8 +11,8 @@ extern "C" void __fastcall PaintCountPanel(P self, void *)
     Pixel packed{};
     auto ink = [&] { dispatch(canvas,0x2c,&packed,self[0x10d] ? 0xff0000 : 0); };
     ink();
-    at<int>(canvas,0x58)=1;
-    at<P>(canvas,0x64)=at<P>(self,0x109);
+    raster::state(canvas).filled=1;
+    raster::state(canvas).font=at<P>(self,0x109);
     auto badge = [&](int id, int dx, int count) {
         P label = item(id);
         if (!label) return;

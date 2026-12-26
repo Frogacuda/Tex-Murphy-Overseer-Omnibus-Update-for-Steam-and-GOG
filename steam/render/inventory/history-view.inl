@@ -1,7 +1,7 @@
 extern "C" void __fastcall FillHelpHistory(P self, void *)
 {
     using views::invoke;
-    P list = invoke<P>(gameEntry::dialogItem, self, 0x805);
+    P list = gameUI::dialogItem(self, 0x805);
     at<P>(self, 0x101) = list;
     P history = gameAbi::slot(gameSlot::helpHistory);
     int count = at<int>(history, 0x2f7);
@@ -15,10 +15,10 @@ extern "C" void __fastcall FillHelpHistory(P self, void *)
         invoke(0x4e5322, list, row, id);
     }
     int row = at<int>(history, 0x2f3);
-    if (row >= 0 && row < invoke<int>(0x4e54fe, list)) {
+    if (row >= 0 && row < gameUI::rowCount(list)) {
         at<int>(self, 0x109) = row;
         invoke(gameEntry::chooseRow, list, row);
-        at<int>(self, 0x105) = invoke<int>(0x4e5370, list, row);
+        at<int>(self, 0x105) = gameUI::rowData(list, row);
     }
 }
 
@@ -28,16 +28,16 @@ extern "C" void __fastcall HandleHelpHistory(P self, void *, P sender, int event
     P list = at<P>(self, 0x101);
     switch (at<int>(sender, 0x24)) {
     case 2:
-        invoke(gameEntry::endDialog, self, -1);
+        gameUI::endDialog(self, -1);
         break;
     case 0x805:
     case 0x806: {
         int row = invoke<int>(gameEntry::currentSelection, list);
-        if (row < 0 || row >= invoke<int>(0x4e54fe, list)) return;
+        if (row < 0 || row >= gameUI::rowCount(list)) return;
         at<int>(self, 0x109) = row;
-        at<int>(self, 0x105) = invoke<int>(0x4e5370, list, row);
+        at<int>(self, 0x105) = gameUI::rowData(list, row);
         if (at<int>(sender, 0x24) == 0x806 || event == 502)
-            invoke(gameEntry::endDialog, self, at<int>(self, 0x105));
+            gameUI::endDialog(self, at<int>(self, 0x105));
         break;
     }
     case 0x807: {
@@ -59,7 +59,7 @@ extern "C" void __fastcall CaptureSceneBackdrop(P self, void *)
     if (backdrop) {
         BlitCanvas(backdrop, nullptr, 0, 0, canvas);
     } else {
-        P screen = at<P>(manager, 0x1c);
+        P screen = gameView::windows(manager).screen;
         int w = at<int>(screen, 8), h = at<int>(screen, 12);
         raster::Region area{w < 0 ? w : 0, h < 0 ? h : 0, w > 0 ? w : 0, h > 0 ? h : 0};
         backdrop = views::invoke<P>(gameEntry::extractCanvasRegion, canvas, area);

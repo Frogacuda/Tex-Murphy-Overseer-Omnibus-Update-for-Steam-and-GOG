@@ -44,7 +44,7 @@ try
         ~Release() { puzzle::dispose(canvas); }
     } release{canvas};
     SelectCanvasRaster(canvas, nullptr, 0, -1);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     int right = width - 1, bottom = height - 1;
     controlPaint::buttonGradient(canvas, {0, 0, right, bottom});
     actionIcons::rgb(canvas, 200, 200, 200);

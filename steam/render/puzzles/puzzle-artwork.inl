@@ -18,7 +18,7 @@ extern "C" void __fastcall DrawWordBlanks(P self, void *, P canvas)
     canvas[0x5e] &= ~8;
     SelectCanvasRaster(canvas, nullptr, canvas[0x5e] >> 4, -1);
     actionIcons::rgb(canvas, 24, 82, 82);
-    at<int>(canvas, 0x58) = 0;
+    raster::state(canvas).filled = 0;
     int x = 52;
     for (int i = 0; i < at<int>(self, 0x128c); ++i) {
         controlPaint::position(canvas, x, 226);
@@ -92,7 +92,7 @@ extern "C" void __fastcall FinishJigsawPanel(P self, void *)
     invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     invoke(gameEntry::speechInstructions, self, 96, 11, 1);
     invoke(gameEntry::showGamePointer, puzzle::cursor());
-    invoke(gameEntry::endDialog, self, 0);
+    gameUI::endDialog(self, 0);
 }
 
 extern "C" void __fastcall RefreshTypedLetters(P self, void *, controlPaint::DrawItem *item)

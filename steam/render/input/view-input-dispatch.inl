@@ -3,22 +3,22 @@ extern "C" void __fastcall DispatchViewInput(P manager,void *,unsigned message,u
     using views::dispatch;
     if (message>=WM_MOUSEMOVE && message<=WM_MBUTTONDBLCLK) {
         int x=LOWORD(data), y=HIWORD(data);
-        if (message==WM_MOUSEMOVE) pointerView::MoveGamePointer(at<P>(manager,0xd4),nullptr,x,y);
+        if (message==WM_MOUSEMOVE) pointerView::MoveGamePointer(gameView::windows(manager).cursor,nullptr,x,y);
         P target=invoke<P>(0x4c6e4f,manager,x,y);
         if (!target) return;
         if (message==WM_MOUSEMOVE) return dispatch(target,0x5c,x,y);
         // The three button groups have consecutive down, up and double-click slots.
         int event=message-WM_LBUTTONDOWN;
-        if (event%3==0 && at<P>(puzzle::manager(),8)!=target && !(target[0x2c]&8) &&
+        if (event%3==0 && gameView::windows().focus!=target && !(target[0x2c]&8) &&
             !dispatch<int>(target,0xac) && !(target[0x2c]&8)) return;
         if (event%3==2 && !(target[0x2d]&8)) event-=2;
         return dispatch(target,0x38+4*event,x,y);
     }
     if (message==WM_SYSKEYUP && key!=VK_MENU && (data&(1u<<29))) {
         if (key==VK_F10) invoke(0x4c810d,manager);
-        if (key==VK_F4) at<int>(manager,0x98)=at<int>(manager,0)=1;
+        if (key==VK_F4) gameView::windows(manager).userExitKey=at<int>(manager,0)=1;
     }
-    P focus=at<P>(manager,8);
+    P focus=gameView::windows(manager).focus;
     if (!focus) return;
     switch (message) {
     case WM_KEYDOWN: dispatch(focus,0x28,key); break;
@@ -38,8 +38,8 @@ extern "C" void __fastcall ShadeViewBorder(P,void *,P canvas,raster::Region r,in
         if (!(side&1)) SelectCanvasRaster(canvas,nullptr,5,style[0]);
         for (int i=0;i<BYTE(thickness);++i) {
             int x=side==3?r.right-i:r.left+i, y=side==2?r.bottom-i:r.top+i;
-            at<int>(canvas,0x4c)=x;
-            at<int>(canvas,0x50)=y;
+            raster::state(canvas).penX=x;
+            raster::state(canvas).penY=y;
             int trim=2*i+(side>=2);
             CanvasLineTo(canvas,nullptr,side&1?x:x+width-trim,side&1?y+height-trim:y);
         }

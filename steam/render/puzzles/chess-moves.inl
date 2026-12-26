@@ -50,12 +50,12 @@ extern "C" void __fastcall DrawTurnMessage(P s, void *, int message, int reply)
     Region box{30, 410, 359, 459};
     P canvas = at<P>(s, 0x101);
     actionIcons::rgb(canvas, 24, 24, 24);
-    at<int>(canvas, 0x58) = 1;
+    raster::state(canvas).filled = 1;
     DrawCanvasRectangle(canvas, nullptr, 30, 410, 359, 459);
     P label = message == 1 ? at<P>(s, 0x152f) : message == 2 ? at<P>(s, 0x1533) : nullptr;
     if (label)
     {
-        P font = at<P>(canvas, 0x68) = at<P>(s, 0x133b);
+        P font = raster::state(canvas).smoothFont = at<P>(s, 0x133b);
         int x = 30 + (330 - invoke<int>(gameEntry::smoothTextWidth, font, label)) / 2;
         int y = 410 + (50 - at<P>(font, 0x0)[9]) / 2;
         controlPaint::position(canvas, x, y);
@@ -71,7 +71,7 @@ extern "C" void __fastcall PlayChessMove(P s, void *, int side, int reply, int i
     int move = at<int>(s, 0x137f + 13 * index);
     P entry = game<P>(reply ? 0x539370 : 0x5393b0) + 8 * move;
     int base = side == 1 ? 23 : 0;
-    P piece = s + 0x548 + 58 * (base + at<int>(entry, 0x0));
+    P piece = pieces::item(s,(base + at<int>(entry, 0x0)));
     P target = s + 0x13c + 4 * (at<int>(entry, 0x4) + (side == 1 ? 64 : 0));
     int x = at<short>(target, 0x0), y = at<short>(target, 0x2);
     controlPaint::Paint paint(nullptr);
@@ -98,7 +98,7 @@ extern "C" void __fastcall PlayChessMove(P s, void *, int side, int reply, int i
     invoke(0x4356b8, s, piece, &col, &row);
     for (int j = base; j < base + 23; ++j)
     {
-        P other = s + 0x548 + 58 * j;
+        P other = pieces::item(s,j);
         if (other == piece)
             continue;
         int a, b;
@@ -119,7 +119,7 @@ extern "C" void __fastcall PlayChessMove(P s, void *, int side, int reply, int i
 extern "C" void __fastcall PickChessMove(P s, void *, int x, int y)
 {
     int u = x - at<int>(s, 0x14), v = y - at<int>(s, 0x18);
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), 0, 0);
+    gameUI::setFocusCapture(puzzle::manager(), 0, 0);
     P child = invoke<P>(gameEntry::findWindowAtPoint, puzzle::manager(), s, x, y);
     if (child && child != s)
         dispatch(child, 0x38, x, y);
@@ -134,7 +134,7 @@ extern "C" void __fastcall PickChessMove(P s, void *, int x, int y)
                 invoke(0x40b961, s, row);
         }
     }
-    invoke(gameEntry::setFocusCapture, puzzle::manager(), s, 1);
+    gameUI::setFocusCapture(puzzle::manager(), s, 1);
     dispatch(s, 0xac);
 }
 
@@ -177,7 +177,7 @@ extern "C" void __fastcall CommitChessTurn(P s, void *, int row)
         invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
         invoke(gameEntry::playPuzzleNarration, s, 96, 12, 1);
         invoke(gameEntry::showGamePointer, puzzle::cursor());
-        invoke(gameEntry::endDialog, s, 0);
+        gameUI::endDialog(s, 0);
         return;
     }
     delay(1000, 1);
@@ -196,6 +196,6 @@ extern "C" void __fastcall CommitChessTurn(P s, void *, int row)
         controlPaint::Paint paint(nullptr);
         delay(5000, 2);
     }
-    invoke(gameEntry::endDialog, s, 0);
+    gameUI::endDialog(s, 0);
 }
 } // namespace chessMoves

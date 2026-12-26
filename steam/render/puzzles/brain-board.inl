@@ -35,7 +35,7 @@ extern "C" void __fastcall StartBrainPuzzle(P self, void *)
     using views::invoke;
     using raster::Region;
     invoke(gameEntry::startPatternDialog, self);
-    P button = invoke<P>(gameEntry::dialogItem, self, 1);
+    P button = gameUI::dialogItem(self, 1);
     P strip = at<P>(button, 0x8c);
     int height = at<int>(strip, 12);
     int count = std::max(1, at<int>(button, 0xc7));
@@ -59,13 +59,13 @@ extern "C" void __fastcall StartBrainPuzzle(P self, void *)
     invoke(gameEntry::positionGamePointer, puzzle::cursor(), x + 600, y + 400);
     at<int>(self, 0x574) = 600;
     at<int>(self, 0x578) = 400;
-    invoke(0x4c801f, puzzle::manager(), self, 1, 52);
-    invoke(0x4c801f, puzzle::manager(), self, 2, 3000);
+    gameUI::startTimer(puzzle::manager(), self, 1, {52});
+    gameUI::startTimer(puzzle::manager(), self, 2, {3000});
     at<int>(self, 0x5b0) = 190;
     at<int>(self, 0x568) = at<int>(self, 0x56c);
     invoke(0x4116dc, self, 2);
     if (P indicator = at<P>(self, 0x1b9)) {
-        invoke(0x4c11eb, indicator);
+        gameUI::setOwnerDraw(indicator);
         indicator[0xcc] |= 8;
     }
     if (!(self[0x249] & 1)) {

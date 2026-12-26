@@ -2,7 +2,7 @@ extern "C" void __fastcall ChooseCodeDigit(P self, void *, P widget, int event)
 {
     int id = at<int>(widget, 0x24);
     if (id == 1 || id == 2) {
-        if (event == 100) views::invoke(gameEntry::endDialog, self, 0);
+        if (event == 100) gameUI::endDialog(self, 0);
         return;
     }
     if (event != 101) return;
@@ -13,7 +13,7 @@ extern "C" void __fastcall ChooseCodeDigit(P self, void *, P widget, int event)
         views::invoke(0x478d3a, self);
         if (!std::memcmp(digits, self + 0x111, 8)) {
             *game<P>(0x5677f7) = 1;
-            views::invoke(gameEntry::endDialog, self, 0);
+            gameUI::endDialog(self, 0);
         }
     } else if (id >= 2210 && id <= 2217) {
         for (int i = 0; i < 8; ++i) if (digits[i] == 0xff) digits[i] = 0xfe;
@@ -27,7 +27,7 @@ namespace navigationPanel
 {
 static bool highResolution()
 {
-    return at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 600;
+    return raster::state(gameView::windows().screen).height == 600;
 }
 }
 
@@ -63,7 +63,7 @@ extern "C" void __fastcall PositionNavigationPanel(P self, void *)
     std::memcpy(self + 0x13c, game<P>(high ? 0x567208 : 0x567210), 8);
     at<int>(self, 0x134) += x;
     at<int>(self, 0x138) += y;
-    views::invoke(gameEntry::dropCapture, self);
+    gameUI::dropCapture(self);
 }
 
 extern "C" void __fastcall BeginNavigationDrag(P self, void *, int x, int y)
@@ -106,9 +106,9 @@ float pointerSpeed()
 {
     unsigned char keys[64]{};
     NavBindings(game<P>(gameSlot::profile), nullptr, keys);
-    float speed = GetAsyncKeyState(keys[14]) ? 2.f : 1.f;
-    if (GetAsyncKeyState(keys[12])) speed = 1.5f;
-    if (GetAsyncKeyState(keys[15])) speed = .25f;
+    float speed = down(keys[14]) ? 2.f : 1.f;
+    if (down(keys[12])) speed = 1.5f;
+    if (down(keys[15])) speed = .25f;
     return speed;
 }
 
@@ -158,7 +158,7 @@ extern "C" void __fastcall ClickNavigationPanel(P self, void *, P widget, int ev
         if (id == 1 || id == 5) (id == 1 ? viewMotion::CenterPitch : viewMotion::CenterHeight)(motion, nullptr);
         else if (unsigned(id) < 13 && id != 3) {
             pending = 1;
-            invoke(0x4c80db, puzzle::manager(), 80, 80, self);
+            gameUI::startTimer(puzzle::manager(), self, 80, {80});
         }
         return;
     }
@@ -175,7 +175,7 @@ extern "C" void __fastcall ClickNavigationPanel(P self, void *, P widget, int ev
         return;
     }
     pending = 0;
-    invoke(gameEntry::killTimer, puzzle::manager(), 80, self);
+    gameUI::stopTimer(puzzle::manager(), self, 80);
     const auto direction = controls::panelDirection(command);
     if (direction == controls::Direction::None) viewMotion::StopViewMotion(motion, nullptr);
     else controls::moveScene(motion, direction, controls::pointerSpeed(), true);

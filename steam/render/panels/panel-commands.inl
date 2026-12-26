@@ -13,7 +13,7 @@ struct Suspended {
     {
         if (!open) return;
         at<int>(panel, 12) = previous;
-        if (redraw) views::dispatch(at<P>(puzzle::manager(), 4), 0x74, 1);
+        if (redraw) views::dispatch(gameView::windows().root, 0x74, 1);
         views::invoke(gameEntry::resumePanelTransition, panel, 1, 1);
         if (at<int>(panel, 0x90) == 5) at<int>(panel, 0x90) = 6;
     }
@@ -66,8 +66,8 @@ extern "C" void __fastcall PanelQuit(P self, void *)
     panelCommands::Suspended dialog(self);
     char title[81]{}, message[257]{};
     P resources = gameAbi::slot(gameSlot::resources);
-    views::invoke(gameEntry::getString, resources, 5, title, 80);
-    views::invoke(gameEntry::getString, resources, 81, message, 256);
+    gameUI::getString(resources, 5, title, 80);
+    gameUI::getString(resources, 81, message, 256);
     game<void(__cdecl *)()>(0x40921f)();
     if (views::invoke<int>(gameEntry::windowMessageDialog, self, message, title, MB_YESNO) == IDYES) {
         game<void(__cdecl *)()>(0x4092dd)();

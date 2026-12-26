@@ -1,7 +1,7 @@
 namespace controlPaint {
 static void buttonCaption(P self, P canvas, Region box, P label, bool pressed, bool focused)
 {
-    P font = at<P>(canvas, 0x68);
+    P font = raster::state(canvas).smoothFont;
     if (!font) return;
     enableTransparency(canvas);
     int width = invoke<int>(0x4b443b, font, label);
@@ -25,11 +25,11 @@ static void buttonCaption(P self, P canvas, Region box, P label, bool pressed, b
 
 static void buttonImage(P self, P canvas, Region box, P normal, bool pressed)
 {
-    auto &flags = at<unsigned short>(canvas, 0x5e);
+    auto &flags = raster::state(canvas).flags;
     SelectCanvasRaster(canvas, nullptr, 0, -1);
     if (self[0x92] & 32) {
         enableTransparency(canvas);
-        at<Pixel>(canvas, 0xd4) = *game<Pixel *>(0x594054);
+        raster::state(canvas).key = *game<Pixel *>(0x594054);
     } else {
         flags &= ~8;
         SelectCanvasRaster(canvas, nullptr, flags >> 4, -1);
@@ -58,7 +58,7 @@ static void raisedEdges(P self, P canvas, Region &box, bool pressed, bool focuse
     }
     actionIcons::rgb(canvas, 1, 1, 1);
     SelectCanvasRaster(canvas, nullptr, 0, -1);
-    at<int>(canvas, 0x58) = 0;
+    raster::state(canvas).filled = 0;
     outlineBox(canvas, box);
     if (focused || at<int>(self, 0xc0)) {
         ++box.left;
@@ -79,12 +79,12 @@ static void raisedEdges(P self, P canvas, Region &box, bool pressed, bool focuse
 extern "C" void __fastcall PaintStandardButton(P self, void *, unsigned char action)
 {
     using namespace controlPaint;
-    if (!invoke<int>(gameEntry::isVisible, self) || (self[0x2c] & 2)) return;
+    if (!gameUI::isVisible(self) || (self[0x2c] & 2)) return;
     Paint paint(self);
     P canvas = paint.canvas;
     Region box = at<Region>(self, 0x14);
     bool pressed = (action & 4) != 0;
-    bool focused = at<P>(puzzle::manager(), 8) == self;
+    bool focused = gameView::windows().focus == self;
     bool framed = !(self[0x92] & 16);
     bool artworkOnly = (self[0x92] & 2) != 0;
     P &cached = at<P>(self, 0x97);
@@ -95,7 +95,7 @@ extern "C" void __fastcall PaintStandardButton(P self, void *, unsigned char act
     }
     if (framed) {
         SelectCanvasRaster(canvas, nullptr, 0, -1);
-        at<int>(canvas, 0x58) = 1;
+        raster::state(canvas).filled = 1;
         if (!artworkOnly) buttonGradient(canvas, box);
     }
     if (P normal = at<P>(self, 0x84)) buttonImage(self, canvas, box, normal, pressed);

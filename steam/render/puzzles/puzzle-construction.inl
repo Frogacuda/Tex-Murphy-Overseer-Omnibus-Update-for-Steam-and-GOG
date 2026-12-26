@@ -23,8 +23,8 @@ extern "C" P __fastcall InitJigsawPanel(P self, void *)
     at<int>(self, 0x120f) = at<int>(self, 0x1213) = 0;
     alignas(4) unsigned char image[0x30]{};
     invoke<P>(gameEntry::initArchivePicture, image, game<P>(0x53fb20), game<P>(0x53fb10), 0);
-    P canvas = at<P>(puzzle::manager(), 0x1c);
-    at<P>(self, 0x120b) = invoke<P>(gameEntry::tgaCanvas, image, 2, at<int>(canvas, 0x10));
+    P canvas = gameView::windows().screen;
+    at<P>(self, 0x120b) = invoke<P>(gameEntry::tgaCanvas, image, 2, raster::state(canvas).bits);
     invoke(0x432f84, self, game<P>(0x53fb38), game<P>(0x53fb2c), 1, 0);
     invoke(gameEntry::destroyTga, image);
     return self;
@@ -130,8 +130,8 @@ extern "C" P __fastcall InitTextPuzzle(P self, void *, int variant)
     at<P>(self, 0xd9) = *game<P *>(0x53e864);
     memset(self + 0x4f5, 0, 5 * 26);
     for (int i = 0; i < 5; ++i)
-        invoke<char *>(gameEntry::getString, resources, 640 + i, self + 0x4f5 + i * 26, 26);
+        gameUI::getString(resources, 640 + i, self + 0x4f5 + i * 26, 26);
     if (!variant) at<int>(self, 0x1c1) += 2;
-    invoke<char *>(gameEntry::getString, resources, 645, self + 0x4db, 26);
+    gameUI::getString(resources, 645, self + 0x4db, 26);
     return self;
 }

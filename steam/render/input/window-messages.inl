@@ -34,7 +34,7 @@ try
     if (d->busy || d->changingFocus || active == d->focusApplied)
         return;
     P manager = gameAbi::slot(gameSlot::windows);
-    if (!manager || !at<P>(manager, 4) || !at<P>(manager, 0xd4))
+    if (!manager || !gameView::windows(manager).root || !gameView::windows(manager).cursor)
         return;
     d->changingFocus = true;
     d->focusApplied = active;

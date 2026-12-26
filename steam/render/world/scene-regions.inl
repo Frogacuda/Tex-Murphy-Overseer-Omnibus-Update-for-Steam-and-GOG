@@ -1,5 +1,27 @@
 namespace regions {
 using mesh::Vertex;
+
+// Anasazi corridor. Apply only to the shipped mesh, before clipping or
+// splitting creates additional vertices. The two views share the panorama.
+static void repairCorridor(P tree)
+{
+    if (at<int>(tree,0) != 6765 || at<int>(tree,8) != 24300 ||
+        at<int>(tree,16) != 24300 || at<int>(tree,32) != 6717) return;
+    auto uv = at<float *>(tree, 0x14);
+    auto faces = at<SceneFace *>(tree, 0x24);
+    for (int i = 0; i < at<int>(tree, 0x20); ++i) {
+        auto &face = faces[i];
+        // Only the upright panels. The floor reuses the same image.
+        int plane = face.plane & 0x7fff;
+        if ((face.material != corridor::left && face.material != corridor::right) ||
+            (plane != 9 && plane != 17)) continue;
+        if (face.first + face.count > at<int>(tree, 0x10)) continue;
+        face.mode = SceneFace::panorama;
+        for (int j = face.first; j < face.first + face.count; ++j)
+            corridor::mapPanel(face.material, uv[2*j], uv[2*j+1]);
+    }
+}
+
 extern "C" P __fastcall LoadRegionTree(P tree, void *, const char *path)
 {
     const char *name = strrchr(path, '\\');
@@ -23,6 +45,17 @@ extern "C" P __fastcall LoadRegionTree(P tree, void *, const char *path)
         at<unsigned>(tree, 8*i) = bytes / stride[i];
         if (bytes) at<P>(tree, 8*i + 4) = file.bytes + start;
     }
+    // Both skins of the cradle frame face the same way. The base shares
+    // object 25 but uses a different material. Only tag the in-memory BSP.
+    const char *leaf = name ? name + 1 : path;
+    if (const char *slash = strrchr(leaf, '/')) leaf = slash + 1;
+    if (!_stricmp(leaf, "R09.BSP")) repairCorridor(tree);
+    if (!_stricmp(leaf, "R01.BSP")) {
+        auto faces = at<SceneFace *>(tree, 0x24);
+        for (int i = 0; i < at<int>(tree, 0x20); ++i)
+            if (faces[i].object == 25 && faces[i].material == 62)
+                faces[i].mode = SceneFace::twoSided;
+    }
     at<P>(tree, 0x6c) = file.take();
     return tree;
 }
@@ -44,17 +77,20 @@ extern "C" void __fastcall VisitRegionTree(P tree, void *, int id, int testBound
     double side = double(eye.z)*plane.z + double(eye.x)*plane.x + double(eye.y)*plane.y - plane.distance;
     bool behind = side < 0;
     visit(at<short>(node, behind ? 2 : 4));
-    if (std::abs(float(side)) > 0.001f) {
-        P face = at<P>(tree, 0x24) + 12*at<int>(node, 8);
-        for (int i = 0; i < at<short>(node, 6); ++i, face += 12) {
-            if ((at<short>(face, 4) < 0) != behind) continue;
-            unsigned index = at<unsigned>(face, 8) & 0x7fff;
-            unsigned *mask = at<unsigned *>(at<P>(tree, 0x88), 8);
-            if (!(mask[index/32] & (1u << (index%32)))) continue;
-            P &cursor = at<P>(tree, 0x84);
-            memcpy(cursor, face, 12);
-            cursor += 12;
-        }
+    const bool edgeOn = std::abs(float(side)) <= 0.001f;
+    auto faces = at<SceneFace *>(tree, 0x24);
+    int first = at<int>(node, 8);
+    for (int i = 0; i < at<short>(node, 6); ++i) {
+        const auto &source = faces[first+i];
+        bool culled = edgeOn || (source.plane < 0) != behind;
+        if (culled && source.mode != SceneFace::twoSided) continue;
+        unsigned index = source.object & 0x7fff;
+        unsigned *mask = at<unsigned *>(at<P>(tree, 0x88), 8);
+        if (!(mask[index/32] & (1u << (index%32)))) continue;
+        auto &cursor = at<SceneFace *>(tree, 0x84);
+        *cursor = source;
+        if (culled) cursor->mode = SceneFace::drawOnly;
+        ++cursor;
     }
     visit(at<short>(node, behind ? 4 : 2));
 }

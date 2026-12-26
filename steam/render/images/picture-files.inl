@@ -166,7 +166,7 @@ extern "C" void __fastcall SaveTgaFile(P self, void *, char *name)
     using views::invoke;
     P canvas = pictureFiles::picture(self).canvas;
     if (!canvas) return;
-    int width = at<int>(canvas, 8), height = at<int>(canvas, 12), depth = at<int>(canvas, 16);
+    int width = raster::state(canvas).width, height = raster::state(canvas).height, depth = raster::state(canvas).bits;
     int bytes = (depth + 1) / 8;
     if (width <= 0 || height <= 0 || width > 65535 || height > 65535) return;
     P scratch = depth == 16 ? views::allocate(width * 2) : nullptr;

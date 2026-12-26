@@ -35,7 +35,7 @@ extern "C" void __fastcall HighlightDomino(P self,void *,P tile,Region *empty)
         P canvas = paint.canvas;
         puzzle::keyArtwork(canvas);
         controlPaint::pen(self,canvas,0x1238);
-        at<int>(canvas,0x58) = 0;
+        raster::state(canvas).filled = 0;
         invoke(gameEntry::drawCanvasRectangle,canvas,x+std::min(r.left,r.right),y+std::min(r.top,r.bottom),
                x+std::max(r.left,r.right),y+std::max(r.top,r.bottom));
     }

@@ -10,13 +10,13 @@ extern "C" P __fastcall InitAlphabetPanel(P self, void *)
         self[0x4da] = 1;
         return self;
     }
-    auto &flags = at<unsigned short>(canvas, 0x5e);
+    auto &flags = raster::state(canvas).flags;
     flags |= 8;
     invoke<int>(gameEntry::selectCanvasRaster, canvas, (flags >> 4) & 15, -1);
     unsigned key{};
     using Map = unsigned *(__thiscall *)(P, unsigned *, int, int, int);
-    auto map = at<Map>(at<P>(canvas, 0), 0x28);
-    at<unsigned>(canvas, 0xd4) = *map(canvas, &key, 252, 0, 252);
+    auto map = at<Map>(raster::state(canvas).methods, 0x28);
+    raster::state(canvas).key = *map(canvas, &key, 252, 0, 252);
     P font = at<P>(self, 0x4df) = invoke<P>(gameEntry::readSmoothFont, gameAbi::slot(gameSlot::resources),
                                            game<P>(0x540460), game<P>(0x540454));
     invoke(gameEntry::customizeDialog, self, canvas, 0, font, 8, 16, 0, 0, 640, 480);
@@ -55,8 +55,7 @@ extern "C" P __fastcall InitCircuitPanel(P self, void *)
         return self;
     }
     at<int>(timer, 0x84) = *game<P>(0x567691) ? 120 : 300;
-    if (at<int>(at<P>(puzzle::manager(), 0x1c), 12) == 480)
-        at<int>(self, 0x10bc) = at<short>(at<P>(timer, 0x8c), 0x13);
+    at<int>(self, 0x10bc) = at<short>(at<P>(timer, 0x8c), 0x13);
     return self;
 }
 
@@ -65,7 +64,7 @@ extern "C" void __fastcall CloseCircuitPanel(P self, void *)
     at<P>(self, 0) = game<P>(0x52ccb8);
     puzzle::dispose(circuit::timer(self), 0x9c);
     if (*game<P>(0x56798a)) {
-        views::invoke(0x4c7f95, puzzle::manager(), self, -1);
+        gameUI::stopTimer(puzzle::manager(), self, -1);
         views::invoke(0x446eba, game<P>(gameSlot::profile));
         if (!*game<P>(0x5677c9)) {
             *game<short *>(0x567753) = circuit::interval;
@@ -96,7 +95,7 @@ extern "C" void __fastcall StartCircuitPanel(P self, void *)
     if (file) invoke(gameEntry::closeStream, archive, file);
     if (length < 256 || !data) {
         if (data) bank.free(data);
-        invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         return;
     }
     for (int i = 0; i < 256; ++i)
@@ -114,12 +113,12 @@ extern "C" void __fastcall StartCircuitPanel(P self, void *)
     if (at<int>(self, 0x1a17) == 2) {
         *game<P>(0x5677f7) = 1;
         timer[0x88] |= 2;
-        invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         return;
     }
     invoke(0x4801cf, timer);
     if (*game<P>(0x56798a)) {
-        invoke<int>(0x4c801f, puzzle::manager(), self, 0, circuit::tickMs);
+        gameUI::startTimer(puzzle::manager(), self, 0, {circuit::tickMs});
         circuit::remaining(self) = *game<unsigned short *>(0x567793);
     }
 }
@@ -129,7 +128,7 @@ extern "C" void __fastcall RunCircuitPanel(P self, void *)
     using views::invoke;
     invoke<int>(gameEntry::runModalDialog, self);
     for (unsigned off : {0x1a27, 0x10c8})
-        if (P timer = at<P>(self, off)) invoke(0x4c7fc3, puzzle::manager(), timer, 0);
+        if (P timer = at<P>(self, off)) gameUI::pauseTimer(puzzle::manager(), timer, 0);
     if (at<int>(self, 0x1a17) == 2) *game<P>(0x5677f7) = 1;
     invoke(gameEntry::hidePointerView, puzzle::cursor(), 1);
     if (*game<P>(0x5677f7) == 1) {
@@ -160,7 +159,7 @@ extern "C" void __fastcall TickCircuitPanel(P self, void *, unsigned event)
     remaining(self) = interval;
     int round = ++*game<P>(0x567998);
     if (round >= 10) {
-        views::invoke(gameEntry::endDialog, self, 0);
+        gameUI::endDialog(self, 0);
         return;
     }
     auto pair = game<signed char *>(0x53fb88) + 2 * round;
